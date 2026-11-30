@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { scorePosture } from '../lib/postureScore';
 
 export interface PostureMetrics {
   totalAssets: number;
@@ -51,9 +52,12 @@ export function calculatePostureMetrics(
     ? assets.length 
     : (fallbackTotals?.totalAssets ?? Math.max(machines.reduce((sum, m) => sum + (m.assetCount || 0), 0), 1));
 
-  // 1. Shor-Algorithm Exposure (RSA, ECC, ECDSA, ECDH, Ed25519, DSA, DH)
+  // 1. Shor-Algorithm Exposure. The stored `isVulnerable` flag is the server's
+  // AUTHORITATIVE verdict (same signal the report uses); trust it when present and
+  // only fall back to a regex for assets that carry no explicit flag. This keeps the
+  // live console's "quantum-vulnerable" count identical to the report's.
   const isQuantumVuln = (a: any) => {
-    if (a.isVulnerable === true) return true;
+    if (typeof a.isVulnerable === 'boolean') return a.isVulnerable;
     const algo = (a.algorithm || a.name || '').toLowerCase();
     const type = (a.type || '').toLowerCase();
     return /rsa|ecdsa|ecdh|ed25519|ed448|dsa|diffie-hellman|\bdh\b|secp/i.test(algo) ||
@@ -104,54 +108,14 @@ export function calculatePostureMetrics(
     ? assets.filter(isPqc).length
     : (fallbackTotals?.pqcReady ?? Math.max(Math.round(totalAssets * 0.13), 0));
 
-  // 5. Industry Risk Index Computation
-  let riskScore: number;
-  if (fallbackTotals?.riskScore !== undefined) {
-    riskScore = fallbackTotals.riskScore;
-  } else if (totalAssets === 0) {
-    riskScore = 0;
-  } else {
-    const shorRatio = Math.min(1, quantumVuln / totalAssets);
-    const hndlRatio = Math.min(1, hndlExposed / totalAssets);
-    const configRatio = Math.min(1, configFindings / Math.max(1, totalAssets * 0.15));
-    const pqcDeficit = Math.max(0, 1 - (pqcReady / totalAssets));
-
-    const raw = (shorRatio * 35) + (hndlRatio * 35) + (configRatio * 15) + (pqcDeficit * 15);
-    riskScore = Math.max(5, Math.min(99, Math.round(raw)));
-  }
-
-  // 6. Letter Grade Mapping (Calibrated to sample: 86 -> D+)
-  let riskGrade: 'A+' | 'A' | 'B+' | 'B' | 'C+' | 'C' | 'D+' | 'D' | 'F';
-  let gradeColor: string;
-
-  if (riskScore < 15) {
-    riskGrade = 'A+';
-    gradeColor = '#4ade80';
-  } else if (riskScore < 25) {
-    riskGrade = 'A';
-    gradeColor = '#22c55e';
-  } else if (riskScore < 38) {
-    riskGrade = 'B+';
-    gradeColor = '#38bdf8';
-  } else if (riskScore < 50) {
-    riskGrade = 'B';
-    gradeColor = '#06b6d4';
-  } else if (riskScore < 62) {
-    riskGrade = 'C+';
-    gradeColor = '#eab308';
-  } else if (riskScore < 72) {
-    riskGrade = 'C';
-    gradeColor = '#f59e0b';
-  } else if (riskScore < 80) {
-    riskGrade = 'D';
-    gradeColor = '#f97316';
-  } else if (riskScore < 90) {
-    riskGrade = 'D+';
-    gradeColor = '#f87171'; // Coral Red (86 -> D+)
-  } else {
-    riskGrade = 'F';
-    gradeColor = '#ef4444';
-  }
+  // 5 + 6. Risk score and A+…F letter grade come from the SHARED canonical scorer
+  // (lib/postureScore.ts) — the exact same function the server PQC Executive Roadmap
+  // Report uses — so the live console and the exported report can never show
+  // different grades for the same fleet again.
+  const posture = scorePosture({ totalAssets, quantumVuln, hndlExposed, configFindings, pqcReady });
+  const riskScore = posture.riskScore;
+  const riskGrade = posture.riskGrade as PostureMetrics['riskGrade'];
+  const gradeColor = posture.gradeColor;
 
   // Identify top critical finding
   const criticalItem = assets.find(a => isHndl(a) && isQuantumVuln(a)) ||

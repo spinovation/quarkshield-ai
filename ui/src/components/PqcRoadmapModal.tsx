@@ -17,9 +17,18 @@ interface SizeImpact { from_algo: string; to_algo: string; size_before: number; 
 interface Priority { rank: number; title: string; severity: string; exposure: string; rationale: string; purposeLabel?: string; sizeImpact?: SizeImpact; }
 interface Remediation { finding: string; replacement: string; standard: string; effort: string; how: string; }
 interface RoadmapPhase { phase: string; window: string; mandate: string; status: string; actions: string[]; }
+interface GradeDriver { key: string; label: string; points: number; max: number; ratio: number; detail: string; }
+interface PostureProjection {
+  current: { score: number; grade: string };
+  afterConfigFix: { score: number; grade: string; cleared: number };
+  afterFullMigration: { score: number; grade: string };
+  toTarget: { migrateVulnerable: number; clearConfig: number; score: number; grade: string } | null;
+}
 interface RoadmapReport {
   scopeLabel: string; collective: boolean; generatedAt: string; reportId: string; riskGrade: string;
-  totals: { tenants: number; machines: number; assets: number; vulnerable: number; pqcReady: number; avgRisk: number; vulnPct: number };
+  riskScore: number; gradeDrivers: GradeDriver[]; gradeWeights: { shor: number; hndl: number; config: number; pqc: number };
+  targetGrade: string; projection: PostureProjection;
+  totals: { tenants: number; machines: number; assets: number; vulnerable: number; pqcReady: number; hndlExposed: number; configFindings: number; avgRisk: number; vulnPct: number };
   mosca: { verdict: string; detail: string };
   priorities: Priority[]; remediation: Remediation[]; roadmap: RoadmapPhase[];
   purposeBreakdown: PurposeBreakdown[]; migrationFriction: MigrationFriction; summary: string;
@@ -114,13 +123,59 @@ const PqcRoadmapModal: React.FC<PqcRoadmapModalProps> = ({ tenantFilter, onClose
 
               {/* KPIs */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(110px,1fr))', gap: '0.7rem', marginTop: '0.9rem' }}>
-                {[['Endpoints', report.totals.machines], ['Assets', report.totals.assets], ['Vulnerable', `${report.totals.vulnerable} (${report.totals.vulnPct}%)`], ['PQC / Secure', report.totals.pqcReady], ['Avg risk', `${report.totals.avgRisk}/100`]].map(([l, v]) => (
+                {[['Endpoints', report.totals.machines], ['Assets', report.totals.assets], ['Vulnerable', `${report.totals.vulnerable} (${report.totals.vulnPct}%)`], ['HNDL exposed', report.totals.hndlExposed], ['Config findings', report.totals.configFindings], ['PQC-ready', report.totals.pqcReady], ['Risk score', `${report.riskScore}/100`]].map(([l, v]) => (
                   <div key={String(l)} style={card()}>
                     <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#fff' }}>{v}</div>
                     <div style={{ fontSize: '0.68rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{l}</div>
                   </div>
                 ))}
               </div>
+
+              {/* How the grade is calculated + projection */}
+              {report.gradeDrivers?.length > 0 && (
+                <>
+                  <div style={h2}>How this grade is calculated</div>
+                  <div style={{ color: '#94a3b8', fontSize: '0.78rem', marginBottom: '0.5rem' }}>
+                    A 0–100 quantum-risk score (0 = fully post-quantum, 100 = critical) mapped to an A+…F letter — the same engine the live console posture card uses. The score is a weighted blend of four factors:
+                  </div>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
+                    <thead><tr>{['Factor', 'Points', 'What it measures'].map(hd => (
+                      <th key={hd} style={{ textAlign: 'left', padding: '0.35rem 0.5rem', borderBottom: '1px solid rgba(255,255,255,0.12)', color: '#cbd5e1' }}>{hd}</th>
+                    ))}</tr></thead>
+                    <tbody>
+                      {report.gradeDrivers.map(d => (
+                        <tr key={d.key}>
+                          <td style={{ padding: '0.35rem 0.5rem', borderBottom: '1px solid rgba(255,255,255,0.06)', color: '#e2e8f0', fontWeight: 600 }}>{d.label}</td>
+                          <td style={{ padding: '0.35rem 0.5rem', borderBottom: '1px solid rgba(255,255,255,0.06)', color: '#fbbf24', whiteSpace: 'nowrap' }}>{d.points} / {d.max}</td>
+                          <td style={{ padding: '0.35rem 0.5rem', borderBottom: '1px solid rgba(255,255,255,0.06)', color: '#94a3b8' }}>{d.detail}</td>
+                        </tr>
+                      ))}
+                      <tr>
+                        <td style={{ padding: '0.35rem 0.5rem', color: '#fff', fontWeight: 800 }}>Quantum Risk Score</td>
+                        <td style={{ padding: '0.35rem 0.5rem', color: '#fff', fontWeight: 800, whiteSpace: 'nowrap' }}>{report.riskScore} / 100</td>
+                        <td style={{ padding: '0.35rem 0.5rem', color: '#e2e8f0' }}>Grade {report.riskGrade}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  <div style={h2}>Projected grade after remediation</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: '0.7rem' }}>
+                    {[['Current', report.projection.current.grade, report.projection.current.score, '#fbbf24'],
+                      ['Config findings cleared', report.projection.afterConfigFix.grade, report.projection.afterConfigFix.score, '#60a5fa'],
+                      ['Full PQC migration', report.projection.afterFullMigration.grade, report.projection.afterFullMigration.score, '#34d399']].map(([l, g, s, c]) => (
+                      <div key={String(l)} style={card()}>
+                        <div style={{ fontSize: '1.4rem', fontWeight: 800, color: c as string }}>{g}</div>
+                        <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>{l} · {s}/100</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{ ...card(report.projection.toTarget ? 'rgba(239,68,68,0.10)' : 'rgba(16,185,129,0.12)'), borderColor: report.projection.toTarget ? '#f87171' : '#34d399', marginTop: '0.7rem', fontSize: '0.82rem', color: '#e2e8f0' }}>
+                    {report.projection.toTarget
+                      ? <>To reach <strong>{report.targetGrade} or better</strong>: migrate <strong>{report.projection.toTarget.migrateVulnerable}</strong> of the {report.totals.vulnerable} quantum-vulnerable assets to PQC{report.projection.toTarget.clearConfig ? <> and clear the <strong>{report.projection.toTarget.clearConfig}</strong> configuration findings</> : null} → projected <strong>{report.projection.toTarget.grade}</strong> ({report.projection.toTarget.score}/100). <span style={{ color: '#94a3b8' }}>Prioritize the {report.totals.hndlExposed} Harvest-Now-Decrypt-Later assets first — they carry the most weight and are harvestable today.</span></>
+                      : <>This scope is already at {report.targetGrade} or better. Maintain continuous CBOM attestation to hold the grade.</>}
+                  </div>
+                </>
+              )}
 
               {/* Cryptographic Purpose Breakdown (P1) */}
               {report.purposeBreakdown?.length > 0 && (

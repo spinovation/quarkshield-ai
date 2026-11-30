@@ -5,6 +5,18 @@ import pool from '../config/db';
 import { isSuperRole, superNeedsGrant, denySupportAccess } from '../middleware/auth';
 import { sendSupportEmail } from './adminController';
 import { buildRoadmapReport, generateNarrative, RoadmapReport, Priority } from '../lib/roadmapReport';
+import { GRADE_BANDS } from '../lib/postureScore';
+
+/** Human-readable "A+ 0–14 · A 15–24 · …" band legend for the grade methodology. */
+const gradeBandLegend = (): string => {
+  let lo = 0;
+  return GRADE_BANDS.map(b => {
+    const hi = b.max === Infinity ? 100 : b.max - 1;
+    const range = b.max === Infinity ? `${lo}+` : `${lo}–${hi}`;
+    lo = b.max === Infinity ? lo : b.max;
+    return `${b.grade} ${range}`;
+  }).join('  ·  ');
+};
 
 /**
  * Executive PQC Roadmap Report export.
@@ -51,8 +63,10 @@ const buildPdf = (r: RoadmapReport, res: Response) => {
     ['Endpoints scanned', String(r.totals.machines)],
     ['Cryptographic assets', String(r.totals.assets)],
     ['Quantum-vulnerable', `${r.totals.vulnerable} (${r.totals.vulnPct}%)`],
-    ['Post-quantum / secure', String(r.totals.pqcReady)],
-    ['Average quantum risk', `${r.totals.avgRisk} / 100`],
+    ['Harvest-Now-Decrypt-Later exposed', String(r.totals.hndlExposed)],
+    ['Configuration findings', String(r.totals.configFindings)],
+    ['Post-quantum ready', String(r.totals.pqcReady)],
+    ['Quantum risk score', `${r.riskScore} / 100  (grade ${r.riskGrade})`],
   ]).forEach(([k, v]) => doc.text(`${k}:  `, { continued: true }).fillColor(cyan).text(String(v)).fillColor('#111'));
   doc.moveDown(0.5);
   doc.fillColor(r.mosca.verdict === 'ON TRACK' ? '#15803d' : '#b91c1c').fontSize(11).text(`Mosca verdict (X + Y > Z): ${r.mosca.verdict}`);
@@ -139,6 +153,35 @@ const buildPdf = (r: RoadmapReport, res: Response) => {
     });
   }
 
+  // How the grade is calculated
+  h('How This Grade Is Calculated');
+  doc.fillColor('#333').fontSize(9).text(
+    `QuarkShield scores each scope on a 0–100 quantum-risk scale (0 = fully post-quantum, 100 = critical) and maps it to an A+…F letter — the same engine the live console uses, so the dashboard and this report agree. The score is a weighted blend of four factors measured from the cryptographic inventory:`,
+    { align: 'justify' });
+  doc.moveDown(0.2);
+  r.gradeDrivers.forEach(d => {
+    doc.fillColor(navy).fontSize(9).text(`${d.label}  —  ${d.points} / ${d.max} pts`, { continued: false });
+    doc.fillColor(slate).fontSize(8).text(`     ${d.detail}`);
+  });
+  doc.moveDown(0.2).fillColor(navy).fontSize(10).text(`Quantum Risk Score: ${r.riskScore} / 100   →   Grade ${r.riskGrade}`);
+  doc.fillColor(slate).fontSize(8).text(`Grade bands (risk score):  ${gradeBandLegend()}.  Lower is better.`);
+
+  // Projected grade after remediation
+  h('Projected Grade After Remediation');
+  doc.fillColor('#111').fontSize(9)
+    .text(`Current:  `, { continued: true }).fillColor(cyan).text(`${r.projection.current.grade}  (${r.projection.current.score}/100)`).fillColor('#111')
+    .text(`If configuration findings cleared:  `, { continued: true }).fillColor(cyan).text(`${r.projection.afterConfigFix.grade}  (${r.projection.afterConfigFix.score}/100)`).fillColor('#111')
+    .text(`Full PQC migration of vulnerable assets:  `, { continued: true }).fillColor('#15803d').text(`${r.projection.afterFullMigration.grade}  (${r.projection.afterFullMigration.score}/100)`).fillColor('#111');
+  doc.moveDown(0.3);
+  if (r.projection.toTarget) {
+    doc.fillColor('#b91c1c').fontSize(10).text(`To reach ${r.targetGrade} or better:`);
+    doc.fillColor('#333').fontSize(9).text(
+      `Migrate ${r.projection.toTarget.migrateVulnerable} of the ${r.totals.vulnerable} quantum-vulnerable assets to PQC${r.projection.toTarget.clearConfig ? ` and clear the ${r.projection.toTarget.clearConfig} configuration findings` : ''} → projected ${r.projection.toTarget.grade} (${r.projection.toTarget.score}/100). Prioritize the ${r.totals.hndlExposed} Harvest-Now-Decrypt-Later assets (key establishment / edge TLS) first — they carry the most weight and are harvestable today.`,
+      { align: 'justify' });
+  } else {
+    doc.fillColor('#15803d').fontSize(9).text(`This scope is already at ${r.targetGrade} or better. Maintain continuous CBOM attestation to hold the grade.`);
+  }
+
   doc.moveDown(1.2).fillColor(slate).fontSize(8).text(
     'Prepared by QuarkShield.ai. Migrate classical RSA/ECC to NIST FIPS 203 (ML-KEM) and FIPS 204 (ML-DSA) per NSA CNSA 2.0 and OMB M-23-02. Figures are computed from the tenant cryptographic inventory (CBOM).',
     { align: 'left' }
@@ -157,8 +200,10 @@ const buildDocx = async (r: RoadmapReport): Promise<Buffer> => {
       new TableRow({ children: [cell('Endpoints scanned', false, 50), cell(String(r.totals.machines), false, 50)] }),
       new TableRow({ children: [cell('Cryptographic assets', false, 50), cell(String(r.totals.assets), false, 50)] }),
       new TableRow({ children: [cell('Quantum-vulnerable', false, 50), cell(`${r.totals.vulnerable} (${r.totals.vulnPct}%)`, false, 50)] }),
-      new TableRow({ children: [cell('Post-quantum / secure', false, 50), cell(String(r.totals.pqcReady), false, 50)] }),
-      new TableRow({ children: [cell('Average quantum risk', false, 50), cell(`${r.totals.avgRisk} / 100`, false, 50)] }),
+      new TableRow({ children: [cell('Harvest-Now-Decrypt-Later exposed', false, 50), cell(String(r.totals.hndlExposed), false, 50)] }),
+      new TableRow({ children: [cell('Configuration findings', false, 50), cell(String(r.totals.configFindings), false, 50)] }),
+      new TableRow({ children: [cell('Post-quantum ready', false, 50), cell(String(r.totals.pqcReady), false, 50)] }),
+      new TableRow({ children: [cell('Quantum risk score', false, 50), cell(`${r.riskScore} / 100  (grade ${r.riskGrade})`, false, 50)] }),
     ],
   });
 
@@ -223,6 +268,36 @@ const buildDocx = async (r: RoadmapReport): Promise<Buffer> => {
       ...ph.actions.map(a => new Paragraph({ text: a, bullet: { level: 0 } })),
     ]),
   ];
+
+  // How the grade is calculated
+  children.push(new Paragraph({ text: 'How This Grade Is Calculated', heading: HeadingLevel.HEADING_1 }));
+  children.push(new Paragraph('QuarkShield scores each scope on a 0–100 quantum-risk scale (0 = fully post-quantum, 100 = critical) and maps it to an A+…F letter — the same engine the live console uses, so the dashboard and this report agree. The score is a weighted blend of four factors measured from the cryptographic inventory:'));
+  children.push(new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: [
+      new TableRow({ children: [cell('Factor', true, 30), cell('Weight', true, 12), cell('Points', true, 13), cell('What it measures', true, 45)] }),
+      ...r.gradeDrivers.map(d => new TableRow({ children: [cell(d.label, false, 30), cell(String(d.max), false, 12), cell(`${d.points} / ${d.max}`, false, 13), cell(d.detail, false, 45)] })),
+      new TableRow({ children: [cell('Quantum Risk Score', true, 30), cell('100', true, 12), cell(`${r.riskScore} / 100`, true, 13), cell(`Grade ${r.riskGrade}`, true, 45)] }),
+    ],
+  }));
+  children.push(new Paragraph({ children: [new TextRun({ text: `Grade bands (risk score): ${gradeBandLegend()}. Lower is better.`, italics: true, size: 16 })] }));
+
+  // Projected grade after remediation
+  children.push(new Paragraph({ text: 'Projected Grade After Remediation', heading: HeadingLevel.HEADING_1 }));
+  children.push(new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: [
+      new TableRow({ children: [cell('Scenario', true, 60), cell('Projected grade', true, 40)] }),
+      new TableRow({ children: [cell('Current', false, 60), cell(`${r.projection.current.grade} (${r.projection.current.score}/100)`, false, 40)] }),
+      new TableRow({ children: [cell('Configuration findings cleared', false, 60), cell(`${r.projection.afterConfigFix.grade} (${r.projection.afterConfigFix.score}/100)`, false, 40)] }),
+      new TableRow({ children: [cell('Full PQC migration of vulnerable assets', false, 60), cell(`${r.projection.afterFullMigration.grade} (${r.projection.afterFullMigration.score}/100)`, false, 40)] }),
+    ],
+  }));
+  children.push(new Paragraph({ children: [new TextRun({
+    text: r.projection.toTarget
+      ? `To reach ${r.targetGrade} or better: migrate ${r.projection.toTarget.migrateVulnerable} of the ${r.totals.vulnerable} quantum-vulnerable assets to PQC${r.projection.toTarget.clearConfig ? ` and clear the ${r.projection.toTarget.clearConfig} configuration findings` : ''} → projected ${r.projection.toTarget.grade} (${r.projection.toTarget.score}/100). Prioritize the ${r.totals.hndlExposed} Harvest-Now-Decrypt-Later assets first — they carry the most weight and are harvestable today.`
+      : `This scope is already at ${r.targetGrade} or better. Maintain continuous CBOM attestation to hold the grade.`,
+    bold: true })] }));
 
   if (r.collective && r.perTenant.length) {
     children.push(new Paragraph({ text: 'Per-Tenant Breakdown', heading: HeadingLevel.HEADING_1 }));
@@ -297,8 +372,10 @@ th{background:#f1f5f9;color:var(--navy)}
 <div class="kpi"><div class="n">${r.totals.machines}</div><div class="l">Endpoints</div></div>
 <div class="kpi"><div class="n">${r.totals.assets}</div><div class="l">Assets</div></div>
 <div class="kpi"><div class="n">${r.totals.vulnerable} (${r.totals.vulnPct}%)</div><div class="l">Quantum-vulnerable</div></div>
-<div class="kpi"><div class="n">${r.totals.pqcReady}</div><div class="l">PQC / Secure</div></div>
-<div class="kpi"><div class="n">${r.totals.avgRisk}/100</div><div class="l">Avg risk</div></div>
+<div class="kpi"><div class="n">${r.totals.hndlExposed}</div><div class="l">HNDL exposed</div></div>
+<div class="kpi"><div class="n">${r.totals.configFindings}</div><div class="l">Config findings</div></div>
+<div class="kpi"><div class="n">${r.totals.pqcReady}</div><div class="l">PQC-ready</div></div>
+<div class="kpi"><div class="n" style="color:${r.gradeDrivers ? '' : ''}">${r.riskScore}/100</div><div class="l">Quantum risk score</div></div>
 </div>
 <div class="verdict ${r.mosca.verdict === 'ON TRACK' ? 'ok' : 'warn'}">Mosca verdict (X + Y &gt; Z): ${esc(r.mosca.verdict)}<div class="d">${esc(r.mosca.detail)}</div></div>
 
@@ -333,6 +410,25 @@ ${r.remediation.map(rem => `<tr><td><strong>${esc(rem.finding)}</strong><div sty
 
 <h2>Migration Roadmap</h2>
 ${r.roadmap.map(ph => `<div class="phase"><h3>${esc(ph.phase)} <span class="badge">${esc(ph.status)}</span></h3><div class="m">${esc(ph.window)} · ${esc(ph.mandate)}</div><ul>${ph.actions.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>`).join('')}
+
+<h2>How This Grade Is Calculated</h2>
+<p style="color:var(--slate);font-size:13px;margin:4px 0 10px">QuarkShield scores each scope on a <strong>0–100 quantum-risk scale</strong> (0 = fully post-quantum, 100 = critical) and maps it to an <strong>A+…F</strong> letter. The score is a weighted blend of four factors measured directly from the cryptographic inventory — the same engine the live console uses, so the dashboard and this report always agree. A "+" grade is always better than its plain letter.</p>
+<table><thead><tr><th>Factor</th><th>Weight</th><th>This scope</th><th>Points</th><th>What it measures</th></tr></thead><tbody>
+${r.gradeDrivers.map(d => `<tr><td><strong>${esc(d.label)}</strong></td><td>${d.max}</td><td>${Math.round(d.ratio * 100)}%</td><td><strong>${d.points}</strong> / ${d.max}</td><td style="color:var(--slate);font-size:12px">${esc(d.detail)}</td></tr>`).join('')}
+<tr style="background:#f1f5f9"><td><strong>Total — Quantum Risk Score</strong></td><td><strong>100</strong></td><td></td><td><strong>${r.riskScore}</strong> / 100</td><td>Letter grade <strong>${esc(r.riskGrade)}</strong></td></tr>
+</tbody></table>
+<p style="color:var(--slate);font-size:12px;margin:6px 0 0"><strong>Grade bands (risk score):</strong> ${esc(gradeBandLegend())}. Lower is better. Higher weights on quantum-vulnerable exposure and Harvest-Now-Decrypt-Later mean the grade moves most when harvestable, Shor-breakable assets are remediated.</p>
+
+<h2>Projected Grade After Remediation</h2>
+<p style="color:var(--slate);font-size:13px;margin:4px 0 10px">What the grade becomes as remediation is applied, computed on the same scoring engine. Use this to set a target and size the work.</p>
+<div class="kpis">
+<div class="kpi"><div class="n" style="color:${r.gradeColor}">${esc(r.projection.current.grade)}</div><div class="l">Current · ${r.projection.current.score}/100</div></div>
+<div class="kpi"><div class="n">${esc(r.projection.afterConfigFix.grade)}</div><div class="l">If config findings cleared · ${r.projection.afterConfigFix.score}/100</div></div>
+<div class="kpi"><div class="n" style="color:#15803d">${esc(r.projection.afterFullMigration.grade)}</div><div class="l">Full PQC migration · ${r.projection.afterFullMigration.score}/100</div></div>
+</div>
+${r.projection.toTarget
+  ? `<div class="verdict warn">To reach <strong>${esc(r.targetGrade)} or better</strong>: migrate <strong>${r.projection.toTarget.migrateVulnerable}</strong> of the ${r.totals.vulnerable} quantum-vulnerable assets to PQC${r.projection.toTarget.clearConfig ? ` and clear the <strong>${r.projection.toTarget.clearConfig}</strong> configuration findings` : ''} → projected <strong>${esc(r.projection.toTarget.grade)}</strong> (${r.projection.toTarget.score}/100).<div class="d">Prioritize the ${r.totals.hndlExposed} Harvest-Now-Decrypt-Later assets (key establishment / edge TLS) first — they carry the most weight and are harvestable today. Clearing weak keys and deprecated algorithms (the ${r.totals.configFindings} configuration findings) is the fastest quick win.</div></div>`
+  : `<div class="verdict ok">This scope is already at ${esc(r.targetGrade)} or better. Maintain continuous CBOM attestation and migrate any remaining quantum-vulnerable assets to hold the grade.</div>`}
 
 ${r.collective && r.perTenant.length ? `<h2>Per-Tenant Breakdown</h2><table><thead><tr><th>Tenant</th><th>Assets</th><th>Vulnerable</th><th>%</th><th>Top asset</th></tr></thead><tbody>${r.perTenant.map(t => `<tr><td>${esc(t.tenant)}</td><td>${t.assets}</td><td>${t.vulnerable}</td><td>${t.vulnPct}</td><td>${esc(t.topRisk)}</td></tr>`).join('')}</tbody></table>` : ''}
 

@@ -2,6 +2,7 @@ import pool from '../config/db';
 import { assessSizeImpact, SizeImpact } from './threatGraph/sizeImpact';
 import { CryptoPurpose } from './threatGraph/types';
 import { fipsAlgorithmStatus, FipsStatus, FIPS_TABLE_VERSION } from './fipsAlgorithmStatus';
+import { scorePosture, projectPosture, GradeDriver, PostureProjection, WEIGHTS, TARGET_GRADE } from './postureScore';
 
 /**
  * PQC Executive Roadmap Report engine.
@@ -121,8 +122,14 @@ export interface RoadmapReport {
   collective: boolean;
   generatedAt: string;
   reportId: string;         // short human reference for the document
-  riskGrade: string;        // A / B+ / C / D+ / F derived from vuln % + avg risk
-  totals: { tenants: number; machines: number; assets: number; vulnerable: number; pqcReady: number; avgRisk: number; vulnPct: number };
+  riskGrade: string;        // A+ … F from the shared canonical scorer (lib/postureScore.ts)
+  riskScore: number;        // 0 (best) … 100 (worst) — the score behind riskGrade
+  gradeColor: string;       // display color for the letter grade
+  gradeDrivers: GradeDriver[]; // per-factor contribution to the score ("what drives the grade")
+  gradeWeights: { shor: number; hndl: number; config: number; pqc: number };
+  targetGrade: string;      // the "B or better" roadmap target
+  projection: PostureProjection; // projected grades after remediation scenarios
+  totals: { tenants: number; machines: number; assets: number; vulnerable: number; pqcReady: number; hndlExposed: number; configFindings: number; avgRisk: number; vulnPct: number };
   mosca: { verdict: string; detail: string };
   priorities: Priority[];
   remediation: Remediation[];
@@ -263,10 +270,31 @@ export const buildRoadmapReport = async (scope: RoadmapScope): Promise<RoadmapRe
   const params: any[] = scope.collective ? [] : [scope.tenant];
   const mWhere = scope.collective ? '' : tenantPred('tenant_name');
 
+  // Canonical posture counts. These MUST mirror the client predicates in
+  // ui/src/components/CryptographicPostureCard.tsx so the live console and this
+  // report feed the SAME shared scorer (lib/postureScore.ts) and never disagree:
+  //   vulnerable = stored is_vulnerable verdict (authoritative — not re-guessed)
+  //   pqc_ready  = ACTUAL post-quantum primitives (was "NOT is_vulnerable", which
+  //               over-counted every AES/symmetric asset as "PQC/secure")
+  //   hndl       = (vulnerable edge/transit) OR asymmetric key establishment
+  //   config     = weak key / deprecated algorithm / compliance violation / high risk
+  const PQC_RE = 'ml-?kem|kyber|ml-?dsa|dilithium|slh-?dsa|sphincs|lms|xmss|falcon|hybrid|x25519mlkem|sntrup';
   const totalsQ = await pool.query(
     `SELECT COUNT(*)::int AS assets,
             COUNT(*) FILTER (WHERE is_vulnerable)::int AS vulnerable,
-            COUNT(*) FILTER (WHERE NOT is_vulnerable)::int AS pqc_ready,
+            COUNT(*) FILTER (WHERE (COALESCE(algorithm,'') || ' ' || COALESCE(name,'')) ~* '${PQC_RE}')::int AS pqc_ready,
+            COUNT(*) FILTER (WHERE
+              ((COALESCE(name,'') || ' ' || COALESCE(path,'') || ' ' || COALESCE(type,'')) ~* 'tls|edge|ingress|lb|vpn|ipsec|wireguard|ssh|gateway|cert' AND is_vulnerable)
+              OR algorithm ~* 'ecdh|dhe|rsa|dh|secp'
+              OR type IN ('key_exchange','tls_endpoint')
+            )::int AS hndl,
+            COUNT(*) FILTER (WHERE
+              (key_size < 2048 AND algorithm ~* 'rsa')
+              OR (key_size < 256 AND algorithm ~* 'ec')
+              OR algorithm ~* '3des|des|rc4|md5|sha1|sha-1|blowfish|cast5'
+              OR (compliance_violations IS NOT NULL AND array_length(compliance_violations, 1) > 0)
+              OR risk_level = 'high'
+            )::int AS config_findings,
             COUNT(DISTINCT NULLIF(tenant_name, ''))::int AS tenants
      FROM assets ${where}`, params);
   const machinesQ = await pool.query(`SELECT COUNT(*)::int AS machines, COALESCE(ROUND(AVG(quantum_risk_score)),0)::int AS avg_risk FROM fleet_machines ${mWhere}`, params);
@@ -306,7 +334,15 @@ export const buildRoadmapReport = async (scope: RoadmapScope): Promise<RoadmapRe
   const m = machinesQ.rows[0] || {};
   const assets = t.assets || 0;
   const vulnerable = t.vulnerable || 0;
+  const pqcReadyCount = t.pqc_ready || 0;
+  const hndlExposed = t.hndl || 0;
+  const configFindings = t.config_findings || 0;
   const vulnPct = assets > 0 ? Math.round((vulnerable / assets) * 100) : 0;
+
+  // ---- Canonical posture score + grade (shared with the live console) ----
+  const postureCounts = { totalAssets: assets, quantumVuln: vulnerable, hndlExposed, configFindings, pqcReady: pqcReadyCount };
+  const posture = scorePosture(postureCounts);
+  const projection = projectPosture(postureCounts);
 
   // ---- Priorities (deterministic scoring) ----
   const scored = groupQ.rows.map((r: any) => {
@@ -451,17 +487,19 @@ export const buildRoadmapReport = async (scope: RoadmapScope): Promise<RoadmapRe
     }));
   }
 
-  // Risk grade (A best … F worst) from vulnerable % blended with avg risk score.
-  const blended = Math.round(vulnPct * 0.7 + (m.avg_risk || 0) * 0.3);
-  const riskGrade = blended >= 65 ? 'F' : blended >= 50 ? 'D+' : blended >= 35 ? 'C' : blended >= 15 ? 'B+' : blended > 0 ? 'A-' : 'A';
-
   return {
     scopeLabel: scope.collective ? 'All Tenants (Fleet)' : (scope.tenant || ''),
     collective: scope.collective,
     generatedAt: new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC',
     reportId: `QS-PQCR-${(scope.collective ? 'FLEET' : (scope.tenant || 'T').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`,
-    riskGrade,
-    totals: { tenants: t.tenants || 0, machines: m.machines || 0, assets, vulnerable, pqcReady: t.pqc_ready || 0, avgRisk: m.avg_risk || 0, vulnPct },
+    riskGrade: posture.riskGrade,
+    riskScore: posture.riskScore,
+    gradeColor: posture.gradeColor,
+    gradeDrivers: posture.drivers,
+    gradeWeights: { shor: WEIGHTS.shor, hndl: WEIGHTS.hndl, config: WEIGHTS.config, pqc: WEIGHTS.pqc },
+    targetGrade: TARGET_GRADE,
+    projection,
+    totals: { tenants: t.tenants || 0, machines: m.machines || 0, assets, vulnerable, pqcReady: pqcReadyCount, hndlExposed, configFindings, avgRisk: m.avg_risk || 0, vulnPct },
     mosca,
     priorities,
     remediation,
