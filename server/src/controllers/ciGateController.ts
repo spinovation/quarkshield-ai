@@ -108,7 +108,7 @@ export const evaluateCIGate = async (req: Request, res: Response) => {
       await pool.query(
         `INSERT INTO ci_security_gates (id, tenant_name, provider, repo_name, repo_url, branch, pr_number, commit_hash, commit_author, commit_message, status, violations_count, critical_count, high_count, quantum_risk_score, policy_name, markdown_report)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'ERROR',0,0,0,0,$11,$12)`,
-        [gateId, String(effectiveTenant).toUpperCase(), provider, repoName, repoUrl, branch, prNumber, commitHash, commitAuthor, commitMessage, policyName, md]
+        [gateId, String(effectiveTenant).toLowerCase(), provider, repoName, repoUrl, branch, prNumber, commitHash, commitAuthor, commitMessage, policyName, md]
       ).catch(() => {});
       return res.status(200).json({
         success: true, gateId, status: 'ERROR', exitCode: 1, blocked: true,
@@ -213,7 +213,7 @@ export const evaluateCIGate = async (req: Request, res: Response) => {
         findings, markdown_report
       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
     `, [
-      gateId, effectiveTenant.toUpperCase(), provider, repoName, repoUrl, branch, prNumber,
+      gateId, effectiveTenant.toLowerCase(), provider, repoName, repoUrl, branch, prNumber,
       commitHash, commitAuthor, commitMessage, gateStatus, violationsCount,
       criticalCount, highCount, mediumCount, quantumRiskScore, policyName,
       JSON.stringify(detectedFindings), markdownReport

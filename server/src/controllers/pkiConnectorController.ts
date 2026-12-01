@@ -139,7 +139,7 @@ export const createPkiConnector = async (req: Request, res: Response) => {
     // Pin the connector to the session's tenant (super roles may target the
     // requested tenant); a body-supplied tenantName cannot write into another.
     // M4: reject empty-tenant writes rather than silently defaulting to any tenant.
-    const cleanTenant = (resolveWriteTenant(req, tenantName) || '').toUpperCase().trim();
+    const cleanTenant = (resolveWriteTenant(req, tenantName) || '').toLowerCase().trim();
     if (!cleanTenant) return res.status(400).json({ error: 'Unable to resolve a tenant for this request.' });
 
     // Credentials that real discovery needs (AWS access key/secret, Vault token /

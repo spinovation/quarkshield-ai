@@ -95,7 +95,12 @@ export const createFleetToken = async (req: Request, res: Response) => {
     if (!assignedTenant) {
       return res.status(400).json({ error: 'A tenant is required to create an enrollment token.' });
     }
-    assignedTenant = assignedTenant.toUpperCase();
+    // Store the tenant key in its canonical lowercase form (matching admin_clients.name
+    // and tenant_users.tenant_name). Every machine/asset/SBOM an agent reports with this
+    // token inherits this value, so uppercasing it here used to fork a tenant into two
+    // casings (e.g. SPINOVATIONCORP vs spinovationcorp). Reads/access are case-insensitive
+    // (LOWER()/normTenant), and the license key below re-uppercases on its own.
+    assignedTenant = assignedTenant.toLowerCase();
 
     if (!assignedLicense) {
       try {
