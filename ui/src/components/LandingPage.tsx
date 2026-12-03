@@ -244,18 +244,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
       const isPQ = /secure/i.test(String(data.quantumStatus || ''));
       const kex = String(data.standard || data.cipher || 'ECDHE');
       const c0 = Array.isArray(data.certChain) && data.certChain[0] ? data.certChain[0] : null;
-      // A ≤571-bit key is an elliptic curve (P-256/384/521), not RSA; both RSA and
-      // ECDSA are Shor-vulnerable — only ML-DSA/SLH-DSA signatures are quantum-safe.
+      // Prefer the server-MEASURED certificate signature (read from the cert DER and graded by
+      // axis A1) over inferring it from the subject key size. Both RSA and ECDSA signatures are
+      // Shor-vulnerable — only ML-DSA/SLH-DSA signatures are quantum-safe.
+      const sig = data.signatureReadiness && data.signatureReadiness.measured ? data.signatureReadiness : null;
       const certBits = c0 ? (c0.bits || 2048) : 2048;
-      const cert = c0
-        ? (c0.asn1Curve ? `ECDSA ${c0.asn1Curve}` : (certBits <= 571 ? `ECDSA P-${certBits}` : `RSA-${certBits}`))
-        : 'RSA-2048';
-      const certQuantumSafe = /ml-dsa|dilithium|falcon|slh-dsa|sphincs/i.test(cert);
+      const cert = sig
+        ? String(sig.leafSignatureAlgorithm || 'classical signature')
+        : (c0
+          ? (c0.asn1Curve ? `ECDSA ${c0.asn1Curve}` : (certBits <= 571 ? `ECDSA P-${certBits}` : `RSA-${certBits}`))
+          : 'RSA-2048');
+      const certQuantumSafe = sig ? !!sig.pqSignature : /ml-dsa|dilithium|falcon|slh-dsa|sphincs/i.test(cert);
 
       push({ cls: isTls13 ? 'muted' : 'amber', text: `← ServerHello  ${protocol}${isTls13 ? '' : '  ⚠ no TLS 1.3'} · ${data.cipher || ''}` });
       push({ cls: isPQ ? 'green' : 'red', text: `← key_exchange  ${kex}${isPQ ? '  ✓ quantum-safe' : '  ✕ classical'}` });
-      if (c0) {
-        push({ cls: 'muted', text: `← certificate   ${cert}${certQuantumSafe ? '' : '  ⚠ Shor-vulnerable signature'}` });
+      if (sig || c0) {
+        push({ cls: certQuantumSafe ? 'green' : 'amber', text: `← certificate   ${cert}${certQuantumSafe ? '  ✓ PQ signature' : '  ⚠ Shor-vulnerable signature'}` });
       }
       push({ cls: 'muted', text: `→ analysis complete · ${data.quantumStatus || (isPQ ? 'Post-Quantum Secure' : 'Quantum Vulnerable')}` });
 
