@@ -29,6 +29,7 @@ import {
   ChevronDown,
   ChevronUp,
   ChevronRight,
+  ChevronLeft,
   Terminal,
   Search,
   Plus,
@@ -575,6 +576,95 @@ const renderMarkdownMessage = (content: string): React.ReactNode => {
   }
 
   return <>{elements}</>;
+};
+
+/**
+ * ScrollableTable — horizontal-scroll container for wide data tables.
+ *
+ * On narrow screens the fleet/asset tables have more columns than fit (the right
+ * columns — Discovered Assets, Quantum Score, Status, Actions — get clipped). This
+ * wraps the table so it keeps a readable minimum width and the container scrolls
+ * horizontally, and shows floating ◀ / ▶ pan buttons whenever there is more to see
+ * in that direction (macOS overlay scrollbars are invisible until you scroll, so a
+ * visible affordance matters). Trackpad swipe, shift+wheel and the buttons all pan.
+ */
+const ScrollableTable: React.FC<{
+  children: React.ReactNode;
+  minTableWidth?: number;
+  style?: React.CSSProperties;
+}> = ({ children, minTableWidth = 1120, style }) => {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [canLeft, setCanLeft] = useState(false);
+  const [canRight, setCanRight] = useState(false);
+
+  const updateArrows = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    setCanLeft(el.scrollLeft > 4);
+    setCanRight(el.scrollLeft < maxScroll - 4);
+  };
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    updateArrows();
+    el.addEventListener('scroll', updateArrows, { passive: true });
+    window.addEventListener('resize', updateArrows);
+    // Rows can load/expand after mount — react to size changes too.
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(updateArrows);
+      ro.observe(el);
+    }
+    return () => {
+      el.removeEventListener('scroll', updateArrows);
+      window.removeEventListener('resize', updateArrows);
+      ro?.disconnect();
+    };
+  }, []);
+
+  const pan = (dir: 1 | -1) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * Math.max(260, el.clientWidth * 0.8), behavior: 'smooth' });
+  };
+
+  const arrowBtn: React.CSSProperties = {
+    position: 'absolute',
+    top: '50%',
+    transform: 'translateY(-50%)',
+    zIndex: 5,
+    width: '34px',
+    height: '34px',
+    borderRadius: '50%',
+    border: '1px solid rgba(56, 189, 248, 0.45)',
+    background: 'rgba(13, 21, 39, 0.92)',
+    color: '#38bdf8',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.45)',
+  };
+
+  return (
+    <div style={{ position: 'relative', ...style }}>
+      <div ref={scrollRef} style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+        <div style={{ minWidth: minTableWidth }}>{children}</div>
+      </div>
+      {canLeft && (
+        <button type="button" onClick={() => pan(-1)} aria-label="Scroll left" title="Scroll left" style={{ ...arrowBtn, left: '6px' }}>
+          <ChevronLeft size={18} />
+        </button>
+      )}
+      {canRight && (
+        <button type="button" onClick={() => pan(1)} aria-label="Scroll right" title="Scroll right" style={{ ...arrowBtn, right: '6px' }}>
+          <ChevronRight size={18} />
+        </button>
+      )}
+    </div>
+  );
 };
 
 export const TenantPortal: React.FC<TenantPortalProps> = ({
@@ -4148,7 +4238,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                     })()}
                   </div>
 
-                  <div style={{ overflowX: 'auto' }}>
+                  <ScrollableTable>
                     <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
                       <thead>
                         <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.08)', color: 'var(--text-muted, #94a3b8)', fontSize: '0.75rem', textTransform: 'uppercase' }}>
@@ -4397,7 +4487,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         })}
                       </tbody>
                     </table>
-                  </div>
+                  </ScrollableTable>
 
                   {/* Daily Historical Snapshots (Non-Inflating Deduplicated Trend) */}
                   {dailySnapshots.length > 0 && (
@@ -7681,7 +7771,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           </button>
                         </div>
                       ) : (
-                      <div style={{ overflowX: 'auto' }}>
+                      <ScrollableTable minTableWidth={1240}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
                           <thead>
                             <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.08)', textAlign: 'left', color: 'var(--text-muted, #94a3b8)', fontSize: '0.74rem', textTransform: 'uppercase' }}>
@@ -7867,7 +7957,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             })}
                           </tbody>
                         </table>
-                      </div>
+                      </ScrollableTable>
                       )
                     )}
                   </div>
