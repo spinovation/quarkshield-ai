@@ -2898,6 +2898,10 @@ export const probeEndpoint = async (req: Request, res: Response) => {
 
     if (scannerBin) {
       const tmpOutput = path.join(os.tmpdir(), `probe-${Date.now()}-${Math.random().toString(36).substring(2, 7)}.json`);
+      // Start the certificate-signature read (axis A1) NOW, concurrently with the Go prober,
+      // instead of awaiting a fresh TLS connection after the prober returns. Both round-trips
+      // then overlap, so measuring the signature costs ~0 added wall-clock on the probe.
+      const sigPromise = fetchChainSignatures(host, port, pinnedAddress);
       execFile(scannerBin, ['--probe', `${host}:${port}`, '-o', tmpOutput], { timeout: 12000 }, async (execErr) => {
         if (!execErr && fs.existsSync(tmpOutput)) {
           try {
@@ -2927,7 +2931,9 @@ export const probeEndpoint = async (req: Request, res: Response) => {
 
             // Measure the certificate SIGNATURE algorithm (axis A1) — the native prober
             // reports the key exchange but not the cert DER, so read the chain directly.
-            const sigReadiness = await fetchChainSignatures(host, port, pinnedAddress);
+            // This connection was kicked off before execFile above, so it is already
+            // resolved (or nearly so) by the time we get here — no added wall-clock.
+            const sigReadiness = await sigPromise;
 
             return res.json({
               success: true,
