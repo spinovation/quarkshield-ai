@@ -63,6 +63,17 @@ test('an ECDSA P-256 signature grades acceptable (quantum-vulnerable, not PQ)', 
   assert.equal(r.chain[0].status, 'acceptable');
 });
 
+test('ECDSA issuer with no .bits falls back to the curve name (graded, not unknown)', () => {
+  // Node often omits PeerCertificate.bits for EC issuers; the curve name must still size it.
+  const root: ChainCert = { raw: EC_DER, subject: { CN: 'ca' }, issuer: { CN: 'ca' }, asn1Curve: 'prime256v1', fingerprint256: 'R2' };
+  root.issuerCertificate = root;
+  const leaf: ChainCert = { raw: EC_DER, subject: { CN: 'leaf' }, issuer: { CN: 'ca' }, asn1Curve: 'prime256v1', fingerprint256: 'L2', issuerCertificate: root };
+  const r = summarizeChainSignatures(leaf);
+  assert.equal(r.chain[0].signatureAlgorithm, 'ecdsa-with-SHA256');
+  assert.equal(r.chain[0].signingKeyBits, 256, 'curve name resolved P-256 without .bits');
+  assert.equal(r.chain[0].status, 'acceptable', 'ECDSA P-256 is quantum-vulnerable, not "unknown"');
+});
+
 test('an ML-DSA-signed chain is post-quantum ready', () => {
   const root: ChainCert = { raw: MLDSA_DER, subject: { CN: 'pq-ca' }, issuer: { CN: 'pq-ca' }, bits: 0, fingerprint256: 'PR' };
   root.issuerCertificate = root;
