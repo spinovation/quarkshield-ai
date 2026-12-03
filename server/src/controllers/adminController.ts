@@ -19,6 +19,7 @@ const isValidEmail = (v: unknown): v is string =>
 const safeHeader = (v: unknown): string => String(v ?? '').replace(/[\r\n]+/g, ' ').slice(0, 500);
 import { assertPublicHost, resolvePublicHost } from '../utils/ssrf';
 import { fipsAlgorithmStatus } from '../lib/fipsAlgorithmStatus';
+import { summarizeChainSignatures, SignatureReadiness, ChainCert } from '../lib/certSignature';
 import { moduleForConsole, hostModulesForConsole } from '../lib/hostCryptoModules';
 import { complianceVerdict as computeVerdict } from '../lib/complianceVerdict';
 import { cavpCoverage, cavpValidationsOf } from '../lib/cavpCoverage';
@@ -2819,6 +2820,41 @@ License@Quarkshield.ai
 // 7. ACTIVE OUTBOUND TLS SOCKET PROBER
 // ==============================================================================
 
+/** One-line Shor/signature-forgery verdict, from the MEASURED chain signatures (never asserted). */
+const shorsRiskLine = (sig: SignatureReadiness | null): string =>
+  sig && sig.measured
+    ? sig.summary
+    : 'Certificate signature algorithm was not measured on this probe; classical RSA/ECDSA signatures are forgeable under Shor.';
+
+/**
+ * Open one short TLS connection purely to read the certificate chain and grade its
+ * signatures (axis A1, lib/certSignature). Used by the native-prober path, which detects the
+ * key exchange but does not return the certificate DER needed to read the signature algorithm.
+ * Never throws: resolves null on any connection/parse failure so the probe still returns its
+ * key-exchange verdict.
+ */
+const fetchChainSignatures = (servername: string, port: number, pinnedAddress: string): Promise<SignatureReadiness | null> =>
+  new Promise((resolve) => {
+    let done = false;
+    const finish = (v: SignatureReadiness | null) => { if (!done) { done = true; resolve(v); } };
+    try {
+      const s = tls.connect({ host: pinnedAddress, port, servername, rejectUnauthorized: false, timeout: 8000 }, () => {
+        try {
+          const peer = s.getPeerCertificate(true) as unknown as ChainCert;
+          s.end();
+          finish(summarizeChainSignatures(peer));
+        } catch {
+          try { s.destroy(); } catch { /* ignore */ }
+          finish(null);
+        }
+      });
+      s.on('error', () => { try { s.destroy(); } catch { /* ignore */ } finish(null); });
+      s.on('timeout', () => { try { s.destroy(); } catch { /* ignore */ } finish(null); });
+    } catch {
+      finish(null);
+    }
+  });
+
 export const probeEndpoint = async (req: Request, res: Response) => {
   try {
     let { target } = req.body;
@@ -2862,7 +2898,7 @@ export const probeEndpoint = async (req: Request, res: Response) => {
 
     if (scannerBin) {
       const tmpOutput = path.join(os.tmpdir(), `probe-${Date.now()}-${Math.random().toString(36).substring(2, 7)}.json`);
-      execFile(scannerBin, ['--probe', `${host}:${port}`, '-o', tmpOutput], { timeout: 12000 }, (execErr) => {
+      execFile(scannerBin, ['--probe', `${host}:${port}`, '-o', tmpOutput], { timeout: 12000 }, async (execErr) => {
         if (!execErr && fs.existsSync(tmpOutput)) {
           try {
             const rawData = fs.readFileSync(tmpOutput, 'utf-8');
@@ -2889,6 +2925,10 @@ export const probeEndpoint = async (req: Request, res: Response) => {
                 };
               });
 
+            // Measure the certificate SIGNATURE algorithm (axis A1) — the native prober
+            // reports the key exchange but not the cert DER, so read the chain directly.
+            const sigReadiness = await fetchChainSignatures(host, port, pinnedAddress);
+
             return res.json({
               success: true,
               target: `${host}:${port}`,
@@ -2899,9 +2939,10 @@ export const probeEndpoint = async (req: Request, res: Response) => {
               riskLevel: isPQ ? 'Secure' : 'High',
               threatModel: {
                 hndlRisk: isPQ ? 'Protected: Session key exchanged using hybrid lattice-based ML-KEM-768 (NIST FIPS 203).' : 'Active Threat (Data in transit subject to Harvest Now Decrypt Later)',
-                shorsRisk: 'Signature Forgery Risk (Certificates utilize classical RSA/ECDSA)',
+                shorsRisk: shorsRiskLine(sigReadiness),
                 targetStandards: ['NIST FIPS 203 (ML-KEM-768)', 'NIST FIPS 204 (ML-DSA-65)', 'CNSA 2.0']
               },
+              signatureReadiness: sigReadiness || undefined,
               recommendedFix: isPQ ? 'Excellent setup. Target server supports modern PQ cipher exchanges natively.' : 'Upgrade TLS termination proxy to support X25519MLKEM768 hybrid key exchange (FIPS 203).',
               certChain: certChain.length > 0 ? certChain : undefined
             });
@@ -2957,6 +2998,10 @@ export const probeEndpoint = async (req: Request, res: Response) => {
 
         socket.end();
 
+        // Measure the certificate SIGNATURE algorithm (axis A1) from the chain just read —
+        // a separate verdict from the key exchange above.
+        const sigReadiness = summarizeChainSignatures(peerCert as unknown as ChainCert);
+
         res.json({
           success: true,
           target: `${host}:${port}`,
@@ -2967,9 +3012,10 @@ export const probeEndpoint = async (req: Request, res: Response) => {
           riskLevel: isClassical ? 'High' : 'Secure',
           threatModel: {
             hndlRisk: isClassical ? 'Active Threat (Data in transit subject to Harvest Now Decrypt Later)' : 'Protected',
-            shorsRisk: 'Signature Forgery Risk (Certificates utilize classical RSA/ECDSA)',
+            shorsRisk: shorsRiskLine(sigReadiness),
             targetStandards: ['NIST FIPS 203 (ML-KEM-768)', 'NIST FIPS 204 (ML-DSA-65)', 'CNSA 2.0']
           },
+          signatureReadiness: sigReadiness,
           recommendedFix: 'Upgrade TLS termination proxy to support X25519MLKEM768 hybrid key exchange (FIPS 203).',
           certChain
         });
