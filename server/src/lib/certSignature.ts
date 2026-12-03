@@ -141,13 +141,27 @@ export const labelForOid = (oid: string | null): string => {
 const name = (c?: { CN?: string; O?: string } | null): string =>
   (c && (c.CN || c.O)) || 'Unknown';
 
+/** NIST curve name → field size in bits. Node often omits `.bits` for EC issuers, so the curve
+ *  name is the fallback — without it an ECDSA signature grades "unknown" instead of its real
+ *  (quantum-vulnerable) status. */
+const curveToBits = (curve?: string | null): number | null => {
+  const c = String(curve || '').toLowerCase();
+  if (/p-?521|secp521/.test(c)) return 521;
+  if (/p-?384|secp384/.test(c)) return 384;
+  if (/p-?256|secp256r1|prime256v1/.test(c)) return 256;
+  if (/p-?224|secp224/.test(c)) return 224;
+  if (/p-?192|prime192|secp192/.test(c)) return 192;
+  return null;
+};
+
 /** Classify one certificate's signature through axis A1. */
 const classifyCert = (cert: ChainCert): CertSignatureInfo => {
   const issuerCert = cert.issuerCertificate;
   const selfSigned = !issuerCert || !issuerCert.fingerprint256 ||
     issuerCert.fingerprint256 === cert.fingerprint256;
   // The signature was made with the ISSUER's key; a self-signed root signs with its own.
-  const signingKeyBits = (selfSigned ? cert.bits : issuerCert?.bits) ?? cert.bits ?? null;
+  const signer = selfSigned ? cert : (issuerCert || cert);
+  const signingKeyBits = signer.bits ?? curveToBits(signer.asn1Curve) ?? cert.bits ?? curveToBits(cert.asn1Curve) ?? null;
 
   const oid = cert.raw ? parseSignatureOid(cert.raw) : null;
   const label = labelForOid(oid);
