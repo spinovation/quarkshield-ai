@@ -22,6 +22,8 @@ export interface PkiHierarchyNode extends CertSignatureInfo {
   depth: number;             // 0 = root; increases toward the leaf
   isWeakestLink: boolean;    // the governing (worst, root-most) signature in this chain
   dependentsInChain: number; // certs BELOW this node in THIS chain (single-chain scope)
+  trustAnchor: boolean;      // self-signed root in a multi-cert chain — its OWN signature is
+                             // not verified in path validation, so it does not govern the verdict
 }
 
 export interface PkiHierarchy {
@@ -72,27 +74,39 @@ export const buildChainHierarchy = (sig: SignatureReadiness | null | undefined):
     } else {
       role = 'intermediate';
     }
+    // A self-signed root in a multi-cert chain is a trust anchor: relying parties
+    // trust it from the trust store, they do NOT verify its self-signature during
+    // path validation. So its own signature must not govern the chain verdict.
+    // (The root KEY's strength is already reflected in the intermediate it signs.)
+    // A lone cert (n===1) is graded normally — it is the leaf.
+    const trustAnchor = n > 1 && role === 'root' && c.selfSigned;
     return {
       ...c,
       role,
       depth,
       isWeakestLink: false,
+      trustAnchor,
       dependentsInChain: n - 1 - depth, // everything below it toward the leaf
     };
   });
 
-  // Weakest link = the ROOT-MOST node carrying the chain's worst severity. A weak
-  // CA outranks a weak leaf on a tie, because it is the larger problem.
-  const maxSeverity = nodes.reduce((m, node) => Math.max(m, SEVERITY[node.status]), 0);
-  const weakestIdx = nodes.findIndex((node) => SEVERITY[node.status] === maxSeverity);
-  if (weakestIdx >= 0) nodes[weakestIdx].isWeakestLink = true;
+  // Governing nodes = everything path validation actually verifies (leaf +
+  // intermediates). The trust anchor's self-signature is excluded.
+  const governing = nodes.filter((node) => !node.trustAnchor);
+  const scored = governing.length > 0 ? governing : nodes;
+
+  // Weakest link = the ROOT-MOST governing node carrying the worst severity. A
+  // weak CA outranks a weak leaf on a tie, because it is the larger problem.
+  const maxSeverity = scored.reduce((m, node) => Math.max(m, SEVERITY[node.status]), 0);
+  const weakest = scored.find((node) => SEVERITY[node.status] === maxSeverity);
+  if (weakest) weakest.isWeakestLink = true;
 
   return {
     measured: true,
     nodeCount: n,
     rootSubject: nodes[0].subject,
-    worstStatus: sig.worstStatus,
-    weakestLinkDepth: weakestIdx >= 0 ? nodes[weakestIdx].depth : null,
+    worstStatus: weakest ? weakest.status : sig.worstStatus,
+    weakestLinkDepth: weakest ? weakest.depth : null,
     nodes,
     scopeNote: SCOPE_NOTE,
   };

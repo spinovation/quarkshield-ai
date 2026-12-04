@@ -275,9 +275,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
         push({ cls: 'muted', text: `→ certificate authority chain · ${pki.nodeCount} certs · weakest signature governs` });
         pki.nodes.forEach((n: any, i: number) => {
           const branch = i === pki.nodes.length - 1 ? '└' : '├';
+          const subj = String(n.subject || 'Unknown').slice(0, 38);
+          if (n.trustAnchor) {
+            // A self-signed root is trusted from the trust store, not by its own
+            // signature — show it as context, not a graded (and misleading) verdict.
+            push({
+              cls: 'muted',
+              text: `  ${branch} ${roleLabel[n.role] || n.role}  ${subj}  ${n.signatureAlgorithm}  · trust anchor (not path-validated)`,
+            });
+            return;
+          }
           const mark = (n.status === 'pq_approved' || n.status === 'approved') ? '✓'
             : n.status === 'unknown' ? '?' : '⚠';
-          const subj = String(n.subject || 'Unknown').slice(0, 38);
           const weak = n.isWeakestLink ? '   ⟵ weakest link' : '';
           push({
             cls: clsFor(String(n.status)),

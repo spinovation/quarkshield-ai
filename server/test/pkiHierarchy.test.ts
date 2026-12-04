@@ -57,23 +57,45 @@ test('a 3-node chain is ordered root → leaf with correct roles, depth and depe
   assert.deepEqual(h.nodes.map((n) => n.dependentsInChain), [2, 1, 0]);
 });
 
-test('the weakest link is the worst-severity node (a weak root), by depth', () => {
-  // leaf RSA-2048 acceptable, root RSA-1024 restricted → root governs
+test('a weak CA surfaces via the cert it signs (the intermediate), governing the chain', () => {
+  // A weak root KEY is captured by the intermediate it signs (restricted); the
+  // root's own self-signature is a trust anchor and is excluded.
   const sig = readiness([
     node('leaf.example', 'acceptable'),
-    node('Intermediate CA', 'acceptable'),
+    node('Intermediate CA', 'restricted'),            // signed by the weak root key
     node('Weak Root CA', 'restricted', { selfSigned: true, signingKeyBits: 1024 }),
   ]);
   const h = buildChainHierarchy(sig);
   const weak = h.nodes.filter((n) => n.isWeakestLink);
   assert.equal(weak.length, 1, 'exactly one weakest link');
-  assert.equal(weak[0].role, 'root');
+  assert.equal(weak[0].role, 'intermediate', 'the signed intermediate, not the anchor');
   assert.equal(weak[0].status, 'restricted');
-  assert.equal(h.weakestLinkDepth, 0);
+  assert.equal(h.weakestLinkDepth, 1);
   assert.equal(h.worstStatus, 'restricted');
+  // the trust anchor is flagged and never the weakest link
+  const root = h.nodes.find((n) => n.role === 'root')!;
+  assert.equal(root.trustAnchor, true);
+  assert.equal(root.isWeakestLink, false);
 });
 
-test('on a severity tie the weakest link is the root-most node (a weak CA outranks a weak leaf)', () => {
+test('a self-signed trust anchor does NOT drag the chain down (cloudflare-style false disallowed)', () => {
+  // Regression: GTS Root R4 is presented cross-signed (sha256WithRSA) but its own
+  // key is EC P-384 — grading its self-signature yielded a bogus "disallowed" and
+  // marked a well-configured endpoint as the worst case. The anchor must be excluded.
+  const sig = readiness([
+    node('cloudflare.com', 'approved', { signatureAlgorithm: 'ecdsa-with-SHA256' }),
+    node('WE1', 'approved', { signatureAlgorithm: 'ecdsa-with-SHA384' }),
+    node('GTS Root R4', 'disallowed', { selfSigned: true, signatureAlgorithm: 'sha256WithRSAEncryption', signingKeyBits: 384 }),
+  ]);
+  const h = buildChainHierarchy(sig);
+  assert.equal(h.worstStatus, 'approved', 'anchor self-sig does not govern');
+  assert.notEqual(h.nodes.find((n) => n.role === 'root')!.isWeakestLink, true);
+  assert.equal(h.nodes.find((n) => n.role === 'root')!.trustAnchor, true);
+});
+
+test('on a severity tie the weakest link is the root-most GOVERNING node', () => {
+  // 3 nodes all acceptable; the root is a trust anchor (excluded), so the
+  // root-most governing node is the intermediate at depth 1.
   const sig = readiness([
     node('leaf.example', 'acceptable'),
     node('Intermediate CA', 'acceptable'),
@@ -81,15 +103,17 @@ test('on a severity tie the weakest link is the root-most node (a weak CA outran
   ]);
   const h = buildChainHierarchy(sig);
   const weakIdx = h.nodes.findIndex((n) => n.isWeakestLink);
-  assert.equal(weakIdx, 0, 'root-most node wins the tie');
-  assert.equal(h.weakestLinkDepth, 0);
+  assert.equal(weakIdx, 1, 'root-most GOVERNING node wins the tie');
+  assert.equal(h.weakestLinkDepth, 1);
+  assert.equal(h.nodes[0].isWeakestLink, false, 'the trust anchor is not it');
 });
 
-test('a single self-signed certificate is its own root with no dependents', () => {
+test('a single self-signed certificate is graded (it is the leaf), not treated as an anchor', () => {
   const sig = readiness([node('self.example', 'acceptable', { selfSigned: true })]);
   const h = buildChainHierarchy(sig);
   assert.equal(h.nodeCount, 1);
   assert.equal(h.nodes[0].role, 'root');
+  assert.equal(h.nodes[0].trustAnchor, false, 'a lone cert is the leaf, graded normally');
   assert.equal(h.nodes[0].dependentsInChain, 0);
   assert.equal(h.nodes[0].isWeakestLink, true);
   assert.equal(h.weakestLinkDepth, 0);
@@ -116,5 +140,6 @@ test('a fully PQ-signed chain is pq_approved end to end, weakest link still set'
   assert.equal(h.worstStatus, 'pq_approved');
   assert.equal(h.nodes.every((n) => n.pqSignature), true);
   assert.equal(h.nodes.filter((n) => n.isWeakestLink).length, 1);
-  assert.equal(h.weakestLinkDepth, 0, 'root-most on an all-equal chain');
+  // root is a trust anchor (excluded), so the governing weakest link is the leaf at depth 1
+  assert.equal(h.weakestLinkDepth, 1, 'root-most GOVERNING node on an all-equal chain');
 });
