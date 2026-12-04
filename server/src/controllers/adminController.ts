@@ -52,6 +52,8 @@ const check2fa = async (
 };
 import os from 'os';
 import tls from 'tls';
+import https from 'https';
+import { gradeJwks, Jwk } from '../lib/jwksProbe';
 import fs from 'fs';
 import path from 'path';
 import { execFile } from 'child_process';
@@ -3053,6 +3055,101 @@ export const probeEndpoint = async (req: Request, res: Response) => {
   } catch (err: any) {
     console.error('Error probing endpoint:', err);
     res.status(500).json({ error: 'Failed to execute TLS probe: ' + err.message });
+  }
+};
+
+// ==============================================================================
+// 11b. INTERNAL SIGNING KEYS — Phase 0: agentless JWKS / OIDC token-signing probe
+// Reads an IdP's published signing keys and grades them via axis A1 (lib/jwksProbe).
+// ==============================================================================
+
+/**
+ * HTTPS GET of a small JSON document from a SSRF-pinned public host. Connects to
+ * the pinned IP with the hostname as SNI + Host header (closes the DNS-rebinding
+ * window, same discipline as the TLS probe). One redirect hop is followed, and
+ * the redirect target host is itself re-pinned. Never follows to a private host.
+ */
+const httpsGetJson = (
+  pinnedAddress: string, host: string, path: string, timeoutMs = 7000, redirectsLeft = 1
+): Promise<any> =>
+  new Promise((resolve, reject) => {
+    const req = https.request(
+      {
+        host: pinnedAddress, servername: host, port: 443, path, method: 'GET',
+        headers: { Host: host, Accept: 'application/json', 'User-Agent': 'QuarkShield-Probe' },
+        timeout: timeoutMs, rejectUnauthorized: true,
+      },
+      (resp) => {
+        const status = resp.statusCode || 0;
+        if ([301, 302, 307, 308].includes(status) && resp.headers.location && redirectsLeft > 0) {
+          resp.resume();
+          let loc: URL;
+          try { loc = new URL(resp.headers.location, `https://${host}${path}`); } catch { return reject(new Error('bad redirect')); }
+          if (loc.protocol !== 'https:') return reject(new Error('non-https redirect'));
+          resolvePublicHost(loc.hostname)
+            .then((pin2) => httpsGetJson(pin2, loc.hostname, loc.pathname + loc.search, timeoutMs, redirectsLeft - 1))
+            .then(resolve).catch(reject);
+          return;
+        }
+        if (status < 200 || status >= 300) { resp.resume(); return reject(new Error(`HTTP ${status}`)); }
+        let body = ''; let size = 0;
+        resp.on('data', (c) => {
+          size += c.length;
+          if (size > 1_048_576) { req.destroy(); reject(new Error('response too large')); return; }
+          body += c;
+        });
+        resp.on('end', () => { try { resolve(JSON.parse(body)); } catch { reject(new Error('invalid JSON')); } });
+      }
+    );
+    req.on('error', (e) => reject(e));
+    req.on('timeout', () => { req.destroy(); reject(new Error('timeout')); });
+    req.end();
+  });
+
+export const probeJwksEndpoint = async (req: Request, res: Response) => {
+  try {
+    let { target } = req.body;
+    if (!target || !String(target).trim()) {
+      return res.status(400).json({ error: 'Target host or domain is required (e.g. accounts.google.com).' });
+    }
+    const host = String(target).trim().replace(/^https?:\/\//i, '').split('/')[0].split(':')[0];
+
+    let pinnedAddress: string;
+    try {
+      pinnedAddress = await resolvePublicHost(host);
+    } catch (ssrfErr: any) {
+      return res.status(400).json({ error: `Refused: ${ssrfErr.message}. Only public internet endpoints can be probed.` });
+    }
+
+    let issuer: string | null = null;
+    let jwksUri: string | null = null;
+    let jwksDoc: any = null;
+
+    // Prefer OIDC discovery; fall back to the conventional JWKS path.
+    try {
+      const cfg = await httpsGetJson(pinnedAddress, host, '/.well-known/openid-configuration');
+      issuer = typeof cfg.issuer === 'string' ? cfg.issuer : null;
+      if (typeof cfg.jwks_uri === 'string') {
+        const u = new URL(cfg.jwks_uri);
+        jwksUri = u.href;
+        const jwksHost = u.hostname;
+        const jwksPin = jwksHost === host ? pinnedAddress : await resolvePublicHost(jwksHost);
+        jwksDoc = await httpsGetJson(jwksPin, jwksHost, u.pathname + u.search);
+      }
+    } catch { /* fall through to conventional path */ }
+
+    if (!jwksDoc) {
+      try {
+        jwksDoc = await httpsGetJson(pinnedAddress, host, '/.well-known/jwks.json');
+        jwksUri = jwksUri || `https://${host}/.well-known/jwks.json`;
+      } catch { /* no JWKS discoverable */ }
+    }
+
+    const signingKeys = gradeJwks(jwksDoc && (jwksDoc.keys as Jwk[]), { issuer, jwksUri });
+    return res.json({ success: true, target: host, signingKeys });
+  } catch (err: any) {
+    console.error('Error probing JWKS:', err);
+    return res.status(500).json({ error: 'Failed to execute signing-key probe.' });
   }
 };
 

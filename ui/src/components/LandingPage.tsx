@@ -221,6 +221,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
     ];
     const clearPending = () => pending.forEach(id => window.clearTimeout(id));
 
+    // Internal signing keys (Phase 0): in parallel with the TLS probe, ask the IdP
+    // for its token-signing keys. Best-effort — most hosts are not IdPs, so this
+    // resolves to null and renders nothing. No extra wall-clock on the TLS result.
+    const jwksPromise = fetch('/api/probe/jwks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ target: host }),
+      credentials: 'include'
+    }).then(r => r.json()).catch(() => null);
+
     try {
       const res = await fetch('/api/probe', {
         method: 'POST',
@@ -295,6 +305,30 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
         });
         push({ cls: 'muted', text: `  ${pki.scopeNote}` });
       }
+
+      // Token-signing keys (internal signing keys, Phase 0). Renders only when the
+      // probed host is an identity provider with a discoverable JWKS.
+      try {
+        const jwksData: any = await jwksPromise;
+        const sk = jwksData && jwksData.signingKeys && jwksData.signingKeys.measured ? jwksData.signingKeys : null;
+        if (sk && Array.isArray(sk.keys) && sk.keys.length > 0) {
+          const clsForSk = (status: string): 'green' | 'amber' | 'red' | 'muted' =>
+            status === 'pq_approved' || status === 'approved' ? 'green'
+              : status === 'acceptable' ? 'amber'
+              : status === 'restricted' || status === 'disallowed' || status === 'non_fips' ? 'red'
+              : 'muted';
+          push({ cls: 'muted', text: `→ identity token-signing keys · ${sk.keyCount} key(s)${sk.issuer ? ` · ${String(sk.issuer).replace(/^https?:\/\//, '')}` : ''}` });
+          sk.keys.forEach((k: any, i: number) => {
+            const branch = i === sk.keys.length - 1 ? '└' : '├';
+            const mark = (k.status === 'pq_approved' || k.status === 'approved') ? '✓' : k.status === 'unknown' ? '?' : '⚠';
+            push({
+              cls: clsForSk(String(k.status)),
+              text: `  ${branch} ${String(k.joseAlg).padEnd(8)} ${k.algorithmLabel}${k.keyBits ? `-${k.keyBits}` : ''}  ${mark} ${k.statusLabel}${k.pqSignature ? '' : '  ⚠ Shor-forgeable token signature'}`,
+            });
+          });
+          push({ cls: 'muted', text: `  ${sk.scopeNote}` });
+        }
+      } catch { /* best-effort; ignore */ }
 
       push({ cls: 'muted', text: `→ analysis complete · ${data.quantumStatus || (isPQ ? 'Post-Quantum Secure' : 'Quantum Vulnerable')}` });
 
