@@ -186,7 +186,7 @@ const classifyCert = (cert: ChainCert): CertSignatureInfo => {
   };
 };
 
-const SEVERITY: Record<FipsStatus, number> = {
+export const SEVERITY: Record<FipsStatus, number> = {
   disallowed: 7, non_fips: 6, restricted: 5, unknown: 4, acceptable: 3, approved: 2, pq_approved: 2, not_applicable: 0,
 };
 
