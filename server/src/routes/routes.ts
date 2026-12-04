@@ -82,6 +82,7 @@ import {
   onboardPartnerTenant,
   onboardUser,
   probeEndpoint,
+  probeJwksEndpoint,
   unifiedLogin,
   getTenantPortalData,
   getFleetSummary,
@@ -206,6 +207,7 @@ router.post('/scan/agent/commands', agentFetchCommands);
 router.post('/scan/adcs/report', reportAdcs);
 router.post('/scan/license/verify', verifyLicenseKey);
 router.post('/probe', probeEndpoint);
+router.post('/probe/jwks', probeJwksEndpoint);
 router.post('/assessment', submitAssessment);
 router.post('/support', submitSupportTicket);
 router.post('/support/contact', submitSupportTicket);
