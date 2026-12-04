@@ -261,6 +261,32 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
       if (sig || c0) {
         push({ cls: certQuantumSafe ? 'green' : 'amber', text: `← certificate   ${cert}${certQuantumSafe ? '  ✓ PQ signature' : '  ⚠ Shor-vulnerable signature'}` });
       }
+
+      // Certificate authority hierarchy (PKI Phase 0) — render the graded chain
+      // root → leaf and flag the single weakest signature link that governs it.
+      const pki = data.pkiHierarchy && data.pkiHierarchy.measured ? data.pkiHierarchy : null;
+      if (pki && Array.isArray(pki.nodes) && pki.nodes.length > 1) {
+        const clsFor = (status: string): 'green' | 'amber' | 'red' | 'muted' =>
+          status === 'pq_approved' || status === 'approved' ? 'green'
+            : status === 'acceptable' ? 'amber'
+            : status === 'restricted' || status === 'disallowed' || status === 'non_fips' ? 'red'
+            : 'muted';
+        const roleLabel: Record<string, string> = { root: 'ROOT', intermediate: 'INT ', leaf: 'LEAF' };
+        push({ cls: 'muted', text: `→ certificate authority chain · ${pki.nodeCount} certs · weakest signature governs` });
+        pki.nodes.forEach((n: any, i: number) => {
+          const branch = i === pki.nodes.length - 1 ? '└' : '├';
+          const mark = (n.status === 'pq_approved' || n.status === 'approved') ? '✓'
+            : n.status === 'unknown' ? '?' : '⚠';
+          const subj = String(n.subject || 'Unknown').slice(0, 38);
+          const weak = n.isWeakestLink ? '   ⟵ weakest link' : '';
+          push({
+            cls: clsFor(String(n.status)),
+            text: `  ${branch} ${roleLabel[n.role] || n.role}  ${subj}  ${n.signatureAlgorithm}  ${mark} ${n.statusLabel}${weak}`,
+          });
+        });
+        push({ cls: 'muted', text: `  ${pki.scopeNote}` });
+      }
+
       push({ cls: 'muted', text: `→ analysis complete · ${data.quantumStatus || (isPQ ? 'Post-Quantum Secure' : 'Quantum Vulnerable')}` });
 
       setProbeVerdict({ pqc: isPQ, kx: kex, cert, tls: protocol });

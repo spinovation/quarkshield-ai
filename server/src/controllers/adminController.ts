@@ -20,6 +20,7 @@ const safeHeader = (v: unknown): string => String(v ?? '').replace(/[\r\n]+/g, '
 import { assertPublicHost, resolvePublicHost } from '../utils/ssrf';
 import { fipsAlgorithmStatus } from '../lib/fipsAlgorithmStatus';
 import { summarizeChainSignatures, SignatureReadiness, ChainCert } from '../lib/certSignature';
+import { buildChainHierarchy } from '../lib/pkiHierarchy';
 import { moduleForConsole, hostModulesForConsole } from '../lib/hostCryptoModules';
 import { complianceVerdict as computeVerdict } from '../lib/complianceVerdict';
 import { cavpCoverage, cavpValidationsOf } from '../lib/cavpCoverage';
@@ -2949,6 +2950,7 @@ export const probeEndpoint = async (req: Request, res: Response) => {
                 targetStandards: ['NIST FIPS 203 (ML-KEM-768)', 'NIST FIPS 204 (ML-DSA-65)', 'CNSA 2.0']
               },
               signatureReadiness: sigReadiness || undefined,
+              pkiHierarchy: sigReadiness ? buildChainHierarchy(sigReadiness) : undefined,
               recommendedFix: isPQ ? 'Excellent setup. Target server supports modern PQ cipher exchanges natively.' : 'Upgrade TLS termination proxy to support X25519MLKEM768 hybrid key exchange (FIPS 203).',
               certChain: certChain.length > 0 ? certChain : undefined
             });
@@ -3022,6 +3024,7 @@ export const probeEndpoint = async (req: Request, res: Response) => {
             targetStandards: ['NIST FIPS 203 (ML-KEM-768)', 'NIST FIPS 204 (ML-DSA-65)', 'CNSA 2.0']
           },
           signatureReadiness: sigReadiness,
+          pkiHierarchy: buildChainHierarchy(sigReadiness),
           recommendedFix: 'Upgrade TLS termination proxy to support X25519MLKEM768 hybrid key exchange (FIPS 203).',
           certChain
         });
