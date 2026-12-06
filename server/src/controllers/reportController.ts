@@ -29,6 +29,63 @@ const gradeBandLegend = (): string => {
 
 const SEV_COLOR: Record<string, string> = { critical: '#b91c1c', high: '#c2410c', medium: '#a16207', low: '#475569' };
 
+// ---------------------------------------------------------------- shared ------
+// Roadmap "Migration Roadmap" visuals (phased timeline + three-wave execution
+// schedule), shared by the HTML, PDF and DOCX exports so every format agrees.
+// Light-theme hexes (reports render on white); mirror the in-app modal content.
+const STATUS_HEX: Record<string, string> = { Complete: '#15803d', 'In progress': '#a16207', Planned: '#0369a1' };
+
+interface TimelineBand { phase: string; shortName: string; window: string; status: string; start: number; end: number; }
+/** Lay the deterministic roadmap phases onto a shared year axis (a mini-Gantt).
+ * Windows look like "2024–2025", "2027–2030" or "by 2033"; an open-ended "by"
+ * window starts where the previous phase ended. */
+const roadmapTimeline = (r: RoadmapReport): { bands: TimelineBand[]; axisMin: number; axisMax: number; ticks: number[] } => {
+  const phases = r.roadmap;
+  const allYears = phases.flatMap(p => (p.window.match(/\d{4}/g) || []).map(Number));
+  const axisMin = allYears.length ? Math.min(...allYears) : new Date().getFullYear();
+  const axisMax = allYears.length ? Math.max(...allYears) : axisMin + 1;
+  let prevEnd = axisMin;
+  const bands: TimelineBand[] = phases.map(p => {
+    const yrs = (p.window.match(/\d{4}/g) || []).map(Number);
+    let start: number; let end: number;
+    if (/by/i.test(p.window) && yrs.length === 1) { start = prevEnd; end = yrs[0]; }
+    else if (yrs.length >= 2) { start = yrs[0]; end = yrs[yrs.length - 1]; }
+    else if (yrs.length === 1) { start = yrs[0]; end = yrs[0] + 1; }
+    else { start = prevEnd; end = prevEnd + 1; }
+    prevEnd = Math.max(prevEnd, end);
+    return { phase: p.phase, shortName: p.phase.split(/\s[—–-]\s/)[0], window: p.window, status: p.status, start, end };
+  });
+  const ticks: number[] = [];
+  for (let y = axisMin; y <= axisMax; y++) ticks.push(y);
+  return { bands, axisMin, axisMax, ticks };
+};
+const tlPct = (y: number, min: number, max: number): number => (max > min ? ((y - min) / (max - min)) * 100 : 0);
+
+interface Wave { title: string; window: string; accentHex: string; count: number | null; countLabel: string; scope: string; extra?: string; }
+/** The three-wave execution schedule (Data in Transit / Data at Rest /
+ * Trust & Identity), with in-scope asset counts from the CBOM. */
+const roadmapWaves = (r: RoadmapReport): Wave[] => {
+  const f = r.migrationFriction;
+  return [
+    {
+      title: 'Wave 1 — Data in Transit', window: '2025 – 2027', accentHex: '#0284c7',
+      count: f?.kexAssets ?? 0, countLabel: 'key-establishment assets in scope',
+      scope: 'Post-quantum key establishment across TLS, IPsec and SSH to neutralize "Harvest Now, Decrypt Later" capture. Start with hybrid X25519MLKEM768 on ingress, then extend to messaging, databases and transaction channels.',
+    },
+    {
+      title: 'Wave 2 — Data at Rest', window: '2026 – 2028', accentHex: '#7c3aed',
+      count: null, countLabel: '',
+      scope: 'Quantum-safe symmetric protection (AES-256) and key-hierarchy hardening across storage, databases, applications and backups. Rotate envelope / data-encryption keys and confirm 256-bit strength end to end.',
+    },
+    {
+      title: 'Wave 3 — Trust & Identity', window: '2027 – 2030', accentHex: '#15803d',
+      count: f?.signingAssets ?? 0, countLabel: 'signature / trust-anchor assets in scope',
+      scope: 'Post-quantum authentication, PKI and digital signatures (ML-DSA, with SLH-DSA / LMS-XMSS for firmware and roots of trust), extending into operating systems, middleware and secure-boot chains.',
+      extra: (f?.firmwareOrRootAssets ?? 0) > 0 ? `${f?.firmwareOrRootAssets} are firmware / root-of-trust keys — the fixed-slot hard case (may need header re-layout or hardware changes, not a config switch).` : '',
+    },
+  ];
+};
+
 // ---------------------------------------------------------------- PDF --------
 const buildPdf = (r: RoadmapReport, res: Response) => {
   const doc = new PDFDocument({ size: 'A4', margin: 50 });
@@ -146,11 +203,45 @@ const buildPdf = (r: RoadmapReport, res: Response) => {
 
   // Roadmap
   h('Migration Roadmap');
+  // Phased timeline (mini-Gantt over a shared year axis)
+  {
+    const tl = roadmapTimeline(r);
+    const x0 = 165, xEnd = 540, trackW = xEnd - x0;
+    const yearToX = (y: number) => x0 + (trackW * tlPct(y, tl.axisMin, tl.axisMax)) / 100;
+    const axisY = doc.y;
+    doc.fontSize(7).fillColor(slate);
+    tl.ticks.forEach(y => doc.text(String(y), yearToX(y) - 12, axisY, { width: 24, align: 'center', lineBreak: false }));
+    let rowY = axisY + 13;
+    const rowH = 14;
+    tl.bands.forEach(b => {
+      if (rowY + rowH > 790) { doc.addPage(); rowY = 50; }
+      doc.fillColor(navy).fontSize(8).text(b.shortName, 50, rowY + 1, { width: 108, lineBreak: false });
+      doc.save().roundedRect(x0, rowY, trackW, 10, 2).fill('#eef2f7').restore();
+      const left = yearToX(b.start);
+      const w = Math.max(yearToX(b.end) - left, 20);
+      doc.save().roundedRect(left, rowY, w, 10, 2).fill(STATUS_HEX[b.status] || '#0369a1').restore();
+      doc.fillColor('#fff').fontSize(6).text(b.window, left + 3, rowY + 2.4, { width: w - 5, lineBreak: false });
+      rowY += rowH;
+    });
+    doc.x = 50; doc.y = rowY + 6;
+  }
   r.roadmap.forEach((ph) => {
     doc.fillColor(navy).fontSize(10).text(`${ph.phase}  (${ph.window})  —  ${ph.status}`);
     doc.fillColor(slate).fontSize(8).text(`     Mandate: ${ph.mandate}`);
     ph.actions.forEach(a => doc.fillColor('#333').fontSize(9).text(`     • ${a}`));
     doc.moveDown(0.2);
+  });
+
+  // Three-wave execution schedule
+  h('Three-Wave Execution Schedule');
+  doc.fillColor(slate).fontSize(9).text("Sequence the migration by what the crypto protects. Windows are quantum-safe transition targets aligned to the phased roadmap above — adjust to your own risk profile. Counts are from this scope's CBOM.", { align: 'justify' });
+  doc.moveDown(0.3);
+  roadmapWaves(r).forEach(w => {
+    doc.fillColor(w.accentHex).fontSize(10).text(w.title, { continued: true }).fillColor(slate).fontSize(9).text(`     Target ${w.window}`);
+    doc.fillColor('#333').fontSize(9).text(`     ${w.scope}`, { align: 'justify' });
+    if (w.count !== null && w.count !== undefined) doc.fillColor(slate).fontSize(9).text(`     ${w.count} ${w.countLabel}`);
+    if (w.extra) doc.fillColor('#b45309').fontSize(8).text(`     ${w.extra}`);
+    doc.moveDown(0.25);
   });
 
   // Per-tenant (collective)
@@ -282,11 +373,32 @@ const buildDocx = async (r: RoadmapReport): Promise<Buffer> => {
     remTable,
     ...r.remediation.map(rem => new Paragraph({ children: [new TextRun({ text: `${rem.finding}: `, bold: true }), new TextRun(rem.how)] })),
     new Paragraph({ text: 'Migration Roadmap', heading: HeadingLevel.HEADING_1 }),
+    new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      rows: [
+        new TableRow({ children: [cell('Phase', true, 45), cell('Window', true, 22), cell('Status', true, 33)] }),
+        ...r.roadmap.map(ph => new TableRow({ children: [cell(ph.phase, false, 45), cell(ph.window, false, 22), cell(ph.status, false, 33)] })),
+      ],
+    }),
     ...r.roadmap.flatMap(ph => [
       new Paragraph({ children: [new TextRun({ text: `${ph.phase} (${ph.window}) — ${ph.status}`, bold: true })] }),
       new Paragraph({ children: [new TextRun({ text: `Mandate: ${ph.mandate}`, italics: true })] }),
       ...ph.actions.map(a => new Paragraph({ text: a, bullet: { level: 0 } })),
     ]),
+    new Paragraph({ text: 'Three-Wave Execution Schedule', heading: HeadingLevel.HEADING_1 }),
+    new Paragraph("Sequence the migration by what the crypto protects. Windows are quantum-safe transition targets aligned to the phased roadmap above — adjust to your own risk profile. Counts are from this scope's CBOM."),
+    new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      rows: [
+        new TableRow({ children: [cell('Wave', true, 22), cell('Target window', true, 16), cell('In scope', true, 16), cell('Technical scope', true, 46)] }),
+        ...roadmapWaves(r).map(w => new TableRow({ children: [
+          cell(w.title, false, 22),
+          cell(w.window, false, 16),
+          cell(w.count !== null && w.count !== undefined ? `${w.count} ${w.countLabel}` : '—', false, 16),
+          cell(w.scope + (w.extra ? ` ${w.extra}` : ''), false, 46),
+        ] })),
+      ],
+    }),
   ];
 
   // How the grade is calculated
@@ -373,7 +485,26 @@ th{background:#f1f5f9;color:var(--navy)}
 .phase h3{margin:0 0 2px;font-size:15px}.phase .m{color:var(--slate);font-size:12px;margin-bottom:6px}
 .badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#0369a1;margin-left:6px}
 .foot{color:var(--slate);font-size:12px;margin-top:28px;border-top:1px solid var(--line);padding-top:12px}
-@media print{body{background:#fff}.kpi,.pri,.phase{break-inside:avoid}}
+.timeline{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0 14px;overflow-x:auto}
+.timeline .inner{min-width:560px}
+.tl-legend{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px;font-size:12px;color:var(--slate)}
+.tl-legend span{display:inline-flex;align-items:center;gap:6px}
+.tl-legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.tl-row{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:8px;margin:5px 0}
+.tl-row .lbl{font-size:12px;font-weight:600;color:var(--navy);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl-axis{position:relative;height:16px}
+.tl-tick{position:absolute;transform:translateX(-50%);font-size:11px;color:var(--slate);white-space:nowrap}
+.tl-track{position:relative;height:22px;background:#f1f5f9;border-radius:5px}
+.tl-grid{position:absolute;top:0;bottom:0;width:1px;background:#e2e8f0}
+.tl-bar{position:absolute;top:3px;bottom:3px;border-radius:4px;display:flex;align-items:center;padding-left:7px;color:#fff;font-size:11px;font-weight:700;overflow:hidden;white-space:nowrap}
+.wave{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:8px 0}
+.wave .wh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.wave .wt{font-weight:700;color:var(--navy)}
+.wave .ww{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.wave .ws{color:var(--slate);font-size:13px;margin-top:4px}
+.wave .wc{margin-top:6px;font-size:13px}.wave .wc b{font-size:16px}
+.wave .we{color:#b45309;font-size:12px;margin-top:4px}
+@media print{body{background:#fff}.kpi,.pri,.phase,.timeline,.wave{break-inside:avoid}}
 </style></head><body><div class="wrap">
 <div class="head">
 <div>
@@ -431,7 +562,25 @@ ${r.remediation.map(rem => `<tr><td><strong>${esc(rem.finding)}</strong><div sty
 </tbody></table>
 
 <h2>Migration Roadmap</h2>
+${(() => {
+  const tl = roadmapTimeline(r);
+  return `<div class="timeline"><div class="inner">
+<div class="tl-legend">${['Complete', 'In progress', 'Planned'].map(s => `<span><i style="background:${STATUS_HEX[s]}"></i>${s}</span>`).join('')}</div>
+<div class="tl-row"><div></div><div class="tl-axis">${tl.ticks.map(y => `<div class="tl-tick" style="left:${tlPct(y, tl.axisMin, tl.axisMax)}%">${y}</div>`).join('')}</div></div>
+${tl.bands.map(b => {
+    const left = tlPct(b.start, tl.axisMin, tl.axisMax);
+    const width = Math.max(tlPct(b.end, tl.axisMin, tl.axisMax) - left, 7);
+    const c = STATUS_HEX[b.status] || '#0369a1';
+    const grid = tl.ticks.map(y => `<div class="tl-grid" style="left:${tlPct(y, tl.axisMin, tl.axisMax)}%"></div>`).join('');
+    return `<div class="tl-row"><div class="lbl" title="${esc(b.phase)}">${esc(b.shortName)}</div><div class="tl-track">${grid}<div class="tl-bar" style="left:${left}%;width:${width}%;background:${c}">${esc(b.window)}</div></div></div>`;
+  }).join('')}
+</div></div>`;
+})()}
 ${r.roadmap.map(ph => `<div class="phase"><h3>${esc(ph.phase)} <span class="badge">${esc(ph.status)}</span></h3><div class="m">${esc(ph.window)} · ${esc(ph.mandate)}</div><ul>${ph.actions.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>`).join('')}
+
+<h2>Three-Wave Execution Schedule</h2>
+<p style="color:var(--slate);font-size:13px;margin:4px 0 8px">Sequence the migration by what the crypto protects. Windows are quantum-safe transition targets aligned to the phased roadmap above — adjust to your own risk profile. Asset counts are computed from this scope's cryptographic inventory.</p>
+${roadmapWaves(r).map(w => `<div class="wave" style="border-left:4px solid ${w.accentHex}"><div class="wh"><div class="wt">${esc(w.title)}</div><span class="ww" style="background:${w.accentHex}1a;color:${w.accentHex};border:1px solid ${w.accentHex}55">Target ${esc(w.window)}</span></div><div class="ws">${esc(w.scope)}</div>${w.count !== null && w.count !== undefined ? `<div class="wc"><b style="color:${w.count > 0 ? w.accentHex : '#64748b'}">${w.count}</b> <span style="color:var(--slate);text-transform:uppercase;font-size:12px;letter-spacing:.03em">${esc(w.countLabel)}</span></div>` : ''}${w.extra ? `<div class="we">${esc(w.extra)}</div>` : ''}</div>`).join('')}
 
 <h2>How This Grade Is Calculated</h2>
 <p style="color:var(--slate);font-size:13px;margin:4px 0 10px">QuarkShield scores each scope on a <strong>0–100 quantum-risk scale</strong> (0 = fully post-quantum, 100 = critical) and maps it to an <strong>A+…F</strong> letter. The score is a weighted blend of four factors measured directly from the cryptographic inventory — the same engine the live console uses, so the dashboard and this report always agree. A "+" grade is always better than its plain letter.</p>
