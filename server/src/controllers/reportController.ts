@@ -93,6 +93,18 @@ const buildPdf = (r: RoadmapReport, res: Response) => {
     doc.moveDown(0.3);
   }
 
+  // Firmware / root-of-trust readiness — INFERRED, not measured (axis #4 interim)
+  if (r.firmwareRootInference && r.firmwareRootInference.inferredRootAssets > 0) {
+    const fri = r.firmwareRootInference;
+    h('Firmware / Root-of-Trust Readiness (Inferred)');
+    doc.fillColor('#92400e').fontSize(8).text('INFERRED — not a measured firmware scan.');
+    doc.fillColor('#b45309').fontSize(10).text(fri.headline);
+    doc.fillColor(slate).fontSize(9).text(fri.detail, { align: 'justify' });
+    doc.fillColor(slate).fontSize(8).text(fri.caveat, { align: 'justify' });
+    doc.fillColor('#64748b').fontSize(8).text(fri.measuredSuccessor, { align: 'justify' });
+    doc.moveDown(0.3);
+  }
+
   // FIPS algorithm compliance (CMVP/FIPS Stage 1, axis A1)
   if (r.fipsCompliance?.assessed) {
     const fc = r.fipsCompliance;
@@ -243,6 +255,14 @@ const buildDocx = async (r: RoadmapReport): Promise<Buffer> => {
       new Paragraph({ children: [new TextRun({ text: r.migrationFriction.headline, bold: true })] }),
       new Paragraph(r.migrationFriction.detail),
     ] : []),
+    ...(r.firmwareRootInference && r.firmwareRootInference.inferredRootAssets > 0 ? [
+      new Paragraph({ text: 'Firmware / Root-of-Trust Readiness (Inferred)', heading: HeadingLevel.HEADING_1 }),
+      new Paragraph({ children: [new TextRun({ text: 'INFERRED — not a measured firmware scan.', bold: true, italics: true })] }),
+      new Paragraph({ children: [new TextRun({ text: r.firmwareRootInference.headline, bold: true })] }),
+      new Paragraph(r.firmwareRootInference.detail),
+      new Paragraph(r.firmwareRootInference.caveat),
+      new Paragraph(r.firmwareRootInference.measuredSuccessor),
+    ] : []),
     ...(r.fipsCompliance?.assessed ? [
       new Paragraph({ text: 'FIPS Algorithm Compliance', heading: HeadingLevel.HEADING_1 }),
       new Paragraph({ children: [new TextRun({ text: r.fipsCompliance.headline, bold: true })] }),
@@ -387,6 +407,8 @@ ${r.purposeBreakdown.map(p => `<tr><td><strong>${esc(p.label)}</strong></td><td>
 
 ${r.migrationFriction && (r.migrationFriction.signingAssets || r.migrationFriction.kexAssets) ? `<h2>Migration Size Impact — "What Breaks"</h2>
 <div class="verdict warn"><div>${esc(r.migrationFriction.headline)}</div><div class="d">${esc(r.migrationFriction.detail)}</div></div>` : ''}
+${r.firmwareRootInference && r.firmwareRootInference.inferredRootAssets > 0 ? `<h2>Firmware / Root-of-Trust Readiness <span style="font-size:11px;font-weight:600;color:#b45309">(INFERRED — not a measured firmware scan)</span></h2>
+<div class="verdict warn"><div>${esc(r.firmwareRootInference.headline)}</div><div class="d">${esc(r.firmwareRootInference.detail)}</div><div class="d" style="font-style:italic">${esc(r.firmwareRootInference.caveat)}</div><div class="d">${esc(r.firmwareRootInference.measuredSuccessor)}</div></div>` : ''}
 
 ${r.fipsCompliance?.assessed ? `<h2>FIPS Algorithm Compliance</h2>
 <div class="verdict ${r.fipsCompliance.disallowedNow ? 'warn' : 'ok'}"><div>${esc(r.fipsCompliance.headline)}</div></div>
