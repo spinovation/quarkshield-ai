@@ -1,5 +1,5 @@
 /**
- * OSCAL v1.2.2 generator (BILL-4 / BILL-4b).
+ * OSCAL v1.2.3 generator (BILL-4 / BILL-4b).
  *
  * Builds a NIST OSCAL System Security Plan (SSP) and Plan of Action & Milestones
  * (POA&M) for a Project (an authorization boundary assessed against a NIST framework).
@@ -10,7 +10,7 @@
 import crypto from 'crypto';
 import { Framework, FRAMEWORKS } from './controlCatalog';
 
-const OSCAL_VERSION = '1.2.2';
+const OSCAL_VERSION = '1.2.3';
 const uuid = () => crypto.randomUUID();
 const nowIso = () => new Date().toISOString();
 
