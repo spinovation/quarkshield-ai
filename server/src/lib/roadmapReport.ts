@@ -510,11 +510,29 @@ export const buildRoadmapReport = async (scope: RoadmapScope): Promise<RoadmapRe
   const rsaEcc = scored.filter(x => ['RSA', 'ECDSA', 'ECDH', 'ECC', 'DH'].includes(x.fam)).reduce((n, x) => n + x.count, 0);
   const tlsLegacy = scored.filter(x => x.fam === 'TLS_LEGACY').reduce((n, x) => n + x.count, 0);
   const weakHash = scored.filter(x => ['MD5', 'SHA1', '3DES'].includes(x.fam)).reduce((n, x) => n + x.count, 0);
+  // Phase windows are RELATIVE to the report's generation date — Phase 1 begins the
+  // month after generation (expressed at year granularity for the roadmap timeline),
+  // while the later phases stay anchored to the fixed CNSA 2.0 federal deadlines
+  // (software/firmware signing ~2030, full deprecation ~2033). If the report is
+  // generated late, the earlier phases compress toward those deadlines rather than
+  // sliding past them.
+  const now = new Date(); // single generation timestamp: roadmap base date and the stamped generatedAt stay consistent
+  const CNSA_SIGNING_DEADLINE = 2030; // CNSA 2.0 exclusive PQC for software/firmware signing
+  const CNSA_FULL_DEADLINE = 2033; // CNSA 2.0 full deprecation of classical algorithms
+  const startYear = new Date(now.getFullYear(), now.getMonth() + 1, 1).getFullYear(); // year containing the month after generation
+  const clampYear = (y: number) => Math.min(Math.max(y, startYear), CNSA_FULL_DEADLINE);
+  // Distribute Phases 1–3 proportionally across the span from the start year to the
+  // signing deadline so the earlier phases compress evenly (rather than collapsing)
+  // when the report is generated close to the deadline; Phase 3 always lands on it.
+  const signSpan = Math.max(CNSA_SIGNING_DEADLINE - startYear, 0);
+  const p1End = clampYear(startYear + Math.max(1, Math.round(signSpan / 3)));
+  const p2End = clampYear(Math.max(p1End, startYear + Math.max(2, Math.round((signSpan * 2) / 3))));
+  const p3End = clampYear(Math.max(p2End, CNSA_SIGNING_DEADLINE));
   const roadmap: RoadmapPhase[] = [
-    { phase: 'Phase 1 — Discovery & CBOM', window: '2024–2025', mandate: 'OMB M-23-02 (annual CBOM)', status: 'Complete', actions: [`Cryptographic inventory established: ${assets} assets across ${m.machines || 0} endpoints.`, `${vulnerable} quantum-vulnerable assets identified (${vulnPct}%).`] },
-    { phase: 'Phase 2 — Crypto-agility & hybrid TLS', window: '2025–2027', mandate: 'NSA CNSA 2.0 (begin transition)', status: 'In progress', actions: [tlsLegacy ? `Enforce TLS 1.3 + hybrid X25519MLKEM768 on ${tlsLegacy} legacy-TLS asset(s).` : 'Enable hybrid X25519MLKEM768 on all TLS 1.3 ingress.', 'Deploy the QuarkShield hybrid TLS proxy in front of backends that cannot be upgraded.', weakHash ? `Retire ${weakHash} weak symmetric/hash primitive(s) (3DES/MD5/SHA-1).` : 'Confirm all symmetric crypto is AES-256.'] },
-    { phase: 'Phase 3 — Signing, firmware & PKI', window: '2027–2030', mandate: 'CNSA 2.0 (software/firmware signing)', status: 'Planned', actions: [`Migrate ${rsaEcc} RSA/ECC key(s) to ML-KEM (FIPS 203) and ML-DSA (FIPS 204).`, 'Adopt SLH-DSA / LMS-XMSS for firmware and roots of trust.', 'Re-issue enterprise PKI and vault-held keys as composite/hybrid certificates.'] },
-    { phase: 'Phase 4 — Full deprecation', window: 'by 2033', mandate: 'CNSA 2.0 (100% PQC)', status: 'Planned', actions: ['Remove all classical RSA/ECC key exchange and signatures.', 'Continuous CBOM attestation to prove and maintain PQC posture.'] },
+    { phase: 'Phase 1 — Discovery & CBOM', window: `${startYear}–${p1End}`, mandate: 'OMB M-23-02 (annual CBOM)', status: 'In progress', actions: [`Baseline cryptographic inventory in place: ${assets} assets across ${m.machines || 0} endpoints — maintain continuous CBOM from here.`, `${vulnerable} quantum-vulnerable assets identified (${vulnPct}%) and tracked for migration.`] },
+    { phase: 'Phase 2 — Crypto-agility & hybrid TLS', window: `${p1End}–${p2End}`, mandate: 'NSA CNSA 2.0 (begin transition)', status: 'Planned', actions: [tlsLegacy ? `Enforce TLS 1.3 + hybrid X25519MLKEM768 on ${tlsLegacy} legacy-TLS asset(s).` : 'Enable hybrid X25519MLKEM768 on all TLS 1.3 ingress.', 'Deploy the QuarkShield hybrid TLS proxy in front of backends that cannot be upgraded.', weakHash ? `Retire ${weakHash} weak symmetric/hash primitive(s) (3DES/MD5/SHA-1).` : 'Confirm all symmetric crypto is AES-256.'] },
+    { phase: 'Phase 3 — Signing, firmware & PKI', window: `${p2End}–${p3End}`, mandate: 'CNSA 2.0 (software/firmware signing)', status: 'Planned', actions: [`Migrate ${rsaEcc} RSA/ECC key(s) to ML-KEM (FIPS 203) and ML-DSA (FIPS 204).`, 'Adopt SLH-DSA / LMS-XMSS for firmware and roots of trust.', 'Re-issue enterprise PKI and vault-held keys as composite/hybrid certificates.'] },
+    { phase: 'Phase 4 — Full deprecation', window: `by ${CNSA_FULL_DEADLINE}`, mandate: 'CNSA 2.0 (100% PQC)', status: 'Planned', actions: ['Remove all classical RSA/ECC key exchange and signatures.', 'Continuous CBOM attestation to prove and maintain PQC posture.'] },
   ];
 
   // ---- Mosca verdict ----
@@ -553,8 +571,8 @@ export const buildRoadmapReport = async (scope: RoadmapScope): Promise<RoadmapRe
   return {
     scopeLabel: scope.collective ? 'All Tenants (Fleet)' : (scope.tenant || ''),
     collective: scope.collective,
-    generatedAt: new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC',
-    reportId: `QS-PQCR-${(scope.collective ? 'FLEET' : (scope.tenant || 'T').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`,
+    generatedAt: now.toISOString().replace('T', ' ').slice(0, 16) + ' UTC',
+    reportId: `QS-PQCR-${(scope.collective ? 'FLEET' : (scope.tenant || 'T').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}-${now.toISOString().slice(0, 10).replace(/-/g, '')}`,
     riskGrade: posture.riskGrade,
     riskScore: posture.riskScore,
     gradeColor: posture.gradeColor,
