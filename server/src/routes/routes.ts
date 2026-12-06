@@ -9,6 +9,7 @@ import {
 } from '../controllers/threatGraphController';
 import { downloadFipsAttestation } from '../controllers/fipsAttestationController';
 import { exportExecutiveReport, getReportStakeholders, saveReportStakeholders, sendRoadmapReport } from '../controllers/reportController';
+import { getSigningInventory } from '../controllers/signingController';
 import { twoFactorStatusSafe as twoFactorStatus, twoFactorSetupSafe as twoFactorSetup, twoFactorVerifySafe as twoFactorVerify, twoFactorDisableSafe as twoFactorDisable } from '../controllers/twoFactorController';
 import {
   getFleetTokens,
@@ -183,6 +184,8 @@ router.get('/auth/me', getMe);
 
 // TOTP 2FA management (authenticated)
 router.get('/reports/executive', requireAuth, requireTenantAccess, exportExecutiveReport);
+// Internal signing-key inventory (axis #3, Phase 1) — tenant-scoped like reports.
+router.get('/signing/inventory', requireAuth, requireTenantAccess, getSigningInventory);
 router.get('/reports/stakeholders', requireAuth, requireTenantAccess, getReportStakeholders);
 // Emailing reports / editing the recipient list is an admin action (any role could
 // otherwise use the platform as a relay to arbitrary addresses).
