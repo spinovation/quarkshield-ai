@@ -51,6 +51,33 @@ export interface PqcRoadmapModalProps {
 const card = (bg = '#0d1322'): React.CSSProperties => ({ background: bg, border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px', padding: '0.9rem 1rem' });
 const h2: React.CSSProperties = { fontSize: '0.95rem', fontWeight: 700, margin: '1.4rem 0 0.6rem', color: '#e2e8f0', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '0.4rem' };
 
+const STATUS_COLOR: Record<string, string> = { Complete: '#34d399', 'In progress': '#fbbf24', Planned: '#60a5fa' };
+
+/** Lay the deterministic roadmap phases onto a shared year axis (a mini-Gantt).
+ * Windows look like "2024–2025", "2027–2030" or "by 2033"; an open-ended "by"
+ * window starts where the previous phase ended. */
+interface TimelineBand { phase: RoadmapPhase; start: number; end: number; }
+const buildTimeline = (phases: RoadmapPhase[]): { bands: TimelineBand[]; axisMin: number; axisMax: number; ticks: number[] } => {
+  const allYears = phases.flatMap(p => (p.window.match(/\d{4}/g) || []).map(Number));
+  const axisMin = allYears.length ? Math.min(...allYears) : new Date().getFullYear();
+  const axisMax = allYears.length ? Math.max(...allYears) : axisMin + 1;
+  let prevEnd = axisMin;
+  const bands = phases.map(phase => {
+    const yrs = (phase.window.match(/\d{4}/g) || []).map(Number);
+    let start: number; let end: number;
+    if (/by/i.test(phase.window) && yrs.length === 1) { start = prevEnd; end = yrs[0]; }
+    else if (yrs.length >= 2) { start = yrs[0]; end = yrs[yrs.length - 1]; }
+    else if (yrs.length === 1) { start = yrs[0]; end = yrs[0] + 1; }
+    else { start = prevEnd; end = prevEnd + 1; }
+    prevEnd = Math.max(prevEnd, end);
+    return { phase, start, end };
+  });
+  const ticks: number[] = [];
+  for (let y = axisMin; y <= axisMax; y++) ticks.push(y);
+  return { bands, axisMin, axisMax, ticks };
+};
+const pct = (y: number, min: number, max: number) => (max > min ? ((y - min) / (max - min)) * 100 : 0);
+
 const PqcRoadmapModal: React.FC<PqcRoadmapModalProps> = ({ tenantFilter, onClose, onDownload }) => {
   const [report, setReport] = useState<RoadmapReport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,6 +107,7 @@ const PqcRoadmapModal: React.FC<PqcRoadmapModalProps> = ({ tenantFilter, onClose
   const showFriction = !!friction && (friction.signingAssets > 0 || friction.kexAssets > 0);
   const fwInfer = report?.firmwareRootInference;
   const showFwInfer = !!fwInfer && fwInfer.inferredRootAssets > 0;
+  const timeline = report ? buildTimeline(report.roadmap) : null;
 
   return (
     <div
@@ -314,11 +342,98 @@ const PqcRoadmapModal: React.FC<PqcRoadmapModalProps> = ({ tenantFilter, onClose
 
               {/* Roadmap phases */}
               <div style={h2}>Migration Roadmap</div>
+
+              {/* Phased timeline (mini-Gantt over a shared year axis) */}
+              {timeline && timeline.bands.length > 0 && (
+                <div style={{ ...card(), marginBottom: '0.8rem', overflowX: 'auto' }}>
+                  <div style={{ minWidth: '540px' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem 1rem', marginBottom: '0.7rem' }}>
+                      {(['Complete', 'In progress', 'Planned'] as const).map(s => (
+                        <span key={s} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.68rem', color: '#94a3b8' }}>
+                          <span style={{ width: 10, height: 10, borderRadius: 3, background: STATUS_COLOR[s] }} /> {s}
+                        </span>
+                      ))}
+                    </div>
+
+                    {/* Year axis */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', marginBottom: '0.4rem' }}>
+                      <div />
+                      <div style={{ position: 'relative', height: '16px' }}>
+                        {timeline.ticks.map(y => (
+                          <div key={y} style={{ position: 'absolute', left: `${pct(y, timeline.axisMin, timeline.axisMax)}%`, transform: 'translateX(-50%)', fontSize: '0.62rem', color: '#64748b', whiteSpace: 'nowrap' }}>{y}</div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* One bar per phase */}
+                    {timeline.bands.map((b, i) => {
+                      const color = STATUS_COLOR[b.phase.status] || '#60a5fa';
+                      const left = pct(b.start, timeline.axisMin, timeline.axisMax);
+                      const width = Math.max(pct(b.end, timeline.axisMin, timeline.axisMax) - left, 7);
+                      const shortName = b.phase.phase.split(/\s[—–-]\s/)[0]; // "Phase 2"
+                      return (
+                        <div key={i} style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', gap: '0.5rem', margin: '0.28rem 0' }}>
+                          <div style={{ fontSize: '0.7rem', color: '#cbd5e1', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={b.phase.phase}>{shortName}</div>
+                          <div style={{ position: 'relative', height: '22px', background: 'rgba(255,255,255,0.04)', borderRadius: 5 }}>
+                            {timeline.ticks.map(y => (
+                              <div key={y} style={{ position: 'absolute', left: `${pct(y, timeline.axisMin, timeline.axisMax)}%`, top: 0, bottom: 0, width: 1, background: 'rgba(255,255,255,0.05)' }} />
+                            ))}
+                            <div style={{ position: 'absolute', left: `${left}%`, width: `${width}%`, top: 3, bottom: 3, background: color, opacity: 0.85, borderRadius: 4, display: 'flex', alignItems: 'center', paddingLeft: 7, minWidth: 0 }}>
+                              <span style={{ fontSize: '0.6rem', fontWeight: 700, color: '#07121f', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.phase.window}</span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Phase detail cards (deterministic, from the CBOM) */}
               {report.roadmap.map((ph, i) => (
-                <div key={i} style={{ ...card(), marginBottom: '0.5rem' }}>
+                <div key={i} style={{ ...card(), marginBottom: '0.5rem', borderLeft: `3px solid ${STATUS_COLOR[ph.status] || '#60a5fa'}` }}>
                   <div style={{ fontWeight: 700, color: '#e2e8f0' }}>{ph.phase} <span style={{ fontSize: '0.64rem', fontWeight: 700, padding: '1px 8px', borderRadius: 999, background: 'rgba(34,211,238,0.15)', color: '#67e8f9', marginLeft: 6 }}>{ph.status}</span></div>
                   <div style={{ color: '#64748b', fontSize: '0.72rem', margin: '2px 0 6px' }}>{ph.window} · {ph.mandate}</div>
                   <ul style={{ margin: 0, paddingLeft: '1.1rem', color: '#94a3b8' }}>{ph.actions.map((a, j) => <li key={j}>{a}</li>)}</ul>
+                </div>
+              ))}
+
+              {/* Three-wave execution schedule — vendor-neutral, counts from this scope's CBOM */}
+              <div style={h2}><Layers size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />Three-Wave Execution Schedule</div>
+              <div style={{ color: '#94a3b8', fontSize: '0.78rem', marginBottom: '0.7rem' }}>
+                Sequence the migration by what the crypto protects. Windows are quantum-safe transition targets aligned to the phased roadmap above — adjust to your own risk profile. Asset counts are live from this scope’s cryptographic inventory.
+              </div>
+              {([
+                {
+                  key: 'transit', title: 'Wave 1 — Data in Transit', window: '2025 – 2027', accent: '#22d3ee',
+                  count: friction?.kexAssets ?? 0, countLabel: 'key-establishment assets in scope',
+                  scope: 'Post-quantum key establishment across TLS, IPsec and SSH to neutralize “Harvest Now, Decrypt Later” capture. Start with hybrid X25519MLKEM768 on ingress, then extend to messaging, databases and transaction channels.',
+                },
+                {
+                  key: 'rest', title: 'Wave 2 — Data at Rest', window: '2026 – 2028', accent: '#a78bfa',
+                  count: null, countLabel: '',
+                  scope: 'Quantum-safe symmetric protection (AES-256) and key-hierarchy hardening across storage, databases, applications and backups. Rotate envelope / data-encryption keys and confirm 256-bit strength end to end.',
+                },
+                {
+                  key: 'trust', title: 'Wave 3 — Trust & Identity', window: '2027 – 2030', accent: '#34d399',
+                  count: friction?.signingAssets ?? 0, countLabel: 'signature / trust-anchor assets in scope',
+                  scope: 'Post-quantum authentication, PKI and digital signatures (ML-DSA, with SLH-DSA / LMS-XMSS for firmware and roots of trust), extending into operating systems, middleware and secure-boot chains.',
+                  extra: (friction?.firmwareOrRootAssets ?? 0) > 0 ? `${friction?.firmwareOrRootAssets} are firmware / root-of-trust keys — the fixed-slot hard case (may need header re-layout or hardware changes, not a config switch).` : '',
+                },
+              ] as Array<{ key: string; title: string; window: string; accent: string; count: number | null; countLabel: string; scope: string; extra?: string }>).map(w => (
+                <div key={w.key} style={{ ...card(), marginBottom: '0.5rem', borderLeft: `3px solid ${w.accent}`, display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                    <div style={{ fontWeight: 700, color: '#e2e8f0' }}>{w.title}</div>
+                    <span style={{ fontSize: '0.64rem', fontWeight: 700, padding: '2px 9px', borderRadius: 999, background: `${w.accent}22`, color: w.accent, border: `1px solid ${w.accent}55`, whiteSpace: 'nowrap' }}>Target {w.window}</span>
+                  </div>
+                  <div style={{ color: '#94a3b8', fontSize: '0.78rem' }}>{w.scope}</div>
+                  {(w.count !== null && w.count !== undefined) && (
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.1rem' }}>
+                      <span style={{ fontSize: '0.95rem', fontWeight: 800, color: w.count > 0 ? w.accent : '#64748b' }}>{w.count}</span>
+                      <span style={{ fontSize: '0.68rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.03em' }}>{w.countLabel}</span>
+                    </div>
+                  )}
+                  {w.extra ? <div style={{ color: '#fbbf24', fontSize: '0.72rem' }}>{w.extra}</div> : null}
                 </div>
               ))}
 
