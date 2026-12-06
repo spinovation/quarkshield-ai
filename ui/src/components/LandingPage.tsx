@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import '../landing.css';
 import {
   ShieldAlert,
   Terminal,
@@ -102,6 +103,84 @@ const SECTOR_BENCHMARKS = [
   { name: 'Financial Services', short: 'Financial Services', meta: 'PCI · X10 Y4 Z7', x: 10, y: 4, z: 7 },
   { name: 'Corporate IP & Technology', short: 'Corporate IP / Tech', meta: 'SaaS · X15 Y3 Z7', x: 15, y: 3, z: 7 }
 ];
+
+// ---------------------------------------------------------
+// Marketing site routes and static content
+// ---------------------------------------------------------
+type SitePage = 'home' | 'pricing' | 'download' | 'radar' | 'faq' | 'about' | 'careers';
+
+const SITE_ROUTES: Record<string, SitePage> = {
+  '/': 'home',
+  '/pricing': 'pricing',
+  '/download': 'download',
+  '/regulatory-radar': 'radar',
+  '/faq': 'faq',
+  '/about': 'about',
+  '/careers': 'careers',
+};
+
+// The homepage used to hold every section; keep old shared links working.
+const LEGACY_ANCHORS: Record<string, string> = {
+  '#pricing': '/pricing',
+  '#downloads': '/download',
+  '#faq': '/faq',
+  '#cnsa-news': '/regulatory-radar',
+  '#about-us': '/about',
+  '#careers': '/careers',
+};
+
+const PAGE_META: Record<SitePage, { title: string; description: string; path: string }> = {
+  home: { path: '/', title: 'QuarkShield · Post-quantum cryptography discovery and migration', description: 'QuarkShield finds the cryptography across your servers, endpoints, certificates and cloud keys, flags what a quantum computer could break, and turns it into a migration plan.' },
+  pricing: { path: '/pricing', title: 'Pricing · QuarkShield', description: 'QuarkShield pricing: Entry, Scale and Enterprise tiers, sovereign instances for GovCloud, EU, APAC and India, and MSP partner licensing.' },
+  download: { path: '/download', title: 'Download the scanner · QuarkShield', description: 'Download the code-signed QuarkShield scanner for Windows, macOS and Linux, or install the CLI.' },
+  radar: { path: '/regulatory-radar', title: 'Regulatory radar · QuarkShield', description: 'The CNSA 2.0 timeline and the NIST, NSA, OMB and CISA guidance behind post-quantum cryptography migration.' },
+  faq: { path: '/faq', title: 'Post-quantum FAQ · QuarkShield', description: 'Answers on cryptographic key discovery, zero-exfiltration scanning, harvest-now-decrypt-later, CBOMs and Mosca’s inequality.' },
+  about: { path: '/about', title: 'About · QuarkShield', description: 'QuarkShield is built by FedMitigate LLC, a defense technology consultancy focused on post-quantum readiness.' },
+  careers: { path: '/careers', title: 'Careers · QuarkShield', description: 'Open roles in post-quantum cryptography, systems security and product engineering at QuarkShield.' },
+};
+
+// Mirrors the anonymized sample served by GET /api/cbom/fleet.
+const SAMPLE_INVENTORY: { asset: string; algorithm: string; use: string; status: 'high' | 'medium' | 'safe' }[] = [
+  { asset: 'edge-lb-01', algorithm: 'RSA-2048', use: 'TLS certificate', status: 'high' },
+  { asset: 'api-gateway-02', algorithm: 'ECDSA P-256', use: 'Leaf certificate', status: 'high' },
+  { asset: 'vpn-ipsec-01', algorithm: 'ECDH secp256r1', use: 'Key exchange', status: 'medium' },
+  { asset: 'bastion-01', algorithm: 'RSA-4096', use: 'SSH host key', status: 'medium' },
+  { asset: 'mtls-mesh', algorithm: 'X25519MLKEM768', use: 'Service identity', status: 'safe' },
+  { asset: 'code-signing', algorithm: 'ML-DSA', use: 'Release signing', status: 'safe' },
+];
+const STATUS_LABEL = { high: 'High', medium: 'Medium', safe: 'Safe' } as const;
+
+const HOW_STEPS = [
+  { title: 'Discover', body: 'Find cryptographic assets across servers, endpoints, certificates, TLS, SSH, VPN and cloud.' },
+  { title: 'Analyze', body: 'Identify algorithms, key types and protocols, and separate Shor-vulnerable public-key cryptography by purpose.' },
+  { title: 'Prioritize', body: 'Weigh each finding against harvest-now-decrypt-later exposure and business context, so you know what to migrate first.' },
+  { title: 'Remediate', body: 'Get verification steps and a phased PQC migration roadmap your teams can execute.' },
+];
+
+const PERSONAS = [
+  { role: 'CISO', quote: "Do I know where we're exposed to quantum-vulnerable cryptography?", gets: 'risk grade, priorities and roadmap' },
+  { role: 'Security architect', quote: 'Which cryptographic dependencies need architectural change?', gets: 'asset relationships and migration design' },
+  { role: 'Security engineer', quote: 'What do I fix, and how do I verify the change?', gets: 'findings, fixes and verification steps' },
+  { role: 'GRC and compliance', quote: 'Can I produce evidence of our PQC readiness program?', gets: 'inventory, risk evidence and reporting' },
+];
+
+const PRICE_STRIP = [
+  { tier: 'Entry', price: '$300', badge: '', body: 'Risk grade, baseline CBOM export and a board-level roadmap from a local audit of 5 endpoints.' },
+  { tier: 'Scale', price: '$2,500', badge: 'Most popular', body: 'Fleet console for up to 50 endpoints, drift detection, continuous CBOM and Intune / Jamf enrollment.' },
+  { tier: 'Enterprise', price: '$10,000', badge: '', body: 'Up to 250 endpoints, remote Git scanning, offline and SCIF support, and a dedicated tenant.' },
+];
+
+const OS_ICON = {
+  windows: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M3 5.5 10.5 4.5v7H3zM13 4.2 21 3v8.5h-8zM3 13h7.5v7L3 19zM13 13h8v8l-8-1.2z" strokeLinejoin="round" /></svg>
+  ),
+  macos: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M8 20h8M12 16v4" /></svg>
+  ),
+  linux: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="16" rx="1.5" /><path d="m7 9 3 3-3 3M12 15h5" /></svg>
+  ),
+};
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => {
   // ---------------------------------------------------------
@@ -862,35 +941,105 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
     }
   };
 
+  // ---------------------------------------------------------
+  // Site routes. The marketing site is split into separate pages; every path is
+  // served index.html by the server, so the page is picked from the pathname.
+  // /downloads is the binary file server, so the page lives at /download.
+  // ---------------------------------------------------------
+  const sitePage: SitePage = (() => {
+    const p = (window.location.pathname.toLowerCase().replace(/\/+$/, '') || '/');
+    return SITE_ROUTES[p] ?? 'home';
+  })();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  useEffect(() => {
+    // Old single-page anchors now live on their own pages (on load and on in-page hash links).
+    const redirectLegacyAnchor = () => {
+      const target = LEGACY_ANCHORS[window.location.hash.toLowerCase()];
+      if (target) window.location.replace(target);
+      return !!target;
+    };
+    if (sitePage === 'home' && redirectLegacyAnchor()) return;
+    window.addEventListener('hashchange', redirectLegacyAnchor);
+    const meta = PAGE_META[sitePage];
+    document.title = meta.title;
+    const desc = document.querySelector('meta[name="description"]');
+    if (desc) desc.setAttribute('content', meta.description);
+    const canonical = document.querySelector('link[rel="canonical"]');
+    if (canonical) canonical.setAttribute('href', `https://quarkshield.ai${meta.path}`);
+    document.body.classList.add('qs-body');
+    return () => {
+      window.removeEventListener('hashchange', redirectLegacyAnchor);
+      document.body.classList.remove('qs-body');
+    };
+  }, [sitePage]);
+
+  const gradeLetter = samplePosture?.riskGrade ?? 'B+';
+  const gradeBand = gradeLetter.startsWith('A')
+    ? { cls: 'safe', label: 'Low risk' }
+    : gradeLetter.startsWith('B')
+      ? { cls: 'medium', label: 'Moderate risk' }
+      : gradeLetter.startsWith('C')
+        ? { cls: 'medium', label: 'Elevated risk' }
+        : { cls: 'high', label: 'High risk' };
+
+  const navLinks: { href: string; label: string; page?: SitePage }[] = [
+    { href: '/', label: 'Platform', page: 'home' },
+    { href: '/pricing', label: 'Pricing', page: 'pricing' },
+    { href: '/download', label: 'Downloads', page: 'download' },
+    { href: '/regulatory-radar', label: 'Regulatory radar', page: 'radar' },
+  ];
+  const resourceLinks: { href: string; label: string; external?: boolean }[] = [
+    { href: 'https://quarkshield.ai/docs/AGENTLESS_PQC_ARCHITECTURE.md', label: 'Documentation', external: true },
+    { href: 'https://quarkshield.ai/docs/QUARKSHIELD_ENTERPRISE_FEATURES_GUIDE.md', label: 'Enterprise features guide', external: true },
+    { href: 'https://quarkshield.ai/docs/WINDOWS_USER_GUIDE.md', label: 'Windows user guide', external: true },
+    { href: 'https://quarkshield.ai/docs/MACOS_USER_GUIDE.md', label: 'macOS user guide', external: true },
+    { href: 'https://quarkshield.ai/docs/LINUX_USER_GUIDE.md', label: 'Linux user guide', external: true },
+    { href: '/quantum-risk', label: 'Quantum risk calculator' },
+    { href: '/faq', label: 'Post-quantum FAQ' },
+  ];
+  const openSignIn = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setMobileNavOpen(false);
+    setShowSignInModal(true);
+  };
+  const openSupport = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setMobileNavOpen(false);
+    openSupportPage();
+  };
+
   return (
-    <div style={{ background: 'var(--bg)', minHeight: '100vh', color: 'var(--text)' }}>
+    <div className="qs-site">
+      <a className="qs-skip" href="#main">Skip to content</a>
 
-      {/* ===================== NAV ===================== */}
-      <nav className="nav">
-        <div className="wrap nav-inner">
-          <div className="brand">
-            <span className="mark" aria-hidden="true">
-              <svg viewBox="0 0 32 32" fill="none">
-                <path d="M16 2 4 7v8c0 7.2 5.1 12.9 12 15 6.9-2.1 12-7.8 12-15V7L16 2Z" fill="url(#g-logo)" stroke="#c084fc" strokeWidth="1.2"/>
-                <path d="M11 16.5 14.5 20 21 12.5" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                <defs>
-                  <linearGradient id="g-logo" x1="4" y1="2" x2="28" y2="30">
-                    <stop stopColor="#b76bfb"/>
-                    <stop offset="1" stopColor="#7c3aed"/>
-                  </linearGradient>
-                </defs>
-              </svg>
-            </span>
-            <span className="wordmark"><b>quark</b><i>shield</i></span>
-          </div>
+      <a className="qs-announce" href="/regulatory-radar">
+        CNSA 2.0 transition deadlines run from 2025 to 2033. See the timeline →
+      </a>
 
-          <div className="nav-links">
-            <a href="#platform" style={{ textDecoration: 'none' }}>Platform</a>
-            <a href="#pricing" style={{ textDecoration: 'none' }}>Pricing</a>
-            <a href="#downloads" style={{ textDecoration: 'none' }}>Downloads</a>
-            <a href="/quantum-risk" style={{ textDecoration: 'none' }}>Risk Calculator</a>
+      {/* ===================== HEADER ===================== */}
+      <header className="qs-header">
+        <div className="qs-wrap qs-header-inner">
+          <a className="qs-logo" href="/" aria-label="QuarkShield home">
+            <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+              <defs>
+                <linearGradient id="qs-g-logo" x1="4" y1="2" x2="28" y2="30">
+                  <stop offset="0" stopColor="#2A4560" />
+                  <stop offset="1" stopColor="#14263A" />
+                </linearGradient>
+              </defs>
+              <path d="M16 2 4 7v8c0 7.2 5.1 12.9 12 15 6.9-2.1 12-7.8 12-15V7L16 2Z" fill="url(#qs-g-logo)" />
+              <path d="M11 16.5 14.5 20 21 12.5" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="qs-wordmark">quark<i>shield</i></span>
+          </a>
+
+          <nav className="qs-nav" aria-label="Main">
+            {navLinks.map((l) => (
+              <a key={l.href} href={l.href} aria-current={l.page === sitePage ? 'page' : undefined}>{l.label}</a>
+            ))}
             <div
-              className={`nav-item ${resDropdownOpen ? 'open' : ''}`}
+              className={`qs-dd ${resDropdownOpen ? 'open' : ''}`}
               ref={resDropdownRef}
               onMouseEnter={() => {
                 if (resTimeoutRef.current) clearTimeout(resTimeoutRef.current);
@@ -901,453 +1050,315 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
               }}
             >
               <button
-                className="nav-menu-trigger"
-                onClick={() => setResDropdownOpen(prev => !prev)}
+                type="button"
+                className="qs-dd-trigger"
                 aria-expanded={resDropdownOpen}
-                style={{ textDecoration: 'none' }}
+                aria-haspopup="true"
+                onClick={() => setResDropdownOpen(prev => !prev)}
               >
-                Resources <span className="caret">▾</span>
+                Resources
+                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </button>
-              <div className="mega-menu" role="menu">
-                <a className="mega-item" role="menuitem" href="https://quarkshield.ai/docs/AGENTLESS_PQC_ARCHITECTURE.md" target="_blank" rel="noopener" style={{ textDecoration: 'none' }}>
-                  <span className="mega-ic">📖</span>
-                  <span className="mega-tx">
-                    <span className="mt"><b>Documentation Center</b><span className="mega-badge docs">Docs</span></span>
-                  </span>
-                </a>
-                <a className="mega-item" role="menuitem" href="https://quarkshield.ai/docs/QUARKSHIELD_ENTERPRISE_FEATURES_GUIDE.md" target="_blank" rel="noopener" style={{ textDecoration: 'none' }}>
-                  <span className="mega-ic">⚙️</span>
-                  <span className="mega-tx">
-                    <span className="mt"><b>Enterprise Features &amp; Operations</b><span className="mega-badge tier">3-Tier</span></span>
-                  </span>
-                </a>
-                <a className="mega-item" role="menuitem" href="https://quarkshield.ai/docs/WINDOWS_USER_GUIDE.md" target="_blank" rel="noopener" style={{ textDecoration: 'none' }}>
-                  <span className="mega-ic">⊞</span>
-                  <span className="mega-tx">
-                    <span className="mt"><b>Windows User Guide</b></span>
-                  </span>
-                </a>
-                <a className="mega-item" role="menuitem" href="https://quarkshield.ai/docs/MACOS_USER_GUIDE.md" target="_blank" rel="noopener" style={{ textDecoration: 'none' }}>
-                  <span className="mega-ic"></span>
-                  <span className="mega-tx">
-                    <span className="mt"><b>macOS User Guide</b></span>
-                  </span>
-                </a>
-                <a className="mega-item" role="menuitem" href="https://quarkshield.ai/docs/LINUX_USER_GUIDE.md" target="_blank" rel="noopener" style={{ textDecoration: 'none' }}>
-                  <span className="mega-ic">🐧</span>
-                  <span className="mega-tx">
-                    <span className="mt"><b>Linux User Guide</b></span>
-                  </span>
-                </a>
-                <a className="mega-item" role="menuitem" href="#cnsa-news" onClick={() => setResDropdownOpen(false)} style={{ textDecoration: 'none' }}>
-                  <span className="mega-ic">📡</span>
-                  <span className="mega-tx">
-                    <span className="mt"><b>CNSA 2.0 &amp; PQC Intel</b></span>
-                  </span>
-                </a>
-                <a className="mega-item" role="menuitem" href="#assessment" onClick={() => setResDropdownOpen(false)} style={{ textDecoration: 'none' }}>
-                  <span className="mega-ic">📅</span>
-                  <span className="mega-tx">
-                    <span className="mt"><b>Mosca's Migration Planner</b><span className="mega-badge xyz">X+Y&gt;Z</span></span>
-                  </span>
-                </a>
-                <a className="mega-item" role="menuitem" href="#faq" onClick={() => setResDropdownOpen(false)} style={{ textDecoration: 'none' }}>
-                  <span className="mega-ic">❓</span>
-                  <span className="mega-tx">
-                    <span className="mt"><b>Post-Quantum FAQs</b></span>
-                  </span>
-                </a>
+              <div className="qs-dd-menu">
+                {resourceLinks.map((r) => (
+                  <a
+                    key={r.href}
+                    href={r.href}
+                    {...(r.external ? { target: '_blank', rel: 'noopener' } : {})}
+                    onClick={() => setResDropdownOpen(false)}
+                  >
+                    {r.label}
+                  </a>
+                ))}
               </div>
             </div>
-            <a
-              href="#support"
-              onClick={(e) => {
-                e.preventDefault();
-                openSupportPage();
-              }}
-              style={{ textDecoration: 'none' }}
-            >
-              Support
-            </a>
-          </div>
+            <a href="#support" onClick={openSupport}>Support</a>
+          </nav>
 
-          <div className="nav-cta">
-            <a
-              href="#"
-              className="signin"
-              onClick={(e) => {
-                e.preventDefault();
-                setShowSignInModal(true);
-              }}
-              style={{ textDecoration: 'none' }}
+          <div className="qs-header-actions">
+            <a className="qs-signin" href="#signin" onClick={openSignIn}>Console sign in</a>
+            <button type="button" className="qs-btn qs-btn-primary qs-header-cta" onClick={() => openAssessmentModal()}>
+              Request assessment
+            </button>
+            <button
+              type="button"
+              className="qs-menu-btn"
+              aria-label={mobileNavOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={mobileNavOpen}
+              aria-controls="qs-mobile-nav"
+              onClick={() => setMobileNavOpen(o => !o)}
             >
-              Console Sign In
-            </a>
-            <button className="btn btn-primary btn-sm" onClick={() => openAssessmentModal()}>
-              Request Assessment
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                {mobileNavOpen ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+              </svg>
             </button>
           </div>
         </div>
-      </nav>
 
-      {/* ===================== HERO ===================== */}
-      <header className="hero" id="platform">
-        <div className="wrap hero-grid">
-          <div>
-            <span className="eyebrow">Post-Quantum Cryptography Readiness</span>
-            <h1>
-              Know where your cryptography is.<br />
-              <span className="accent">Know what's at risk.</span>
-            </h1>
-            <p className="sub">
-              QuarkShield discovers cryptographic assets across your enterprise, identifies quantum-vulnerable algorithms and Harvest-Now-Decrypt-Later exposure, and turns the findings into a prioritized PQC migration roadmap.
-            </p>
-            <div className="hero-cta">
-              <button className="btn btn-primary btn-lg" onClick={() => openAssessmentModal('PQC / Quantum Readiness')}>
-                Request a PQC Assessment
+        {mobileNavOpen && (
+          <nav id="qs-mobile-nav" className="qs-mobile-nav" aria-label="Mobile">
+            <div className="qs-wrap">
+              {navLinks.map((l) => (
+                <a key={l.href} href={l.href} aria-current={l.page === sitePage ? 'page' : undefined}>{l.label}</a>
+              ))}
+              {resourceLinks.map((r) => (
+                <a key={r.href} href={r.href} {...(r.external ? { target: '_blank', rel: 'noopener' } : {})}>{r.label}</a>
+              ))}
+              <a href="#support" onClick={openSupport}>Support</a>
+              <a href="#signin" onClick={openSignIn}>Console sign in</a>
+              <button
+                type="button"
+                className="qs-btn qs-btn-primary"
+                onClick={() => { setMobileNavOpen(false); openAssessmentModal(); }}
+              >
+                Request assessment
               </button>
-              <a className="btn btn-ghost btn-lg" href="#probe">
-                Test your website now →
-              </a>
             </div>
-            <div className="trust">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M9 12l2 2 4-4M12 3l7 3v6c0 5-3.5 7.5-7 9-3.5-1.5-7-4-7-9V6l7-3Z" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-              Built for enterprise environments. Works with the PKI, PAM and KMS systems you already trust.
-            </div>
-          </div>
-
-          {/* Product Mock: Square 3x2 Grid */}
-          <div className="mock" aria-label="QuarkShield sample CBOM posture — Sample Enterprise Fleet">
-            <div className="mock-top">
-              <span className="mock-title">Cryptographic Posture — Sample Enterprise Fleet</span>
-              <span className="live-pill"><span className="dot"></span>LIVE</span>
-            </div>
-            <div className="kpis">
-              <div className="kpi">
-                <div className="label">Total Assets</div>
-                <div className="num">{(samplePosture?.totalAssets ?? 4812).toLocaleString()}</div>
-                <div className="bar"><span style={{ width: '100%', background: 'var(--muted)' }}></span></div>
-              </div>
-              <div className="kpi crit">
-                <div className="label">Quantum-Vuln</div>
-                <div className="num">{(samplePosture?.quantumVuln ?? 1367).toLocaleString()}</div>
-                <div className="bar"><span style={{ width: '78%', background: 'var(--critical)' }}></span></div>
-              </div>
-              <div className="kpi warn">
-                <div className="label">HNDL Exposed</div>
-                <div className="num">{(samplePosture?.hndlExposed ?? 214).toLocaleString()}</div>
-                <div className="bar"><span style={{ width: '44%', background: 'var(--warning)' }}></span></div>
-              </div>
-              <div className="kpi warn">
-                <div className="label">Config Findings</div>
-                <div className="num">{(samplePosture?.configFindings ?? 89).toLocaleString()}</div>
-                <div className="bar"><span style={{ width: '30%', background: 'var(--warning)' }}></span></div>
-              </div>
-              <div className="kpi good">
-                <div className="label">PQC Ready</div>
-                <div className="num">{(samplePosture?.pqcReady ?? 642).toLocaleString()}</div>
-                <div className="bar"><span style={{ width: '34%', background: 'var(--good)' }}></span></div>
-              </div>
-              <div className="kpi">
-                <div className="label">Risk Grade</div>
-                <div className="num" style={{ color: 'var(--critical)' }}>{samplePosture?.riskGrade ?? 'D+'}</div>
-                <div className="bar"><span style={{ width: '38%', background: 'var(--critical)' }}></span></div>
-              </div>
-            </div>
-
-            <div className="drill">
-              <div className="drill-head">
-                <span className="sev">CRITICAL</span>
-                <span className="asset">edge-lb-01 · TLS cert (RSA-2048)</span>
-              </div>
-              <div className="drill-row">
-                <span className="k">Impact</span>
-                <span className="v">Public edge terminates TLS with <b>classical ECDHE</b> — session traffic is harvestable today for later decryption.</span>
-              </div>
-              <div className="drill-row">
-                <span className="k">Recommend</span>
-                <span className="v">Enable hybrid <b>X25519MLKEM768</b> key exchange; re-issue leaf with <b>ML-DSA</b> signature.</span>
-              </div>
-              <div className="drill-row">
-                <span className="k">Remediate</span>
-                <span className="v">Roadmap · Phase 1 — HNDL perimeter · <b>0–90 days</b></span>
-              </div>
-            </div>
-
-          </div>
-        </div>
+          </nav>
+        )}
       </header>
 
-      {/* ===================== LIVE TLS PROBE ===================== */}
-      <section className="band" id="probe">
-        <div className="wrap">
-          <span className="band-eyebrow">Live outbound TLS probe · see it in 3 seconds</span>
-          <h2>Is your site harvestable today? Test it now.</h2>
-          <p className="lead">
-            QuarkShield opens a direct TLS 1.3 handshake with any public host and checks whether it negotiates classical ECDHE — vulnerable to Harvest Now, Decrypt Later — or post-quantum <span className="mono">X25519MLKEM768</span> hybrid key exchange. No signup, no agent.
-          </p>
+      <main id="main">
+      {sitePage === 'home' && (
+        <>
+          {/* ===================== HERO ===================== */}
+          <section className="qs-wrap qs-hero" id="platform">
+            <div className="qs-hero-head">
+              <h1>
+                Know where your cryptography is. <span>Know what breaks when quantum arrives.</span>
+              </h1>
+              <div className="qs-hero-side">
+                <p>
+                  QuarkShield finds the cryptography across your servers, endpoints, certificates and cloud keys, flags what a quantum computer could break, and turns it into a migration plan your teams can execute.
+                </p>
+                <div className="qs-actions">
+                  <a className="qs-btn qs-btn-secondary" href="#probe">Test one of your endpoints</a>
+                  <a className="qs-link" href="#how">How it works →</a>
+                </div>
+              </div>
+            </div>
 
-          <div className="probe-wrap">
-            <div>
-              <div className="probe-input">
-                <input
-                  id="probe-host"
-                  type="text"
-                  value={probeHostInput}
-                  onChange={(e) => setProbeHostInput(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && runProbe(probeHostInput)}
-                  spellCheck={false}
-                  aria-label="Hostname to probe"
-                  placeholder="yourcompany.com"
-                />
-                <button
-                  className="btn btn-primary"
-                  id="probe-run"
-                  disabled={probing}
-                  onClick={() => runProbe(probeHostInput)}
+            <div className="qs-console" aria-label="Sample QuarkShield console view">
+              <div className="qs-console-bar">
+                <span className="qs-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <div className="qs-console-tabs" aria-hidden="true">
+                  <span className="active">Inventory</span><span>Posture</span><span>Roadmap</span><span>CBOM export</span>
+                </div>
+                <span className="qs-tag">SAMPLE DATA</span>
+              </div>
+              <div className="qs-console-body">
+                <div className="qs-console-side">
+                  <div className="qs-grade-row">
+                    <div className={`qs-grade qs-${gradeBand.cls}`} aria-label={`Quantum risk grade ${gradeLetter}`}>{gradeLetter}</div>
+                    <div>
+                      <div className="qs-muted-sm">Quantum risk grade</div>
+                      <div className={`qs-grade-label qs-${gradeBand.cls}`}>{gradeBand.label}</div>
+                      <div className="qs-muted-sm">Sample enterprise fleet</div>
+                    </div>
+                  </div>
+                  <div className="qs-stats">
+                    <div><div className="qs-num">{(samplePosture?.totalAssets ?? 1284).toLocaleString()}</div><div className="qs-muted-sm">Assets found</div></div>
+                    <div><div className="qs-num qs-high">{(samplePosture?.quantumVuln ?? 517).toLocaleString()}</div><div className="qs-muted-sm">Quantum-vulnerable</div></div>
+                    <div><div className="qs-num qs-medium">{(samplePosture?.hndlExposed ?? 143).toLocaleString()}</div><div className="qs-muted-sm">HNDL exposed</div></div>
+                    <div><div className="qs-num qs-safe">{(samplePosture?.pqcReady ?? 226).toLocaleString()}</div><div className="qs-muted-sm">PQC ready</div></div>
+                  </div>
+                </div>
+                <div className="qs-console-table">
+                  <table>
+                    <caption className="qs-sr">Sample cryptographic inventory</caption>
+                    <thead>
+                      <tr><th scope="col">Asset</th><th scope="col">Algorithm</th><th scope="col">Used for</th><th scope="col">Status</th></tr>
+                    </thead>
+                    <tbody>
+                      {SAMPLE_INVENTORY.map((r) => (
+                        <tr key={r.asset}>
+                          <td className="qs-mono">{r.asset}</td>
+                          <td className="qs-mono">{r.algorithm}</td>
+                          <td>{r.use}</td>
+                          <td className={`qs-status qs-${r.status}`}>{STATUS_LABEL[r.status]}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+            <p className="qs-footnote">Findings map to NIST FIPS 203, 204 and 205, NSA CNSA 2.0 and OMB M-23-02, and export as a CycloneDX 1.6 CBOM.</p>
+          </section>
+
+          {/* ===================== TLS PROBE ===================== */}
+          <section className="qs-band qs-band-white" id="probe">
+            <div className="qs-wrap qs-split">
+              <div className="qs-split-text">
+                <h2>Check one public endpoint in a few seconds.</h2>
+                <p className="qs-lead">
+                  QuarkShield opens a real TLS 1.3 handshake to the host and reports whether it negotiates classical key exchange, which is open to harvest-now-decrypt-later, or hybrid post-quantum <span className="qs-mono">X25519MLKEM768</span>. No sign-up, no agent. Public internet hosts only.
+                </p>
+                <form
+                  className="qs-probe-form"
+                  onSubmit={(e) => { e.preventDefault(); runProbe(probeHostInput); }}
                 >
-                  {probing ? 'Probing…' : 'Probe endpoint'}
-                </button>
+                  <label htmlFor="probe-host">Hostname</label>
+                  <div className="qs-probe-row">
+                    <input
+                      id="probe-host"
+                      type="text"
+                      value={probeHostInput}
+                      onChange={(e) => setProbeHostInput(e.target.value)}
+                      spellCheck={false}
+                      autoCapitalize="off"
+                      autoComplete="off"
+                      placeholder="yourcompany.com"
+                    />
+                    <button type="submit" className="qs-btn qs-btn-secondary" id="probe-run" disabled={probing}>
+                      {probing ? 'Probing…' : 'Run probe'}
+                    </button>
+                  </div>
+                  <div className="qs-presets" id="probe-presets" role="group" aria-label="Example hosts">
+                    {Object.keys(PROBE_PRESETS).map((h) => (
+                      <button key={h} type="button" className="qs-chip" onClick={() => runProbe(h)}>{h}</button>
+                    ))}
+                  </div>
+                </form>
               </div>
 
-              <div className="presets" id="probe-presets">
-                {Object.keys(PROBE_PRESETS).map((h) => (
-                  <button
-                    key={h}
-                    className="preset"
-                    onClick={() => runProbe(h)}
-                  >
-                    {h}
-                  </button>
-                ))}
-              </div>
-
-              <div className="probe-mini-note">
-                ◆ Live TLS 1.3 socket probe · runs a real handshake against your endpoint (public internet hosts only)
+              <div className="qs-terminal" aria-live="polite">
+                <div className="qs-terminal-bar"><span>tls-probe</span></div>
+                <div className="qs-terminal-body term-body" ref={termBodyRef}>
+                  {probeLogs.map((l, i) => (
+                    <span key={i} className={`ln ${l.cls}`}>{l.text}</span>
+                  ))}
+                  {probing && <span className="cursor"></span>}
+                  {probeVerdict && (
+                    probeVerdict.pqc ? (
+                      <div className="qs-verdict qs-verdict-safe">
+                        <div className="qs-verdict-top"><span className="qs-pill-safe">PQC READY</span> Post-quantum key exchange</div>
+                        <p>This edge negotiates <b>{probeVerdict.kx}</b>, so session keys resist harvest-now-decrypt-later. Check that the rest of your fleet matches it.</p>
+                        <button type="button" className="qs-link qs-link-light" onClick={() => openAssessmentModal('HNDL Assessment')}>Audit your whole fleet →</button>
+                      </div>
+                    ) : (
+                      <div className="qs-verdict qs-verdict-critical">
+                        <div className="qs-verdict-top"><span className="qs-pill-critical">CRITICAL</span> Harvest-now-decrypt-later exposure</div>
+                        <p>Classical <b>{probeVerdict.kx}</b>{probeVerdict.cert.indexOf('RSA') === 0 ? ` with an ${probeVerdict.cert} signature` : ''}. Traffic recorded today could be decrypted once a capable quantum computer exists. Fix: enable <b>X25519MLKEM768</b> hybrid key exchange and re-issue with an ML-DSA signature.</p>
+                        <button type="button" className="qs-link qs-link-light" onClick={() => openAssessmentModal('HNDL Assessment')}>See your full exposure →</button>
+                      </div>
+                    )
+                  )}
+                </div>
               </div>
             </div>
+          </section>
 
-            <div className="terminal">
-              <div className="term-bar">
-                <span className="tdots"><i></i><i></i><i></i></span>
-                <span className="tlabel">quarkshield · tls-probe</span>
-              </div>
-              <div className="term-body" ref={termBodyRef}>
-                {probeLogs.map((l, i) => (
-                  <span key={i} className={`ln ${l.cls}`}>{l.text}</span>
-                ))}
-                {probing && <span className="cursor"></span>}
-
-                {probeVerdict && (
-                  probeVerdict.pqc ? (
-                    <div className="verdict-card vc-green">
-                      <div className="vc-top">✓ Post-quantum protected · Grade A</div>
-                      <div className="vc-sub">
-                        This edge negotiates <b>{probeVerdict.kx}</b> — session keys are safe against Harvest Now, Decrypt Later. Worth confirming the rest of your fleet matches this edge.
-                      </div>
-                      <button className="btn btn-ghost btn-sm vc-cta" onClick={() => openAssessmentModal('HNDL Assessment')}>
-                        Audit your whole fleet →
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="verdict-card vc-red">
-                      <div className="vc-top">
-                        ✕ Harvest Now, Decrypt Later exposure · Grade {probeVerdict.tls === 'TLS 1.2' ? 'D' : 'C+'}
-                      </div>
-                      <div className="vc-sub">
-                        Classical <b>{probeVerdict.kx}</b>{probeVerdict.cert.indexOf('RSA') === 0 ? ` with an ${probeVerdict.cert} signature` : ''}. Traffic captured today is decryptable once a quantum computer arrives. Fix: enable <b>X25519MLKEM768</b> hybrid key exchange and re-issue with an ML-DSA signature.
-                      </div>
-                      <button className="btn btn-primary btn-sm vc-cta" onClick={() => openAssessmentModal('HNDL Assessment')}>
-                        See your full exposure — Request an Assessment
-                      </button>
-                    </div>
-                  )
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ===================== MOSCA PLANNER ===================== */}
-      <section className="band" id="assessment">
-        <div className="wrap">
-          <span className="band-eyebrow">Interactive Risk Horizon · NIST SP 800-227 aligned</span>
-          <h2>Are you already exposed? Run the 30-second check.</h2>
-          <p className="lead">
-            Mosca's inequality proves whether adversaries harvesting your traffic today can decrypt it while it's still sensitive. If your data shelf-life (X) plus migration time (Y) exceeds the quantum horizon (Z), you're already at risk.
-          </p>
-
-          <div className="planner">
-            <div className="panel">
-              <span className="field-label">1 — Select your sector benchmark</span>
-              <div className="sectors">
+          {/* ===================== MOSCA ===================== */}
+          <section className="qs-wrap qs-section qs-split" id="assessment">
+            <div className="qs-split-text">
+              <h2>Is the data you send today already at risk?</h2>
+              <p className="qs-lead">
+                Mosca's inequality estimates it: if how long your data must stay secret (X) plus how long migration takes (Y) is longer than the time until a capable quantum computer (Z), traffic recorded today can be read while it still matters.
+              </p>
+              <div className="qs-field-title" id="sector-label">Start from a sector benchmark</div>
+              <div className="qs-sectors" role="group" aria-labelledby="sector-label">
                 {SECTOR_BENCHMARKS.map((b) => (
                   <button
                     key={b.name}
-                    className="sector"
+                    type="button"
+                    className="qs-sector"
                     aria-pressed={plannerSector.name === b.name}
                     onClick={() => selectSector(b)}
                   >
-                    <span className="s-name">{b.short}</span>
-                    <span className="s-meta">{b.meta}</span>
+                    <span className="qs-sector-name">{b.short}</span>
+                    <span className="qs-sector-meta">{b.meta}</span>
                   </button>
                 ))}
               </div>
-
-              <div className="sliders">
-                <div className="slider-row">
-                  <div className="sl-top">
-                    <span className="sl-name">X — Data secrecy shelf-life</span>
-                    <span className="sl-val">{sx} yrs</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="3"
-                    max="50"
-                    value={sx}
-                    onChange={(e) => setSx(+e.target.value)}
-                    aria-label="Data secrecy shelf-life in years"
-                    style={{ width: '100%' }}
-                  />
-                </div>
-                <div className="slider-row">
-                  <div className="sl-top">
-                    <span className="sl-name">Y — Fleet migration time</span>
-                    <span className="sl-val">{sy} yrs</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="1"
-                    max="10"
-                    value={sy}
-                    onChange={(e) => setSy(+e.target.value)}
-                    aria-label="Migration time in years"
-                    style={{ width: '100%' }}
-                  />
-                </div>
-                <div className="slider-row">
-                  <div className="sl-top">
-                    <span className="sl-name">Z — Quantum threat horizon</span>
-                    <span className="sl-val">{sz} yrs</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="3"
-                    max="12"
-                    value={sz}
-                    onChange={(e) => setSz(+e.target.value)}
-                    aria-label="Quantum horizon in years"
-                    style={{ width: '100%' }}
-                  />
-                </div>
+            </div>
+            <div className="qs-card qs-mosca">
+              <div className="qs-slider">
+                <div className="qs-slider-top"><label htmlFor="mosca-x">Data shelf life (X)</label><span className="qs-mono">{sx} yrs</span></div>
+                <input id="mosca-x" type="range" min="3" max="50" value={sx} onChange={(e) => setSx(+e.target.value)} />
+              </div>
+              <div className="qs-slider">
+                <div className="qs-slider-top"><label htmlFor="mosca-y">Migration time (Y)</label><span className="qs-mono">{sy} yrs</span></div>
+                <input id="mosca-y" type="range" min="1" max="10" value={sy} onChange={(e) => setSy(+e.target.value)} />
+              </div>
+              <div className="qs-slider">
+                <div className="qs-slider-top"><label htmlFor="mosca-z">Years until a capable quantum computer (Z)</label><span className="qs-mono">{sz} yrs</span></div>
+                <input id="mosca-z" type="range" min="3" max="12" value={sz} onChange={(e) => setSz(+e.target.value)} />
+              </div>
+              <div className="qs-mosca-result" aria-live="polite">
+                <span className="qs-mono qs-ineq">{sx} + {sy} {plannerOp} {sz}</span>
+                <span className={`qs-mosca-verdict ${plannerIsBad ? 'qs-high' : 'qs-safe'}`}>
+                  {plannerIsBad ? 'Critical active risk' : 'Within the safe horizon'}
+                </span>
+                <p>
+                  {plannerIsBad
+                    ? `Data recorded today stays sensitive ${plannerDeficit} ${plannerDeficit === 1 ? 'year' : 'years'} past the estimated quantum horizon.`
+                    : plannerDeficit === 0
+                      ? 'Migration finishes exactly at the horizon, with no margin to spare.'
+                      : `Migration finishes ${Math.abs(plannerDeficit)} ${Math.abs(plannerDeficit) === 1 ? 'year' : 'years'} before the horizon. A verified inventory keeps Y honest.`}
+                </p>
+                <button type="button" className="qs-link" onClick={() => openAssessmentModal('Migration Planning')}>Plan your migration with us →</button>
               </div>
             </div>
+          </section>
 
-            <div className="panel verdict">
-              <span className={`verdict-badge ${plannerIsBad ? 'bad' : 'ok'}`}>
-                {plannerIsBad ? '● Critical active risk' : '● Within safe horizon'}
-              </span>
-
-              <div className="ineq">
-                {sx} <span className="op">+</span> {sy} <span className="op">{plannerOp}</span> <span className="zed">{sz}</span>
+          {/* ===================== HOW IT WORKS ===================== */}
+          <section className="qs-band qs-band-white" id="how">
+            <div className="qs-wrap qs-split">
+              <div className="qs-split-text">
+                <h2>An intelligence layer, not another system of record.</h2>
+                <p className="qs-lead">QuarkShield reads from the PKI, KMS and endpoint tools you already run, and hands back decisions your teams can act on.</p>
               </div>
+              <ol className="qs-steps">
+                {HOW_STEPS.map((s, i) => (
+                  <li key={s.title}>
+                    <span className="qs-step-n">{String(i + 1).padStart(2, '0')}</span>
+                    <div><h3>{s.title}</h3><p>{s.body}</p></div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
 
-              <p className="explain">
-                {plannerIsBad
-                  ? "Your required secrecy plus migration transition exceeds the arrival of a quantum computer capable of Shor's algorithm. Traffic harvested today is decryptable while still sensitive."
-                  : 'Your migration completes before harvested traffic loses sensitivity — but the margin is thin. A verified CBOM keeps Y honest.'}
-              </p>
+          {/* ===================== STAKEHOLDERS ===================== */}
+          <section className="qs-wrap qs-section" id="personas">
+            <h2 className="qs-h2-narrow">One assessment, an answer for each person who asks.</h2>
+            <div className="qs-quotes">
+              {PERSONAS.map((p) => (
+                <figure key={p.role}>
+                  <blockquote>“{p.quote}”</blockquote>
+                  <figcaption><b>{p.role}</b> · {p.gets}</figcaption>
+                </figure>
+              ))}
+            </div>
+          </section>
 
-              <div className="deficit-line">
-                <div className={`deficit-num ${plannerIsBad ? 'bad' : 'ok'}`}>
-                  {plannerDeficit > 0 ? `+${plannerDeficit}` : (plannerDeficit === 0 ? '0' : String(plannerDeficit))}
-                </div>
-                <div className="deficit-cap">
-                  {plannerDeficit > 0
-                    ? 'year exposure deficit'
-                    : (plannerDeficit === 0 ? 'years — no margin to spare' : 'years of margin')}
-                </div>
+          {/* ===================== PRICING STRIP ===================== */}
+          <section className="qs-band qs-band-white" id="pricing-strip">
+            <div className="qs-wrap">
+              <div className="qs-row-head">
+                <h2>Plain, predictable licensing.</h2>
+                <a className="qs-link" href="/pricing">Compare plans →</a>
               </div>
+              <div className="qs-tiers">
+                {PRICE_STRIP.map((t) => (
+                  <div key={t.tier} className="qs-tier">
+                    <div className="qs-tier-name">{t.tier}{t.badge && <span className="qs-tag">{t.badge}</span>}</div>
+                    <div><span className="qs-price">{t.price}</span><span className="qs-muted-sm"> per month</span></div>
+                    <p>{t.body}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="qs-footnote">Annual billing saves about 17%. Sovereign and MSP options are on the pricing page.</p>
+            </div>
+          </section>
+        </>
+      )}
 
-              <button className="btn btn-primary" onClick={() => openAssessmentModal('Migration Planning')}>
-                Close this deficit — Request an Assessment
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ===================== HOW / trust ===================== */}
-      <section className="band" id="how">
-        <div className="wrap">
-          <span className="band-eyebrow">How QuarkShield works</span>
-          <h2>Discover → Analyze → Prioritize → Remediate</h2>
-          <p className="lead">
-            QuarkShield is the cryptographic intelligence layer — not another system of record. It reads from the platforms you already run and hands your teams decisions they can execute.
-          </p>
-          <div className="persona-grid" style={{ marginTop: '26px' }}>
-            <div className="persona">
-              <div className="role">01 · Discover</div>
-              <p className="q" style={{ fontStyle: 'normal' }}>Find cryptographic assets across servers, endpoints, certificates, TLS, SSH, VPN and cloud.</p>
-            </div>
-            <div className="persona">
-              <div className="role">02 · Analyze</div>
-              <p className="q" style={{ fontStyle: 'normal' }}>Identify algorithms, key types and protocols; separate Shor-vulnerable public-key crypto by purpose.</p>
-            </div>
-            <div className="persona">
-              <div className="role">03 · Prioritize</div>
-              <p className="q" style={{ fontStyle: 'normal' }}>Correlate technical findings with HNDL exposure and business context — what to migrate first.</p>
-            </div>
-            <div className="persona">
-              <div className="role">04 · Remediate</div>
-              <p className="q" style={{ fontStyle: 'normal' }}>Generate verification steps and a phased PQC migration roadmap your teams can execute.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ===================== PERSONAS ===================== */}
-      <section className="band" id="personas">
-        <div className="wrap">
-          <span className="band-eyebrow">Built for the whole security org</span>
-          <h2>One assessment, answers for every stakeholder.</h2>
-          <div className="persona-grid">
-            <div className="persona">
-              <div className="role">CISO</div>
-              <p className="q">"Do I know where we're exposed to quantum-vulnerable cryptography?"</p>
-              <div className="val">Executive exposure, priorities and roadmap.</div>
-            </div>
-            <div className="persona">
-              <div className="role">Security Architect</div>
-              <p className="q">"Which cryptographic dependencies need architectural change?"</p>
-              <div className="val">Asset relationships, algorithms, migration design.</div>
-            </div>
-            <div className="persona">
-              <div className="role">Security Engineering</div>
-              <p className="q">"What do I fix, and how do I verify the change?"</p>
-              <div className="val">Findings, remediation actions, verification steps.</div>
-            </div>
-            <div className="persona">
-              <div className="role">GRC / Compliance</div>
-              <p className="q">"Can I produce evidence of our PQC readiness program?"</p>
-              <div className="val">Inventory, risk evidence, roadmap and reporting.</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ===================== PRICING ===================== */}
-      <section className="band" id="pricing">
-        <div className="wrap">
-          <span className="band-eyebrow">Predictable commercial licensing</span>
-          <h2>Start with an assessment. Scale when you're ready.</h2>
-          <p className="lead">
-            Every tier begins local-first with a zero-exfiltration audit. Move up as you roll QuarkShield across the fleet — no re-platforming.
-          </p>
-
+      {sitePage === 'pricing' && (
+        <section className="qs-wrap qs-page" aria-labelledby="page-title">
+          <h1 id="page-title">Pricing</h1>
+          <p className="qs-lead">Every tier starts with a local, zero-exfiltration audit. Move up as you roll QuarkShield across the fleet, with no re-platforming.</p>
           <div className="bill-toggle" role="group" aria-label="Billing interval">
             <button
               aria-pressed={!isAnnualBilling}
@@ -1541,27 +1552,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
               Become a partner
             </button>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* ===================== DOWNLOADS ===================== */}
-      <section className="band" id="downloads" onClick={handleDownloadClick}>
+      {sitePage === 'download' && (
+        <section className="qs-wrap qs-page" id="downloads" aria-labelledby="page-title" onClick={handleDownloadClick}>
         {dlToast && (
-          <div role="status" style={{ position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)', zIndex: 9999, background: 'rgba(16,185,129,0.15)', border: '1px solid rgba(16,185,129,0.45)', color: '#34d399', padding: '0.7rem 1.1rem', borderRadius: '10px', fontSize: '0.88rem', fontWeight: 600, boxShadow: '0 8px 30px rgba(0,0,0,0.35)', backdropFilter: 'blur(8px)', maxWidth: '90vw' }}>
-            ✓ {dlToast}
+          <div role="status" style={{ position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)', zIndex: 9999, background: '#FFFFFF', border: '1px solid var(--qs-safe)', color: 'var(--qs-safe)', padding: '0.7rem 1.1rem', borderRadius: '10px', fontSize: '0.88rem', fontWeight: 600, maxWidth: '90vw' }}>
+            {dlToast}
           </div>
         )}
-        <div className="wrap">
-          <span className="band-eyebrow">Multi-OS host scanners</span>
-          <h2>Prefer to run it yourself? Download the signed scanner.</h2>
-          <p className="lead">
-            Standalone binaries with zero third-party agent dependencies. Deploy by hand or via Intune, Jamf, Ansible or GPO. Every build is code-signed and runs local-first.
-          </p>
-
+          <h1 id="page-title">Download the scanner</h1>
+          <p className="qs-lead">Standalone, code-signed binaries with no third-party agent dependencies. Deploy by hand or through Intune, Jamf, Ansible or GPO. Every build runs local-first.</p>
           <div className="dl-grid">
             <div className="dl-card">
               <div className="dl-os">
-                <span className="glyph" aria-hidden="true">⊞</span>
+                <span className="glyph" aria-hidden="true">{OS_ICON.windows}</span>
                 <div>
                   <div className="name">Windows</div>
                   <div className="plat">10 / 11 &amp; Server · x64</div>
@@ -1578,8 +1584,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                 {' · '}
                 <a href="/downloads/pqc-scanner-windows.zip" style={{ color: 'inherit', textDecoration: 'none' }} download>CLI .zip</a>
               </div>
-              <div className="dl-alt" style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-                <span style={{ color: 'var(--cyan)' }}>Also available · v{NEWER_AGENT.version}:</span>{' '}
+              <div className="dl-alt" style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--line-soft)' }}>
+                <span className="qs-preview-label">Preview build · v{NEWER_AGENT.version}:</span>{' '}
                 <a href={`${NEWER_AGENT.base}/QuarkShield-Setup.exe`} style={{ color: 'inherit' }} download>Installer (.exe)</a>
                 {' · '}
                 <a href={`${NEWER_AGENT.base}/quarkshield-scanner-windows-amd64.exe`} style={{ color: 'inherit' }} download>Portable .exe</a>
@@ -1588,7 +1594,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
 
             <div className="dl-card">
               <div className="dl-os">
-                <span className="glyph" aria-hidden="true"></span>
+                <span className="glyph" aria-hidden="true">{OS_ICON.macos}</span>
                 <div>
                   <div className="name">macOS</div>
                   <div className="plat">Apple Silicon &amp; Intel</div>
@@ -1603,8 +1609,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
               <div className="dl-alt">
                 <a href="/downloads/quarkshield-scanner-macos.zip" style={{ color: 'inherit', textDecoration: 'none' }} download>Portable .zip · universal CLI</a>
               </div>
-              <div className="dl-alt" style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-                <span style={{ color: 'var(--cyan)' }}>Also available · v{NEWER_AGENT.version}:</span>{' '}
+              <div className="dl-alt" style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--line-soft)' }}>
+                <span className="qs-preview-label">Preview build · v{NEWER_AGENT.version}:</span>{' '}
                 <a href={`${NEWER_AGENT.base}/QuarkShield-macOS.dmg`} style={{ color: 'inherit' }} download>.dmg (Universal)</a>
                 {' · '}
                 <a href={`${NEWER_AGENT.base}/quarkshield-scanner-macos.zip`} style={{ color: 'inherit' }} download>Portable .zip</a>
@@ -1613,7 +1619,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
 
             <div className="dl-card">
               <div className="dl-os">
-                <span className="glyph" aria-hidden="true">🐧</span>
+                <span className="glyph" aria-hidden="true">{OS_ICON.linux}</span>
                 <div>
                   <div className="name">Linux</div>
                   <div className="plat">Cloud &amp; on-prem · amd64 / arm64</div>
@@ -1631,8 +1637,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                   Raw binaries: <a href="/downloads/pqc-scanner-linux-amd64" style={{ color: 'var(--cyan)', textDecoration: 'none' }} download>amd64</a> · <a href="/downloads/pqc-scanner-linux-arm64" style={{ color: 'var(--cyan)', textDecoration: 'none' }} download>arm64</a>
                 </span>
               </div>
-              <div className="dl-alt" style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-                <span style={{ color: 'var(--cyan)' }}>Also available · v{NEWER_AGENT.version}:</span>{' '}
+              <div className="dl-alt" style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--line-soft)' }}>
+                <span className="qs-preview-label">Preview build · v{NEWER_AGENT.version}:</span>{' '}
                 <a href={`${NEWER_AGENT.base}/quarkshield-scanner-linux.tar.gz`} style={{ color: 'inherit' }} download>.tar.gz (Full Bundle)</a>
                 {' · '}
                 <a href={`${NEWER_AGENT.base}/quarkshield-scanner-linux-amd64`} style={{ color: 'inherit' }} download>amd64</a>
@@ -1646,7 +1652,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
             <div className="cb-bar">
               <span>Quick install — Linux (CLI)</span>
               <button className="copy-btn" onClick={copyInstallCmd}>
-                {isCopiedInstall ? 'Copied ✓' : 'Copy'}
+                {isCopiedInstall ? 'Copied' : 'Copy'}
               </button>
             </div>
             <pre>
@@ -1658,18 +1664,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
               ./quarkshield-scanner --server https://quarkshield.ai
             </pre>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* ===================== CNSA 2.0 & REGULATORY RADAR ===================== */}
-      <section className="band" id="cnsa-news">
-        <div className="wrap">
-          <span className="band-eyebrow">Live Regulatory Radar • NIST • NSA • White House OMB</span>
-          <h2>Post-Quantum Regulatory Horizons &amp; CNSA 2.0 Intelligence</h2>
-          <p className="lead">
-            Direct federal policy tracking, NIST FIPS releases, and enforcement deadlines for CISOs, defense suppliers, and enterprise cryptographers.
-          </p>
-
+      {sitePage === 'radar' && (
+        <section className="qs-wrap qs-page" id="cnsa-news" aria-labelledby="page-title">
+          <h1 id="page-title">Regulatory radar</h1>
+          <p className="qs-lead">The CNSA 2.0 timeline and the NIST, NSA, OMB and CISA guidance behind post-quantum migration, for CISOs, suppliers and cryptographers.</p>
           <div style={{
             background: 'var(--surface)',
             border: '1px solid var(--line)',
@@ -1679,7 +1680,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
           }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.8rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                <span style={{ color: 'var(--cyan)', fontSize: '1.2rem' }}>🛡️</span>
                 <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: 'var(--text)' }}>
                   NSA CNSA 2.0 &amp; OMB Migration Horizon
                 </h3>
@@ -1739,7 +1739,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                       <span style={{ fontSize: '1.6rem', fontWeight: 800, color: m.color, letterSpacing: '-0.02em', fontFamily: 'var(--font-display)' }}>
                         {m.year}
                       </span>
-                      <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', color: m.color, background: 'rgba(255,255,255,0.04)', border: '1px solid currentColor', padding: '2px 6px', borderRadius: '4px', fontFamily: 'var(--font-mono)' }}>
+                      <span style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', color: m.color, background: 'rgba(255,255,255,0.04)', border: '1px solid currentColor', padding: '2px 6px', borderRadius: '4px', fontFamily: 'var(--font-mono)' }}>
                         {m.status}
                       </span>
                     </div>
@@ -1782,8 +1782,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                 source: 'White House OMB',
                 tag: 'Federal Policy',
                 date: 'M-23-02 Compliance',
-                title: 'White House OMB M-23-02 Mandate: Annual Cryptographic Bill of Materials (CBOM) Reporting',
-                summary: 'Office of Management and Budget (OMB) Memorandum M-23-02 requires federal agencies and commercial suppliers to discover, catalog, and submit an annual inventory of all cryptographic assets (CBOM). Critical vulnerabilities exposed to "Harvest Now, Decrypt Later" (HNDL) attacks must be prioritized for immediate remediation.',
+                title: 'OMB M-23-02: Annual Inventory of Quantum-Vulnerable Cryptographic Systems',
+                summary: 'OMB Memorandum M-23-02 directs federal agencies to inventory the cryptographic systems a future quantum computer could break, and to report that inventory every year. Agencies often ask their suppliers for the same data, which a CBOM provides.',
                 color: 'var(--good)'
               },
               {
@@ -1808,14 +1808,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', color: advisory.color, background: 'rgba(255,255,255,0.04)', padding: '2px 6px', borderRadius: '4px', border: '1px solid currentColor', fontFamily: 'var(--font-mono)' }}>
+                      <span style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', color: advisory.color, background: 'rgba(255,255,255,0.04)', padding: '2px 6px', borderRadius: '4px', border: '1px solid currentColor', fontFamily: 'var(--font-mono)' }}>
                         {advisory.source}
                       </span>
-                      <span style={{ fontSize: '0.74rem', color: 'var(--faint)' }}>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--faint)' }}>
                         • {advisory.tag}
                       </span>
                     </div>
-                    <span style={{ fontSize: '0.74rem', color: 'var(--faint)', fontFamily: 'var(--font-mono)' }}>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--faint)', fontFamily: 'var(--font-mono)' }}>
                       {advisory.date}
                     </span>
                   </div>
@@ -1829,18 +1829,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
               </div>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* ===================== POST-QUANTUM FAQS ===================== */}
-      <section className="band" id="faq">
-        <div className="wrap">
-          <span className="band-eyebrow">Frequently Asked Questions</span>
-          <h2>Post-Quantum Cryptography &amp; Platform FAQs</h2>
-          <p className="lead">
-            Essential guidance on cryptographic key discovery, zero-exfiltration privacy guarantees, Shor's algorithm vulnerabilities, and OS-level PQC readiness.
-          </p>
-
+      {sitePage === 'faq' && (
+        <section className="qs-wrap qs-page qs-page-narrow" id="faq" aria-labelledby="page-title">
+          <h1 id="page-title">Frequently asked questions</h1>
+          <p className="qs-lead">Key discovery, our zero-exfiltration model, Shor's algorithm and what post-quantum readiness means in practice.</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '28px' }}>
             {[
               {
@@ -1856,8 +1851,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                 a: 'Harvest Now, Decrypt Later (HNDL) is an active surveillance operation wherein adversarial nation-states intercept and record petabytes of encrypted internet and enterprise communications today. While they cannot decrypt it with classical supercomputers, they will decrypt it retroactively once a quantum computer with sufficient logical qubits comes online.\n\nIf your organization produces data with a secrecy shelf-life (X) of 10–30 years (such as healthcare records, defense IP, financial ledgers, or citizen identities), any data harvested today will be compromised before its secrecy requirement expires. This makes immediate quantum readiness an urgent operational priority.'
               },
               {
-                q: 'What is a Cryptographic Bill of Materials (CBOM) and why do NIST and NSA mandate it?',
-                a: 'A Cryptographic Bill of Materials (CBOM) is a standardized, machine-readable inventory of every cryptographic algorithm, key length, certificate, protocol, and trust root operating across software, firmware, and infrastructure. Similar to an SBOM for software packages, a CBOM defines cryptographic lineage and posture (CycloneDX 1.6 format).\n\nWhite House OMB M-23-02, NSM-10, and NIST SP 800-227 mandate CBOM inventories because organizations cannot migrate what they cannot see. Automated CBOM generation is now required for federal contractors and public sector defense suppliers.'
+                q: 'What is a Cryptographic Bill of Materials (CBOM), and why does it matter for compliance?',
+                a: 'A Cryptographic Bill of Materials (CBOM) is a standardized, machine-readable inventory of every cryptographic algorithm, key length, certificate, protocol, and trust root operating across software, firmware, and infrastructure. Similar to an SBOM for software packages, a CBOM defines cryptographic lineage and posture (CycloneDX 1.6 format).\n\nOMB M-23-02 and NSM-10 direct federal agencies to inventory their quantum-vulnerable cryptography, because organizations cannot migrate what they cannot see. A CBOM is a practical way to produce that inventory, and agencies increasingly ask their suppliers for the same evidence.'
               },
               {
                 q: 'Can QuarkShield run completely air-gapped in SCIF or classified defense environments?',
@@ -1872,12 +1867,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
               return (
                 <div key={idx} style={{
                   background: 'var(--surface)',
-                  border: isOpen ? '1px solid var(--purple)' : '1px solid var(--line)',
+                  border: '1px solid var(--line)',
                   borderRadius: '12px',
                   overflow: 'hidden',
                   transition: 'all 0.2s ease'
                 }}>
                   <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    className="qs-faq-q"
                     onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
                     style={{
                       width: '100%',
@@ -1897,7 +1895,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                       {faq.q}
                     </span>
                     <span style={{ color: isOpen ? 'var(--cyan)' : 'var(--muted)', fontSize: '0.8rem' }}>
-                      {isOpen ? '▲' : '▼'}
+                      {isOpen ? '−' : '+'}
                     </span>
                   </button>
                   {isOpen && (
@@ -1917,18 +1915,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
               );
             })}
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* ===================== ABOUT FEDMITIGATE LLC ===================== */}
-      <section className="band" id="about-us">
-        <div className="wrap">
-          <span className="band-eyebrow">About FedMitigate LLC</span>
-          <h2>Engineering National-Grade Cryptographic Defense for the Post-Quantum Horizon</h2>
-          <p className="lead">
-            QuarkShield is engineered by <strong>FedMitigate LLC</strong>, a specialized defense technology consultancy headquartered in the Washington, D.C. national security corridor. We exist to safeguard sovereign data, critical infrastructure, and distributed enterprise systems against Harvest Now, Decrypt Later (HNDL) state-sponsored adversaries.
-          </p>
-
+      {sitePage === 'about' && (
+        <section className="qs-wrap qs-page" id="about-us" aria-labelledby="page-title">
+          <h1 id="page-title">About QuarkShield</h1>
+          <p className="qs-lead"><strong>QuarkShield is built by FedMitigate LLC.</strong> FedMitigate is a defense technology consultancy in the Washington, D.C. area that protects sovereign data, critical infrastructure and enterprise systems against harvest-now-decrypt-later adversaries.</p>
           <div style={{
             background: 'var(--surface)',
             border: '1px solid var(--line)',
@@ -1936,7 +1929,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
             padding: '28px',
             marginTop: '28px',
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
             gap: '28px',
             alignItems: 'center'
           }}>
@@ -1948,48 +1941,43 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                 Bridging Commercial Agile IT and High-Assurance Defense Cryptography
               </h3>
               <p style={{ color: 'var(--muted)', fontSize: '0.9rem', lineHeight: 1.65, margin: '0 0 12px 0' }}>
-                With the finalization of NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), and FIPS 205 (SLH-DSA), global public-key cryptography has reached its greatest turning point since the invention of RSA. Classical algorithms are provably insecure against Shor's algorithm on cryptanalytically relevant quantum computers.
+                With the finalization of NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), and FIPS 205 (SLH-DSA), global public-key cryptography has reached its greatest turning point since the invention of RSA. Classical public-key algorithms can be broken by Shor's algorithm on a cryptanalytically relevant quantum computer.
               </p>
               <p style={{ color: 'var(--muted)', fontSize: '0.9rem', lineHeight: 1.65, margin: 0 }}>
                 QuarkShield solves this vulnerability by providing automated discovery, real-time quantum threat modeling, and continuous Cryptographic Bill of Materials (CBOM) orchestration without requiring kernel modifications or exposing private keys.
               </p>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '14px' }}>
               <div style={{ background: 'var(--surface-2)', padding: '18px', borderRadius: '10px', border: '1px solid var(--line-soft)' }}>
-                <div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--cyan)', fontFamily: 'var(--font-display)' }}>100%</div>
+                <div style={{ fontSize: '1.8rem', fontWeight: 600, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>100%</div>
                 <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text)', marginTop: '4px' }}>Local Secret Isolation</div>
                 <div style={{ fontSize: '0.76rem', color: 'var(--faint)', marginTop: '4px' }}>Zero private key exfiltration</div>
               </div>
               <div style={{ background: 'var(--surface-2)', padding: '18px', borderRadius: '10px', border: '1px solid var(--line-soft)' }}>
-                <div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--purple)', fontFamily: 'var(--font-display)' }}>CNSA 2.0</div>
+                <div style={{ fontSize: '1.8rem', fontWeight: 600, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>CNSA 2.0</div>
                 <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text)', marginTop: '4px' }}>NSA Modernization Ready</div>
                 <div style={{ fontSize: '0.76rem', color: 'var(--faint)', marginTop: '4px' }}>Full 2025–2033 roadmap</div>
               </div>
               <div style={{ background: 'var(--surface-2)', padding: '18px', borderRadius: '10px', border: '1px solid var(--line-soft)' }}>
-                <div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--good)', fontFamily: 'var(--font-display)' }}>3-Tier</div>
-                <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text)', marginTop: '4px' }}>Agentless to Enclave</div>
-                <div style={{ fontSize: '0.76rem', color: 'var(--faint)', marginTop: '4px' }}>Probe, host, and enterprise</div>
+                <div style={{ fontSize: '1.8rem', fontWeight: 600, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>Three tiers</div>
+                <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text)', marginTop: '4px' }}>Three deployment tiers</div>
+                <div style={{ fontSize: '0.76rem', color: 'var(--faint)', marginTop: '4px' }}>Probe, host and enterprise</div>
               </div>
               <div style={{ background: 'var(--surface-2)', padding: '18px', borderRadius: '10px', border: '1px solid var(--line-soft)' }}>
-                <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#f59e0b', fontFamily: 'var(--font-display)' }}>Zero Trust</div>
-                <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text)', marginTop: '4px' }}>Air-Gapped Ready</div>
+                <div style={{ fontSize: '1.8rem', fontWeight: 600, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>Offline</div>
+                <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text)', marginTop: '4px' }}>Air-gapped ready</div>
                 <div style={{ fontSize: '0.76rem', color: 'var(--faint)', marginTop: '4px' }}>SCIF and offline deployments</div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* ===================== CAREERS & APPLIED RESEARCH ===================== */}
-      <section className="band" id="careers">
-        <div className="wrap">
-          <span className="band-eyebrow">Applied Cryptography Careers</span>
-          <h2>Join Our Team Protecting Global Infrastructure Against Quantum Threats</h2>
-          <p className="lead">
-            We are cryptographers, kernel security engineers, and distributed systems architects defending national security systems and global enterprises.
-          </p>
-
+      {sitePage === 'careers' && (
+        <section className="qs-wrap qs-page" id="careers" aria-labelledby="page-title">
+          <h1 id="page-title">Careers</h1>
+          <p className="qs-lead">We are cryptographers, kernel security engineers and distributed systems architects working on national security systems and global enterprises.</p>
           <div style={{
             background: 'var(--surface)',
             border: '1px solid var(--line)',
@@ -2018,7 +2006,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                   gap: '8px'
                 }}>
                   <div>
-                    <span style={{ fontSize: '0.7rem', color: 'var(--purple)', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--purple)', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
                       {role.badge}
                     </span>
                     <h4 style={{ margin: '4px 0', fontSize: '0.96rem', fontWeight: 700, color: 'var(--text)' }}>
@@ -2040,104 +2028,63 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                 className="btn btn-primary btn-sm"
                 onClick={() => setShowCareerModal(true)}
               >
-                View All Open Roles &amp; Research Positions →
+                View all open roles
               </button>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* ===================== FINAL CTA ===================== */}
-      <section className="wrap final">
-        <h2>Find your cryptographic exposure.<br />Build your PQC migration roadmap.</h2>
-        <p>You don't need to wait for a quantum computer to start preparing. The first step is understanding where cryptography is used today.</p>
-        <div className="hero-cta" style={{ justifyContent: 'center' }}>
-          <button className="btn btn-primary btn-lg" onClick={() => openAssessmentModal()}>
-            Request a PQC Assessment
-          </button>
-          <button className="btn btn-ghost btn-lg" onClick={() => openAssessmentModal('Enterprise Demo')}>
-            See a 5-minute demo
+      <section className="qs-final">
+        <div className="qs-wrap qs-final-inner">
+          <h2>Start with one inventory. See your quantum exposure.</h2>
+          <button type="button" className="qs-btn qs-btn-signal" onClick={() => openAssessmentModal()}>
+            Request a PQC assessment
           </button>
         </div>
       </section>
+      </main>
 
       {/* ===================== FOOTER ===================== */}
-      <footer>
-        <div className="wrap">
-          <div className="footer-grid">
-            <div className="foot-brand">
-              <div className="brand" style={{ marginBottom: '14px' }}>
-                <span className="mark" aria-hidden="true">
-                  <svg viewBox="0 0 32 32" fill="none">
-                    <path d="M16 2 4 7v8c0 7.2 5.1 12.9 12 15 6.9-2.1 12-7.8 12-15V7L16 2Z" fill="url(#g-foot)" stroke="#c084fc" strokeWidth="1.2"/>
-                    <path d="M11 16.5 14.5 20 21 12.5" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                    <defs>
-                      <linearGradient id="g-foot" x1="4" y1="2" x2="28" y2="30">
-                        <stop stopColor="#b76bfb"/>
-                        <stop offset="1" stopColor="#7c3aed"/>
-                      </linearGradient>
-                    </defs>
-                  </svg>
-                </span>
-                <span className="wordmark"><b>quark</b><i>shield</i></span>
-              </div>
-              <p>Enterprise cryptographic intelligence — discover, analyze, prioritize and remediate quantum-vulnerable cryptography across your fleet.</p>
-              <div className="foot-cta" style={{ marginTop: '16px' }}>
-                <button className="btn btn-primary btn-sm" onClick={() => openAssessmentModal()}>
-                  Request a PQC Assessment
-                </button>
-              </div>
+      <footer className="qs-footer">
+        <div className="qs-wrap qs-footer-inner">
+          <div className="qs-footer-brand">
+            <span className="qs-wordmark">quark<i>shield</i></span>
+            <p>Post-quantum cryptography discovery and migration planning.</p>
+          </div>
+          <div className="qs-footer-cols">
+            <div>
+              <h2>Product</h2>
+              <a href="/">Platform</a>
+              <a href="/#probe">TLS probe</a>
+              <a href="/pricing">Pricing</a>
+              <a href="/download">Downloads</a>
+              <a href="/quantum-risk">Risk calculator</a>
             </div>
-
-            <div className="foot-col">
-              <h4>Product</h4>
-              <ul>
-                <li><a href="#platform">Platform</a></li>
-                <li><a href="#assessment">PQC Assessment</a></li>
-                <li><a href="#probe">TLS Probe</a></li>
-                <li><a href="#pricing">Pricing</a></li>
-                <li><a href="#downloads">Downloads</a></li>
-              </ul>
+            <div>
+              <h2>Learn</h2>
+              <a href="/regulatory-radar">Regulatory radar</a>
+              <a href="/faq">FAQ</a>
+              <a href="https://quarkshield.ai/docs/QUARKSHIELD_ENTERPRISE_FEATURES_GUIDE.md" target="_blank" rel="noopener">Documentation</a>
+              <a href="https://quarkshield.ai/docs/AGENTLESS_PQC_ARCHITECTURE.md" target="_blank" rel="noopener">Agentless PQC whitepaper</a>
+              <a href="https://quarkshield.ai/docs/ENTERPRISE_AGENT_DEPLOYMENT_GUIDE.md" target="_blank" rel="noopener">Deployment guides</a>
             </div>
-
-            <div className="foot-col">
-              <h4>Company</h4>
-              <ul>
-                <li><a href="#about-us">About Us</a></li>
-                <li><a href="#careers" onClick={() => setShowCareerModal(true)}>Careers</a></li>
-                <li><a href="#support" onClick={(e) => { e.preventDefault(); openSupportPage(); }}>Support</a></li>
-                <li><a href="#support" onClick={(e) => { e.preventDefault(); openSupportPage(); }}>Contact</a></li>
-              </ul>
+            <div>
+              <h2>Company</h2>
+              <a href="/about">About</a>
+              <a href="/careers">Careers</a>
+              <a href="#support" onClick={openSupport}>Support</a>
+              <a href="#support" onClick={openSupport}>Contact</a>
             </div>
-
-            <div className="foot-col">
-              <h4>Resources</h4>
-              <ul>
-                <li><a href="https://quarkshield.ai/docs/QUARKSHIELD_ENTERPRISE_FEATURES_GUIDE.md" target="_blank" rel="noopener">Documentation</a></li>
-                <li><a href="https://quarkshield.ai/docs/AGENTLESS_PQC_ARCHITECTURE.md" target="_blank" rel="noopener">Agentless PQC Whitepaper</a></li>
-                <li><a href="#cnsa-news">Regulatory Radar</a></li>
-                <li><a href="https://quarkshield.ai/docs/ENTERPRISE_AGENT_DEPLOYMENT_GUIDE.md" target="_blank" rel="noopener">Deployment Guides</a></li>
-              </ul>
-            </div>
-
-            <div className="foot-col">
-              <h4>Legal</h4>
-              <ul>
-                <li><a href="#" onClick={(e) => { e.preventDefault(); setLegalDoc('privacy'); }}>Privacy Policy</a></li>
-                <li><a href="#" onClick={(e) => { e.preventDefault(); setLegalDoc('terms'); }}>Terms of Service</a></li>
-                <li><a href="#" onClick={(e) => { e.preventDefault(); setLegalDoc('disclosure'); }}>Responsible Disclosure</a></li>
-              </ul>
+            <div>
+              <h2>Legal</h2>
+              <a href="#privacy" onClick={(e) => { e.preventDefault(); setLegalDoc('privacy'); }}>Privacy policy</a>
+              <a href="#terms" onClick={(e) => { e.preventDefault(); setLegalDoc('terms'); }}>Terms of service</a>
+              <a href="#disclosure" onClick={(e) => { e.preventDefault(); setLegalDoc('disclosure'); }}>Responsible disclosure</a>
             </div>
           </div>
-
-          <div className="foot-bottom">
-            <span>© 2026 QuarkShield · a FedMitigate product. All rights reserved.</span>
-            <div className="legal-links">
-              <a href="#" onClick={(e) => { e.preventDefault(); setLegalDoc('privacy'); }}>Privacy Policy</a>
-              <a href="#" onClick={(e) => { e.preventDefault(); setLegalDoc('terms'); }}>Terms of Service</a>
-              <a href="#" onClick={(e) => { e.preventDefault(); setLegalDoc('disclosure'); }}>Responsible Disclosure</a>
-            </div>
-          </div>
+          <div className="qs-footer-bottom">© 2026 QuarkShield · built by FedMitigate LLC</div>
         </div>
       </footer>
 
@@ -3446,7 +3393,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
       )}
 
       {/* Help & Feedback Float */}
-      <HelpFeedbackWidget />
+      <div className="qs-help">
+        <HelpFeedbackWidget />
+      </div>
     </div>
   );
 };
