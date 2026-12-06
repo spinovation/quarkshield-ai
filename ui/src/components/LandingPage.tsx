@@ -1685,7 +1685,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                 </h3>
               </div>
               <span style={{ fontSize: '0.78rem', color: 'var(--muted)', background: 'var(--surface-2)', border: '1px solid var(--line-soft)', padding: '0.25rem 0.65rem', borderRadius: '6px', fontFamily: 'var(--font-mono)' }}>
-                NSM-10 &amp; OMB M-23-02 Compliance
+                NSM-10 &amp; OMB M-23-02 inventory
               </span>
             </div>
 
@@ -1781,7 +1781,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
               {
                 source: 'White House OMB',
                 tag: 'Federal Policy',
-                date: 'M-23-02 Compliance',
+                date: 'M-23-02 inventory',
                 title: 'OMB M-23-02: Annual Inventory of Quantum-Vulnerable Cryptographic Systems',
                 summary: 'OMB Memorandum M-23-02 directs federal agencies to inventory the cryptographic systems a future quantum computer could break, and to report that inventory every year. Agencies often ask their suppliers for the same data, which a CBOM provides.',
                 color: 'var(--good)'
@@ -3240,7 +3240,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                   summary: 'Align QuarkShield capabilities with NSA CNSA 2.0 milestones, NIST SP 800-171/227, DoD Zero Trust directives, FedRAMP High, and CMMC 2.0 requirements.',
                   tags: ['NSA CNSA 2.0', 'NIST SP 800-171/227', 'CMMC 2.0 Level 3', 'DoD Zero Trust Portfolio', 'FIPS 140-3 CAVP/CMVP'],
                   responsibilities: [
-                    'Translate executive orders (M-23-02, NSM-10) and defense procurement mandates into technical assessment criteria in our scanning rules engine.',
+                    'Translate federal directives (OMB M-23-02, NSM-10) and defense procurement mandates into technical assessment criteria in our scanning rules engine.',
                     'Support defense prime contractors and public sector customers with quantum transition roadmaps, risk assessments, and compliance audits.',
                     'Author technical compliance whitepapers and speak at cybersecurity and defense standards conferences.'
                   ],
