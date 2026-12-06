@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import crypto from 'crypto';
 import pool from '../config/db';
 import { canAccessTenant, isSuperRole } from '../middleware/auth';
-import { buildSSP, buildPOAM, ProjectRecord, ControlRow, Posture, AssetRef } from '../lib/oscal';
+import { buildSSP, buildPOAM, sspFileName, ProjectRecord, ControlRow, Posture, AssetRef } from '../lib/oscal';
 import { buildPOAMWorkbook } from '../lib/poamExcel';
 import {
   FRAMEWORKS, isFramework, controlsForFramework, autoStatus, CRYPTO_CONTROLS, Framework, ControlStatus,
@@ -275,7 +275,7 @@ export const exportProjectSSP = async (req: Request, res: Response) => {
     if (!p) return res.status(404).json({ error: 'Project not found' });
     if (!canAccessTenant(req, p.tenant_name)) return res.status(403).json({ error: 'Access not permitted' });
     const [controls, posture] = await Promise.all([controlRows(p.id), computePosture(p)]);
-    sendOscal(res, `oscal-ssp-${slug(p.name)}.json`, buildSSP(projectRecord(p), controls, posture));
+    sendOscal(res, sspFileName({ name: p.name }), buildSSP(projectRecord(p), controls, posture));
   } catch (e: any) {
     res.status(500).json({ error: e.message || 'Failed to export SSP' });
   }

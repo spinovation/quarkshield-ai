@@ -14,6 +14,21 @@ const OSCAL_VERSION = '1.2.2';
 const uuid = () => crypto.randomUUID();
 const nowIso = () => new Date().toISOString();
 
+// Namespaces. Core OSCAL props carry NO `ns` — per the OSCAL spec an omitted `ns`
+// defaults to the NIST namespace (http://csrc.nist.gov/ns/oscal), so standard fields
+// like implementation-status are recognized by OSCAL-aware tooling (eMASS / FedRAMP
+// validators). Genuinely custom, QuarkShield-specific props stay under QS_NS as
+// vendor extensions.
+const QS_NS = 'https://quarkshield.ai/ns/oscal';
+const DETECTOR = 'QuarkShield (FedMitigate LLC)';
+
+/** Canonical download slug — kept identical to the export controller's filename slug. */
+export const oscalSlug = (s: string): string =>
+  (s || 'project').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+
+/** SSP download filename for a project; also used as the POA&M's import-ssp href target. */
+export const sspFileName = (p: { name: string }): string => `oscal-ssp-${oscalSlug(p.name)}.json`;
+
 export interface ProjectRecord {
   id: string;
   tenant_name: string;
@@ -82,10 +97,11 @@ const metadata = (title: string, tenant: string, fw?: string | null) => ({
   'last-modified': nowIso(),
   version: '1.0.0',
   'oscal-version': OSCAL_VERSION,
-  props: [{ name: 'framework', value: frameworkLabel(fw), ns: 'https://quarkshield.ai/ns/oscal' }],
+  props: [{ name: 'framework', value: frameworkLabel(fw), ns: QS_NS }],
   roles: [
     { id: 'system-owner', title: 'System Owner' },
     { id: 'tool-provider', title: 'Cryptographic Posture Tool Provider' },
+    { id: 'control-owner', title: 'Control Owner (SME)' },
   ],
   parties: [
     { uuid: uuid(), type: 'organization', name: tenant },
@@ -123,11 +139,14 @@ export const buildSSP = (project: ProjectRecord, controls: ControlRow[], posture
     uuid: uuid(),
     'control-id': (c.control_id || c.control_key).toLowerCase(),
     props: [
-      { name: 'implementation-status', value: implStatus(c.status), ns: 'https://quarkshield.ai/ns/oscal' },
-      { name: 'control-ref', value: c.control_id, ns: 'https://quarkshield.ai/ns/oscal' },
-      ...(c.owner ? [{ name: 'responsible-party', value: c.owner, ns: 'https://quarkshield.ai/ns/oscal' }] : []),
-      ...(typeof c.percent_complete === 'number' ? [{ name: 'percent-complete', value: String(c.percent_complete), ns: 'https://quarkshield.ai/ns/oscal' }] : []),
+      // Core OSCAL prop (default NIST namespace) so validators/eMASS read the status.
+      { name: 'implementation-status', value: implStatus(c.status) },
+      // Vendor extensions stay under the QuarkShield namespace.
+      { name: 'control-ref', value: c.control_id, ns: QS_NS },
+      ...(typeof c.percent_complete === 'number' ? [{ name: 'percent-complete', value: String(c.percent_complete), ns: QS_NS }] : []),
     ],
+    // Native OSCAL assembly (not a prop) for the responsible party / SME.
+    ...(c.owner ? { 'responsible-roles': [{ 'role-id': 'control-owner', remarks: `Control owner / SME: ${c.owner}` }] } : {}),
     remarks:
       `${c.title} (${c.control_id}). Status: ${c.status.replace('_', ' ')}. ` +
       (c.fips ? `${c.fips} ` : '') +
@@ -182,9 +201,6 @@ export const buildSSP = (project: ProjectRecord, controls: ControlRow[], posture
   };
 };
 
-const QS_NS = 'https://quarkshield.ai/ns/oscal';
-const DETECTOR = 'QuarkShield (FedMitigate LLC)';
-
 export const buildPOAM = (project: ProjectRecord, controls: ControlRow[], posture: Posture, assets: AssetRef[] = []): any => {
   const open = controls.filter(c => c.status === 'non_compliant' || c.status === 'in_progress');
   // Representative affected asset identifiers (eMASS/FedRAMP "Asset Identifier"); capped.
@@ -235,6 +251,13 @@ export const buildPOAM = (project: ProjectRecord, controls: ControlRow[], postur
     'plan-of-action-and-milestones': {
       uuid: uuid(),
       metadata: metadata(`Plan of Action & Milestones — ${project.name} (${frameworkLabel(project.framework)})`, project.tenant_name, project.framework),
+      // Link the POA&M to its paired SSP (relative file reference, resolvable when the
+      // SSP and POA&M JSON are delivered together). system-id is kept as well — OSCAL
+      // allows both, and it remains resolvable on its own if the SSP isn't bundled.
+      'import-ssp': {
+        href: `./${sspFileName(project)}`,
+        remarks: 'Paired OSCAL System Security Plan for this authorization boundary, exported from QuarkShield.',
+      },
       'system-id': systemIds(project)[0],
       'local-definitions': {
         remarks: `${open.length} open control item(s) of ${controls.length} assessed; ${posture.vulnerable} quantum-vulnerable asset(s) in scope. Weakness detector: ${DETECTOR}.`,
