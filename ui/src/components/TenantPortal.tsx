@@ -72,6 +72,7 @@ import { EnterprisePkiVaults } from './EnterprisePkiVaults';
 import { PqcProxyGateway } from './PqcProxyGateway';
 import { GitRepoAuditor } from './GitRepoAuditor';
 import SbomInventory from './SbomInventory';
+import SigningKeysInventory from './SigningKeysInventory';
 import SupportAccessCard from './SupportAccessCard';
 import { SupportAccessRequired } from './SupportAccessGate';
 import ComplianceProjects from './ComplianceProjects';
@@ -991,12 +992,12 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
   });
 
   // 2. CBOM Inventory State
-  const [cbomSubTab, setCbomSubTab] = useState<'assets' | 'cyclonedx' | 'json' | 'drift' | 'sbom'>(() => {
+  const [cbomSubTab, setCbomSubTab] = useState<'assets' | 'cyclonedx' | 'json' | 'drift' | 'sbom' | 'signing'>(() => {
     try {
       const p = new URLSearchParams(window.location.search);
       const s = p.get('subtab');
       if (s === 'sbom' || p.get('tab') === 'sbom') return 'sbom';
-      if (s && ['assets', 'cyclonedx', 'json', 'drift'].includes(s)) return s as any;
+      if (s && ['assets', 'cyclonedx', 'json', 'drift', 'signing'].includes(s)) return s as any;
     } catch (e) {}
     return 'assets';
   });
@@ -4713,6 +4714,25 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         >
                           <Package size={13} /> Software BOM (SBOM) &amp; CVEs
                         </button>
+                        <button
+                          onClick={() => setCbomSubTab('signing')}
+                          style={{
+                            padding: '0.4rem 0.8rem',
+                            borderRadius: '4px',
+                            border: 'none',
+                            fontSize: '0.78rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.4rem',
+                            background: cbomSubTab === 'signing' ? 'rgba(56, 189, 248, 0.2)' : 'transparent',
+                            color: cbomSubTab === 'signing' ? '#38bdf8' : 'var(--text-muted, #94a3b8)',
+                            transition: 'all 0.15s ease'
+                          }}
+                        >
+                          <Key size={13} /> Signing Keys
+                        </button>
                       </div>
 
                       {/* Export Standard CBOM */}
@@ -5776,6 +5796,11 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       apiUrl=""
                       isSuperAdmin={false}
                     />
+                  </div>
+                )}
+                {cbomSubTab === 'signing' && (
+                  <div style={{ marginTop: '0.5rem' }}>
+                    <SigningKeysInventory tenant={client?.name || cleanSlug} />
                   </div>
                 )}
               </div>
