@@ -12,6 +12,7 @@ type Urgency = 'immediate_hndl' | 'forgery_planned' | 'hardening' | 'review';
 
 interface PurposeBreakdown { purpose: string; label: string; count: number; urgency: Urgency; urgencyLabel: string; standard: string; }
 interface MigrationFriction { signingAssets: number; kexAssets: number; firmwareOrRootAssets: number; headline: string; detail: string; }
+interface FirmwareRootInference { inferred: boolean; codeSigningAssets: number; caTrustAnchorAssets: number; inferredRootAssets: number; headline: string; detail: string; caveat: string; measuredSuccessor: string; }
 interface SizeImpactFinding { constraint_label: string; limit_bytes: number; size_after: number; severity: string; rationale: string; remediation: string; }
 interface SizeImpact { from_algo: string; to_algo: string; size_before: number; size_after: number; blowup: number | null; findings: SizeImpactFinding[]; note: string; }
 interface Priority { rank: number; title: string; severity: string; exposure: string; rationale: string; purposeLabel?: string; sizeImpact?: SizeImpact; }
@@ -31,7 +32,8 @@ interface RoadmapReport {
   totals: { tenants: number; machines: number; assets: number; vulnerable: number; pqcReady: number; hndlExposed: number; configFindings: number; avgRisk: number; vulnPct: number };
   mosca: { verdict: string; detail: string };
   priorities: Priority[]; remediation: Remediation[]; roadmap: RoadmapPhase[];
-  purposeBreakdown: PurposeBreakdown[]; migrationFriction: MigrationFriction; summary: string;
+  purposeBreakdown: PurposeBreakdown[]; migrationFriction: MigrationFriction;
+  firmwareRootInference?: FirmwareRootInference; summary: string;
 }
 
 const URGENCY_COLOR: Record<Urgency, string> = {
@@ -103,6 +105,8 @@ const PqcRoadmapModal: React.FC<PqcRoadmapModalProps> = ({ tenantFilter, onClose
 
   const friction = report?.migrationFriction;
   const showFriction = !!friction && (friction.signingAssets > 0 || friction.kexAssets > 0);
+  const fwInfer = report?.firmwareRootInference;
+  const showFwInfer = !!fwInfer && fwInfer.inferredRootAssets > 0;
   const timeline = report ? buildTimeline(report.roadmap) : null;
 
   return (
@@ -240,6 +244,37 @@ const PqcRoadmapModal: React.FC<PqcRoadmapModalProps> = ({ tenantFilter, onClose
                           <div style={{ fontSize: '0.64rem', color: '#94a3b8', textTransform: 'uppercase' }}>{l}</div>
                         </div>
                       ))}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Firmware / Root-of-Trust Readiness — INFERRED (axis #4 interim) */}
+              {showFwInfer && fwInfer && (
+                <>
+                  <div style={h2}>
+                    <Layers size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />
+                    Firmware / Root-of-Trust Readiness
+                    <span style={{ marginLeft: 8, fontSize: '0.6rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em', padding: '2px 7px', borderRadius: 4, background: 'rgba(180,83,9,0.18)', color: '#fbbf24', border: '1px solid rgba(251,191,36,0.4)' }}>
+                      Inferred · not a firmware scan
+                    </span>
+                  </div>
+                  <div style={{ ...card('rgba(180,83,9,0.08)'), borderColor: 'rgba(251,191,36,0.3)' }}>
+                    <div style={{ fontWeight: 700, color: '#fbbf24' }}>{fwInfer.headline}</div>
+                    <div style={{ color: '#94a3b8', fontSize: '0.8rem', marginTop: '0.4rem' }}>{fwInfer.detail}</div>
+                    <div style={{ display: 'flex', gap: '0.6rem', marginTop: '0.7rem', flexWrap: 'wrap' }}>
+                      {[['Code / data signing', fwInfer.codeSigningAssets], ['CA trust anchors', fwInfer.caTrustAnchorAssets]].map(([l, v]) => (
+                        <div key={String(l)} style={{ ...card('rgba(0,0,0,0.25)'), padding: '0.5rem 0.75rem' }}>
+                          <div style={{ fontSize: '1.1rem', fontWeight: 800, color: Number(v) > 0 ? '#fbbf24' : '#64748b' }}>{v}</div>
+                          <div style={{ fontSize: '0.64rem', color: '#94a3b8', textTransform: 'uppercase' }}>{l}</div>
+                        </div>
+                      ))}
+                    </div>
+                    <div style={{ marginTop: '0.7rem', paddingTop: '0.6rem', borderTop: '1px solid rgba(255,255,255,0.08)', fontSize: '0.74rem', color: '#cbd5e1', fontStyle: 'italic' }}>
+                      {fwInfer.caveat}
+                    </div>
+                    <div style={{ marginTop: '0.4rem', fontSize: '0.74rem', color: '#64748b' }}>
+                      {fwInfer.measuredSuccessor}
                     </div>
                   </div>
                 </>

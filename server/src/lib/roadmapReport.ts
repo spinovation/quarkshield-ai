@@ -90,6 +90,59 @@ export interface MigrationFriction {
   headline: string;
   detail: string;
 }
+/**
+ * Firmware / root-of-trust readiness — INFERRED, not measured (differentiation axis #4, interim).
+ *
+ * The platform does not yet read a device's actual firmware roots of trust
+ * (UEFI Secure Boot PK/KEK/db, TPM endorsement key, silicon Boot Guard / AMD
+ * PSB) — that is #4 Phase 0, which is agent-gated. Until an agent release ships
+ * that measurement, this surfaces what the existing signing/CA inventory already
+ * implies: the code-signing and CA-trust-anchor keys that, if an org signs
+ * firmware or boot artifacts, would be the hardest to migrate (SLH-DSA
+ * signatures are ≈7.9 KB and may not fit fixed secure-boot slots; fused silicon
+ * roots cannot be rotated at all). It is explicitly flagged `inferred` so no
+ * reader mistakes it for a measured firmware scan. See
+ * docs/FIRMWARE_ROOTS_OF_TRUST_DESIGN.md §10.
+ */
+export interface FirmwareRootInference {
+  inferred: true;               // ALWAYS inference, never a measurement
+  codeSigningAssets: number;    // vulnerable code_or_data_signing keys
+  caTrustAnchorAssets: number;  // vulnerable ca_trust_anchor keys
+  inferredRootAssets: number;   // the two combined (== MigrationFriction.firmwareOrRootAssets)
+  headline: string;
+  detail: string;
+  caveat: string;               // the "inferred, not a firmware scan" disclaimer
+  measuredSuccessor: string;    // what #4 Phase 0 (agent-measured) will replace this with
+}
+
+/**
+ * Build the firmware / root-of-trust inference from already-counted vulnerable
+ * signing/CA assets. Pure (no DB) so it is unit-testable and so the honesty
+ * caveat is guaranteed present on every path. `inferredRootAssets` is always
+ * the sum of the two inputs — it never exceeds the signing inventory, because
+ * it IS the signing inventory, re-read through a firmware lens.
+ */
+export const buildFirmwareRootInference = (
+  codeSigningAssets: number,
+  caTrustAnchorAssets: number
+): FirmwareRootInference => {
+  const inferredRootAssets = codeSigningAssets + caTrustAnchorAssets;
+  return {
+    inferred: true,
+    codeSigningAssets,
+    caTrustAnchorAssets,
+    inferredRootAssets,
+    headline: inferredRootAssets
+      ? `${inferredRootAssets} signing / trust-anchor key(s) would be the hardest to migrate if any protect firmware or the boot chain.`
+      : 'No code-signing or CA-trust-anchor keys in the current inventory to flag as firmware / root-of-trust candidates.',
+    detail: inferredRootAssets
+      ? `${codeSigningAssets} code/data-signing key(s) and ${caTrustAnchorAssets} CA trust-anchor(s) are classical. Where any of these sign firmware, boot artifacts or an immutable root of trust, PQC migration is not a config switch: SLH-DSA signatures are ≈7.9 KB, so fixed secure-boot signature slots or smartcard/HSM storage may need header re-layout or a hardware refresh. Fused silicon roots (Intel Boot Guard, AMD PSB) cannot be rotated at all — they track a hardware cycle.`
+      : 'Nothing to infer: no signing or trust-anchor keys are present to flag as firmware / root-of-trust candidates.',
+    caveat: 'Inferred from the signing / CA inventory — NOT a measured firmware scan. QuarkShield does not yet read device Secure Boot keys, TPM endorsement keys or silicon roots of trust; these counts are the signing keys that would be affected IF they protect firmware or boot.',
+    measuredSuccessor: 'Differentiation axis #4 Phase 0 (agent-gated) replaces this inference with measured firmware roots — UEFI Secure Boot PK/KEK/db, TPM EK, and where readable silicon Boot Guard / AMD PSB — each graded against FIPS 204 / 205.',
+  };
+};
+
 /** Resolve purpose metadata, defaulting unknown/legacy (NULL purpose) rows safely. */
 export const purposeMeta = (purpose?: string | null) => PURPOSE_META[(purpose || 'unknown')] || PURPOSE_META.unknown;
 
@@ -136,6 +189,7 @@ export interface RoadmapReport {
   roadmap: RoadmapPhase[];
   purposeBreakdown: PurposeBreakdown[];  // vulnerable assets grouped by crypto purpose (P1)
   migrationFriction: MigrationFriction;  // PQC size-impact ("what breaks") summary (P2)
+  firmwareRootInference: FirmwareRootInference; // firmware/root-of-trust readiness, INFERRED (axis #4 interim)
   fipsCompliance: FipsCompliance;        // FIPS algorithm-approval posture (CMVP/FIPS Stage 1)
   perTenant: TenantBreakdown[];   // populated for collective
   summary: string;                // narrative (AI or templated)
@@ -434,6 +488,15 @@ export const buildRoadmapReport = async (scope: RoadmapScope): Promise<RoadmapRe
         : 'No material size-impact risk identified from the current inventory.',
   };
 
+  // ---- Firmware / root-of-trust readiness — INFERRED (axis #4 interim) ----
+  // We do not yet measure real firmware roots (Secure Boot / TPM EK / silicon
+  // RoT) — that is #4 Phase 0, agent-gated. Surface what the signing/CA
+  // inventory already implies, flagged explicitly as inference, never a scan.
+  const firmwareRootInference = buildFirmwareRootInference(
+    pCount(['code_or_data_signing']),
+    pCount(['ca_trust_anchor'])
+  );
+
   // ---- Remediation (families actually present) ----
   const famsPresent = Array.from(new Set(scored.map(x => x.fam)));
   const remediation: Remediation[] = famsPresent
@@ -506,6 +569,7 @@ export const buildRoadmapReport = async (scope: RoadmapScope): Promise<RoadmapRe
     roadmap,
     purposeBreakdown,
     migrationFriction,
+    firmwareRootInference,
     fipsCompliance,
     perTenant,
     summary: '', // filled by generateNarrative()

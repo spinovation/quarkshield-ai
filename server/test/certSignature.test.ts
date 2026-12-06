@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseSignatureOid, labelForOid, summarizeChainSignatures, ChainCert } from '../src/lib/certSignature';
+import { buildChainHierarchy } from '../src/lib/pkiHierarchy';
 
 // Real self-signed certs (openssl), DER base64. Fixtures, not live keys — expired 2026-12-05.
 const RSA_DER = Buffer.from(
@@ -90,4 +91,38 @@ test('an unreadable chain returns an honest unknown, never a false pass/fail', (
   const r = summarizeChainSignatures(bad);
   assert.equal(r.measured, false);
   assert.equal(r.worstStatus, 'unknown');
+});
+
+// Regression: a cross-signed root (cloudflare GTS Root R4 style) carries an RSA
+// signature OID over an EC-384 key, so reading its OWN self-signature mislabels
+// it RSA-384 → disallowed. That is the anchor's self-sig, which is NOT
+// path-validated and must not govern the chain verdict. The certs it actually
+// signs (via its real EC key, ecdsa) are fine.
+const crossSignedChain = (): ChainCert => {
+  const root: ChainCert = { raw: RSA_DER, subject: { CN: 'GTS Root R4' }, issuer: { CN: 'GTS Root R4' }, asn1Curve: 'secp384r1', fingerprint256: 'ROOT' };
+  root.issuerCertificate = root; // self-signed trust anchor
+  const inter: ChainCert = { raw: EC_DER, subject: { CN: 'WE1' }, issuer: { CN: 'GTS Root R4' }, asn1Curve: 'secp384r1', fingerprint256: 'INT', issuerCertificate: root };
+  const leaf: ChainCert = { raw: EC_DER, subject: { CN: 'cloudflare.com' }, issuer: { CN: 'WE1' }, asn1Curve: 'prime256v1', fingerprint256: 'LEAF', issuerCertificate: inter };
+  return leaf;
+};
+
+test('a self-signed trust anchor does NOT drag worstStatus down (cloudflare-style false disallowed)', () => {
+  const r = summarizeChainSignatures(crossSignedChain());
+  // the anchor's own node still shows the (mislabeled) severe status in the full chain...
+  const anchor = r.chain[r.chain.length - 1];
+  assert.equal(anchor.selfSigned, true, 'root is the self-signed anchor');
+  assert.ok(['disallowed', 'restricted'].includes(anchor.status), 'anchor self-sig grades severe in isolation');
+  // ...but it is excluded from the governing verdict, which is the healthy path.
+  assert.notEqual(r.worstStatus, 'disallowed', 'anchor self-sig must not govern');
+  assert.ok(['approved', 'acceptable'].includes(r.worstStatus), 'governing (leaf + intermediate) verdict');
+});
+
+test('worstStatus agrees with pkiHierarchy — both derived from the same chain', () => {
+  // The whole point of the fix: the scalar verdict and the hierarchy view, both
+  // built from this one SignatureReadiness, must not disagree.
+  for (const chain of [crossSignedChain]) {
+    const r = summarizeChainSignatures(chain());
+    const h = buildChainHierarchy(r);
+    assert.equal(r.worstStatus, h.worstStatus, 'summarize vs pkiHierarchy worstStatus must match');
+  }
 });

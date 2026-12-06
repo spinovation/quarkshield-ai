@@ -41,13 +41,13 @@ export interface CertSignatureInfo {
 
 export interface SignatureReadiness {
   measured: boolean;             // false when no cert DER could be parsed (verdict then unknown)
-  pqSignature: boolean;          // every cert in the chain is PQ-signed
-  anyPqSignature: boolean;       // at least one cert is PQ-signed
-  worstStatus: FipsStatus;       // the chain is only as ready as its weakest signature
+  pqSignature: boolean;          // every GOVERNING cert is PQ-signed (self-signed anchor excluded)
+  anyPqSignature: boolean;       // at least one governing cert is PQ-signed
+  worstStatus: FipsStatus;       // weakest GOVERNING signature; the self-signed trust anchor is excluded (not path-validated) — matches lib/pkiHierarchy
   statusLabel: string;
   leafSignatureAlgorithm: string;
   summary: string;               // one-line, buyer-facing
-  chain: CertSignatureInfo[];
+  chain: CertSignatureInfo[];    // FULL chain incl. the anchor (flagged selfSigned) — pkiHierarchy re-derives its own view from this
 }
 
 // --- Minimal DER reader: pull the certificate's signatureAlgorithm OID. ------------------
@@ -218,9 +218,18 @@ export const summarizeChainSignatures = (peerCert: ChainCert | null | undefined)
     };
   }
 
-  const worst = chain.reduce<FipsStatus>((w, c) => SEVERITY[c.status] > SEVERITY[w] ? c.status : w, 'pq_approved');
-  const anyPq = chain.some(c => c.pqSignature);
-  const allPq = chain.every(c => c.pqSignature);
+  // Exclude the self-signed trust anchor from the governing verdict: a root's
+  // own self-signature is not path-validated, and reading its signature OID
+  // against a different-family key (e.g. an RSA sig label on an EC-384 root)
+  // can mislabel it. This mirrors lib/pkiHierarchy exactly, so worstStatus here
+  // and pkiHierarchy.worstStatus — both derived from this same chain — agree.
+  // A lone self-signed cert (length 1) is the leaf and stays graded.
+  const anchorExcluded = chain.length > 1 && chain[chain.length - 1].selfSigned;
+  const governing = anchorExcluded ? chain.slice(0, -1) : chain;
+
+  const worst = governing.reduce<FipsStatus>((w, c) => SEVERITY[c.status] > SEVERITY[w] ? c.status : w, 'pq_approved');
+  const anyPq = governing.some(c => c.pqSignature);
+  const allPq = governing.every(c => c.pqSignature);
   const leaf = chain[0];
 
   let summary: string;
