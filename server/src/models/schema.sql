@@ -502,6 +502,53 @@ CREATE TABLE IF NOT EXISTS pki_synced_assets (
   created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+-- -------------------------------------------------------------------------
+-- 8b. FLEET CA HIERARCHY (axis #2, Phase 1)
+-- One row per distinct certificate (de-duped by fingerprint256, the same
+-- trust-store-collapse the fleet already uses for public CA certs), plus the
+-- places each was sighted. Each cert arrives ALREADY A1-graded (a1_status is
+-- the stored fipsAlgorithmStatus().status for its signature); the hierarchy
+-- builder (lib/pkiFleetHierarchy.ts) links + rolls up but never grades.
+-- See docs/PKI_HIERARCHY_AND_CA_READINESS_DESIGN.md §4.
+-- -------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS pki_certificates (
+  id                TEXT PRIMARY KEY,            -- deterministic: 'cert:' || fingerprint256
+  tenant_name       VARCHAR(255) NOT NULL,       -- canonical lowercase (see tenant-casing fix)
+  fingerprint256    TEXT NOT NULL,
+  subject_dn        TEXT NOT NULL,
+  issuer_dn         TEXT NOT NULL,
+  subject_key_id    TEXT,                         -- SKI (hex), parent side of AKI->SKI link
+  authority_key_id  TEXT,                         -- AKI (hex), child side
+  serial_number     TEXT,
+  is_ca             BOOLEAN NOT NULL DEFAULT false, -- basicConstraints cA
+  path_len          INTEGER,                      -- basicConstraints pathLenConstraint
+  is_self_signed    BOOLEAN NOT NULL DEFAULT false,
+  signature_oid     TEXT,                         -- raw signatureAlgorithm OID
+  signature_label   TEXT,                         -- labelForOid()
+  signing_key_bits  INTEGER,                      -- issuer key size (A1 input)
+  not_before        TIMESTAMP WITH TIME ZONE,
+  not_after         TIMESTAMP WITH TIME ZONE,
+  a1_status         TEXT,                         -- fipsAlgorithmStatus().status for the signature
+  pq_signature      BOOLEAN NOT NULL DEFAULT false,
+  der               BYTEA,                        -- optional, when captured
+  first_seen        TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_seen         TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (tenant_name, fingerprint256)
+);
+CREATE INDEX IF NOT EXISTS idx_pki_certificates_tenant ON pki_certificates (LOWER(tenant_name));
+
+CREATE TABLE IF NOT EXISTS pki_cert_sightings (
+  cert_id         TEXT NOT NULL REFERENCES pki_certificates(id) ON DELETE CASCADE,
+  source          TEXT NOT NULL,                  -- 'trust_store'|'probe'|'connector'|'sbom'|'git'
+  source_ref      TEXT NOT NULL DEFAULT '',       -- machine_id / connector_id / probe target / repo
+  role_at_source  TEXT,                            -- 'root'|'intermediate'|'leaf'|'trust_anchor'
+  host            TEXT,                            -- distinct machine the cert serves, when known
+  service         TEXT,                            -- distinct serving endpoint, when known
+  seen_at         TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (cert_id, source, source_ref)
+);
+
 -- =========================================================================
 -- 9. HYBRID QUANTUM TLS REVERSE PROXIES
 -- =========================================================================
