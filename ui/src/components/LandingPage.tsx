@@ -2050,7 +2050,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
       <footer className="qs-footer">
         <div className="qs-wrap qs-footer-inner">
           <div className="qs-footer-brand">
-            <span className="qs-wordmark">quark<i>shield</i></span>
+            <a className="qs-logo" href="/" aria-label="QuarkShield home">
+              <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
+                <path d="M16 2 4 7v8c0 7.2 5.1 12.9 12 15 6.9-2.1 12-7.8 12-15V7L16 2Z" fill="#14263A" />
+                <path d="M11 16.5 14.5 20 21 12.5" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="qs-wordmark">quark<i>shield</i></span>
+            </a>
             <p>Post-quantum cryptography discovery and migration planning.</p>
           </div>
           <div className="qs-footer-cols">
