@@ -282,16 +282,29 @@ All reuse `requireTenantAccess`; no per-tenant special cases.
     tenant-scoped exactly like the exec report / signing inventory.
   - UI `ui/src/components/PkiHierarchyView.tsx`, mounted as a **CA Hierarchy**
     CBOM sub-tab (sibling to Signing Keys), `?subtab=pki` deep-link.
-  - **STILL GATED — ingestion (what writes `pki_certificates`):** the tables are
-    live and the whole read path works, but nothing populates them yet, so the
-    endpoints honestly return an empty, not-measured forest until a writer lands.
-    Two writers are possible WITHOUT an agent (design Phase 2): persist the
-    admin/probe chain, and fold connector-discovered CA certs
-    (`pki_synced_assets` → certs). The endpoint **trust-store** source (true
-    Phase 1) needs the agent to capture trust-store cert metadata/DER — that
-    remains agent-release-gated (same blocker as dependency-map §7 `chains_to`).
-    AKI/SKI linking also depends on the writer capturing those extensions; with
-    DN-only data the engine links at `medium` confidence (never silently high).
+  - **Agentless ingestion writer #1 — BUILT (this increment):** `POST
+    /api/pki/probe { target }` (tenant-admin, SSRF-guarded, public endpoints
+    only) opens one live TLS connection, reads the real chain, grades it via A1
+    (`summarizeChainSignatures`), and upserts each cert into `pki_certificates` +
+    `pki_cert_sightings` (`source='probe'`) for the caller's tenant. Pure mapper
+    `lib/pkiProbeIngest.ts` `buildProbeCertRows` (8/8 tests) copies the A1 verdict
+    — never grades. Id is tenant-unique (`cert:<tenant>:<fp>`) so two tenants
+    probing the same public cert never collide. A "Probe a host" box in the CA
+    Hierarchy tab triggers it and reloads. This is the first writer that lights
+    up the endpoints with REAL data, zero agent.
+  - **Why probe, not connector, first:** the connector sync
+    (`pkiConnectorController`) currently writes hardcoded sample assets and its
+    `raw_metadata` carries no subject/issuer DN or fingerprint, so it cannot feed
+    a linkable hierarchy yet; the probe path has the full real chain.
+  - **STILL GATED — remaining ingestion sources:** fold connector-discovered CA
+    certs once connectors capture real cert metadata (design Phase 2); the
+    endpoint **trust-store** source (true Phase 1) needs the agent to capture
+    trust-store cert metadata/DER — agent-release-gated (same blocker as
+    dependency-map §7 `chains_to`). AKI/SKI linking also depends on a writer
+    capturing those extensions; a probe exposes none via Node's PeerCertificate,
+    so the engine links probe certs by DN at `medium` confidence (never silently
+    high) — correct within a single chain, and roots/intermediates merge across
+    probed targets by DN.
 
 ---
 

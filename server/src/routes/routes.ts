@@ -10,7 +10,7 @@ import {
 import { downloadFipsAttestation } from '../controllers/fipsAttestationController';
 import { exportExecutiveReport, getReportStakeholders, saveReportStakeholders, sendRoadmapReport } from '../controllers/reportController';
 import { getSigningInventory } from '../controllers/signingController';
-import { getPkiHierarchy, getPkiReadiness, getCaBlastRadius } from '../controllers/pkiHierarchyController';
+import { getPkiHierarchy, getPkiReadiness, getCaBlastRadius, probePkiChain } from '../controllers/pkiHierarchyController';
 import { twoFactorStatusSafe as twoFactorStatus, twoFactorSetupSafe as twoFactorSetup, twoFactorVerifySafe as twoFactorVerify, twoFactorDisableSafe as twoFactorDisable } from '../controllers/twoFactorController';
 import {
   getFleetTokens,
@@ -191,6 +191,9 @@ router.get('/signing/inventory', requireAuth, requireTenantAccess, getSigningInv
 router.get('/pki/hierarchy', requireAuth, requireTenantAccess, getPkiHierarchy);
 router.get('/pki/readiness', requireAuth, requireTenantAccess, getPkiReadiness);
 router.get('/pki/ca/:id/blast-radius', requireAuth, requireTenantAccess, getCaBlastRadius);
+// Agentless PKI ingestion: probe a public TLS target and persist its chain into the
+// tenant's CA hierarchy (write — tenant-admin only, like the fleet probe).
+router.post('/pki/probe', requireAuth, requireTenantAccess, requireTenantAdmin, probePkiChain);
 router.get('/reports/stakeholders', requireAuth, requireTenantAccess, getReportStakeholders);
 // Emailing reports / editing the recipient list is an admin action (any role could
 // otherwise use the platform as a relay to arbitrary addresses).

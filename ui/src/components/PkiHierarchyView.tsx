@@ -57,6 +57,9 @@ export const PkiHierarchyView: React.FC<{ tenant: string }> = ({ tenant }) => {
   const [forest, setForest] = useState<Forest | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [probeTarget, setProbeTarget] = useState('');
+  const [probing, setProbing] = useState(false);
+  const [probeMsg, setProbeMsg] = useState<string | null>(null);
 
   const load = React.useCallback(() => {
     const ctrl = new AbortController();
@@ -75,6 +78,28 @@ export const PkiHierarchyView: React.FC<{ tenant: string }> = ({ tenant }) => {
   }, [tenant]);
 
   useEffect(() => load(), [load]);
+
+  const runProbe = async () => {
+    const t = probeTarget.trim();
+    if (!t || probing) return;
+    setProbing(true); setProbeMsg(null);
+    try {
+      const res = await fetch('/api/pki/probe', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target: t, tenant }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      setProbeMsg(data.note || `Ingested ${data.ingested} certificate(s) from ${data.target}.`);
+      setProbeTarget('');
+      load(); // refresh the hierarchy with the newly ingested certs
+    } catch (err: any) {
+      setProbeMsg(err.message || 'Probe failed.');
+    } finally {
+      setProbing(false);
+    }
+  };
 
   if (loading) return <div style={{ color: '#94a3b8', padding: '1.5rem', textAlign: 'center' }}><RefreshCw size={16} className="spin" style={{ verticalAlign: '-3px', marginRight: 8 }} />Loading CA hierarchy…</div>;
   if (error) return <div style={{ ...card('rgba(239,68,68,0.08)'), borderColor: 'rgba(248,113,113,0.4)', color: '#fca5a5' }}>{error}</div>;
@@ -132,6 +157,31 @@ export const PkiHierarchyView: React.FC<{ tenant: string }> = ({ tenant }) => {
       <div style={{ color: r.classicalRoots > 0 ? '#fca5a5' : '#86efac', fontWeight: 600, marginBottom: '0.8rem' }}>
         {r.classicalRoots > 0 ? <ShieldAlert size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} /> : <ShieldCheck size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />}
         {r.weakestLinkSummary}
+      </div>
+
+      {/* Agentless ingestion: probe a public TLS host into this tenant's hierarchy. */}
+      <div style={{ ...card('rgba(0,0,0,0.25)'), marginBottom: '0.9rem', padding: '0.7rem 0.9rem' }}>
+        <div style={{ fontSize: '0.74rem', color: '#94a3b8', marginBottom: '0.45rem' }}>
+          Add certificates to the hierarchy — probe a public TLS endpoint (agentless):
+        </div>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <input
+            value={probeTarget}
+            onChange={e => setProbeTarget(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') runProbe(); }}
+            placeholder="host or host:port  (e.g. cloudflare.com)"
+            disabled={probing}
+            style={{ flex: '1 1 240px', minWidth: 0, background: '#0b1120', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 6, color: '#e2e8f0', padding: '0.45rem 0.65rem', fontSize: '0.82rem' }}
+          />
+          <button
+            onClick={runProbe}
+            disabled={probing || !probeTarget.trim()}
+            style={{ background: probing || !probeTarget.trim() ? 'rgba(56,189,248,0.25)' : '#38bdf8', color: probing || !probeTarget.trim() ? '#94a3b8' : '#06121f', border: 'none', borderRadius: 6, padding: '0.45rem 0.9rem', fontSize: '0.82rem', fontWeight: 700, cursor: probing || !probeTarget.trim() ? 'default' : 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}
+          >
+            {probing ? <><RefreshCw size={13} className="spin" /> Probing…</> : <><Network size={13} /> Probe</>}
+          </button>
+        </div>
+        {probeMsg && <div style={{ fontSize: '0.74rem', color: probeMsg.toLowerCase().includes('fail') || probeMsg.toLowerCase().includes('refused') || probeMsg.toLowerCase().includes('could not') ? '#fca5a5' : '#86efac', marginTop: '0.45rem' }}>{probeMsg}</div>}
       </div>
 
       {!forest.measured ? (

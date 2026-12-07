@@ -1,8 +1,12 @@
 import { Request, Response } from 'express';
+import * as tls from 'tls';
 import pool from '../config/db';
 import { isSuperRole, superNeedsGrant, denySupportAccess } from '../middleware/auth';
 import { buildPkiForest } from '../lib/pkiFleetHierarchy';
 import { rowsToPkiCerts, PkiCertRow, PkiSightingRow } from '../lib/pkiCertRows';
+import { summarizeChainSignatures, ChainCert } from '../lib/certSignature';
+import { buildProbeCertRows } from '../lib/pkiProbeIngest';
+import { resolvePublicHost } from '../utils/ssrf';
 
 /**
  * Fleet CA hierarchy + CA migration blast radius (axis #2, Phase 1).
@@ -119,5 +123,102 @@ export const getCaBlastRadius = async (req: Request, res: Response) => {
   } catch (err) {
     console.error('Error building CA blast radius:', err);
     if (!res.headersSent) res.status(500).json({ error: 'Failed to build CA blast radius.' });
+  }
+};
+
+/** Read one live TLS chain into pki_certificates (no cert DER returned to the socket). */
+const fetchChain = (servername: string, port: number, pinnedAddress: string): Promise<ChainCert | null> =>
+  new Promise((resolve) => {
+    let done = false;
+    const finish = (v: ChainCert | null) => { if (!done) { done = true; resolve(v); } };
+    try {
+      const s = tls.connect({ host: pinnedAddress, port, servername, rejectUnauthorized: false, timeout: 8000 }, () => {
+        try { const peer = s.getPeerCertificate(true) as unknown as ChainCert; s.end(); finish(peer); }
+        catch { try { s.destroy(); } catch { /* ignore */ } finish(null); }
+      });
+      s.on('error', () => { try { s.destroy(); } catch { /* ignore */ } finish(null); });
+      s.on('timeout', () => { try { s.destroy(); } catch { /* ignore */ } finish(null); });
+    } catch { finish(null); }
+  });
+
+/**
+ * POST /api/pki/probe  { target }  (axis #2, Phase 1 — agentless ingestion)
+ *
+ * Open one short TLS connection to a public target, read the real certificate
+ * chain, grade it via A1 (summarizeChainSignatures), and PERSIST each cert into
+ * pki_certificates + pki_cert_sightings (source='probe') for the caller's
+ * tenant. This is the first writer that lights up /api/pki/hierarchy without an
+ * agent. Nothing here grades — buildProbeCertRows copies the A1 verdict.
+ *
+ * Write-scoped to ONE tenant: a tenant admin writes its own tenant; a super
+ * admin may target a tenant (?tenant=) only with an active support grant. No
+ * collective write. SSRF-guarded (public endpoints only, pinned address).
+ */
+export const probePkiChain = async (req: Request, res: Response) => {
+  try {
+    // Resolve the single write tenant (never collective for a write).
+    const tenantParam = (req.body?.tenant as string) || (req.query.tenant as string) || '';
+    const tenant = isSuperRole(req.user?.role) ? (tenantParam || req.user?.tenant || '') : (req.user?.tenant || '');
+    if (!tenant) return res.status(400).json({ error: 'A tenant is required.' });
+    if (superNeedsGrant(req)) return denySupportAccess(res, tenant);
+
+    let target = String(req.body?.target || '').trim();
+    if (!target) return res.status(400).json({ error: 'Target host:port or URL is required (e.g. cloudflare.com).' });
+    target = target.replace(/^https?:\/\//i, '').split('/')[0];
+    let host = target, port = 443;
+    if (target.includes(':')) { const p = target.split(':'); host = p[0]; port = parseInt(p[1], 10) || 443; }
+    if (!Number.isInteger(port) || port < 1 || port > 65535) return res.status(400).json({ error: 'Invalid port.' });
+
+    // SSRF guard: public internet only, pinned to the verified address.
+    let pinnedAddress: string;
+    try { pinnedAddress = await resolvePublicHost(host); }
+    catch (e: any) { return res.status(400).json({ error: `Refused: ${e.message}. Only public internet endpoints can be probed.` }); }
+
+    const peer = await fetchChain(host, port, pinnedAddress);
+    if (!peer || !(peer as any).fingerprint256) {
+      return res.status(502).json({ error: `Could not read a certificate chain from ${host}:${port}.` });
+    }
+    const readiness = summarizeChainSignatures(peer);
+    const rows = buildProbeCertRows(peer as any, readiness, { tenant });
+    if (!rows.length) return res.status(502).json({ error: 'No usable certificates in the chain (no fingerprints).' });
+
+    const sourceRef = `${host}:${port}`;
+    let ingested = 0;
+    for (const r of rows) {
+      await pool.query(
+        `INSERT INTO pki_certificates
+           (id, tenant_name, fingerprint256, subject_dn, issuer_dn, is_ca, is_self_signed,
+            signature_label, signing_key_bits, not_after, a1_status, pq_signature, last_seen)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12, now())
+         ON CONFLICT (tenant_name, fingerprint256) DO UPDATE SET
+           subject_dn = EXCLUDED.subject_dn, issuer_dn = EXCLUDED.issuer_dn,
+           is_ca = EXCLUDED.is_ca, is_self_signed = EXCLUDED.is_self_signed,
+           signature_label = EXCLUDED.signature_label, signing_key_bits = EXCLUDED.signing_key_bits,
+           not_after = EXCLUDED.not_after, a1_status = EXCLUDED.a1_status,
+           pq_signature = EXCLUDED.pq_signature, last_seen = now()`,
+        [r.id, r.tenantName, r.fingerprint256, r.subjectDn, r.issuerDn, r.isCa, r.isSelfSigned,
+         r.signatureLabel, r.signingKeyBits, r.notAfter, r.a1Status, r.pqSignature]
+      );
+      await pool.query(
+        `INSERT INTO pki_cert_sightings (cert_id, source, source_ref, role_at_source, host, service, seen_at)
+         VALUES ($1, 'probe', $2, $3, NULL, $4, now())
+         ON CONFLICT (cert_id, source, source_ref) DO UPDATE SET
+           role_at_source = EXCLUDED.role_at_source, service = EXCLUDED.service, seen_at = now()`,
+        [r.id, sourceRef, r.roleAtSource, sourceRef]
+      );
+      ingested++;
+    }
+
+    return res.json({
+      tenant,
+      target: sourceRef,
+      ingested,
+      measured: readiness.measured,
+      leafSignatureAlgorithm: readiness.leafSignatureAlgorithm,
+      note: `${ingested} certificate${ingested === 1 ? '' : 's'} from ${sourceRef} ingested into the CA hierarchy for ${tenant}.`,
+    });
+  } catch (err) {
+    console.error('Error ingesting PKI probe chain:', err);
+    if (!res.headersSent) res.status(500).json({ error: 'Failed to ingest the probe chain.' });
   }
 };
