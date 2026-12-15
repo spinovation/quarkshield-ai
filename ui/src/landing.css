@@ -388,6 +388,31 @@ body.qs-body { background: #F6F7F9; }
 .qs-footer-tsm:hover > span { text-decoration: underline; text-underline-offset: 3px; }
 .qs-tsm:focus-visible, .qs-gov-badge:focus-visible, .qs-footer-tsm:focus-visible { outline: 2px solid var(--qs-ink); outline-offset: 4px; border-radius: 6px; }
 
+/* Pathfinder Pilot page */
+.qs-kicker { margin: 0 0 14px; font-family: var(--qs-mono); font-size: 13px; letter-spacing: 0.04em; color: var(--qs-muted); }
+.qs-pilot-cta { margin-top: 28px; }
+.qs-pilot-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); margin: 44px 0 0; border-top: 1px solid var(--qs-line); border-bottom: 1px solid var(--qs-line); }
+.qs-pilot-facts > div { padding: 20px 20px 20px 0; }
+.qs-pilot-facts dt { font-size: 13px; color: var(--qs-muted); }
+.qs-pilot-facts dd { margin: 6px 0 0; font-family: var(--qs-display); font-size: 26px; font-weight: 600; color: var(--qs-ink); letter-spacing: -0.01em; }
+.qs-pilot-block { margin-top: 64px; }
+.qs-checklist, .qs-terms { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--qs-line); }
+.qs-checklist li { position: relative; padding: 14px 0 14px 32px; border-bottom: 1px solid var(--qs-line-soft); font-size: 16px; line-height: 1.5; color: var(--qs-ink); }
+.qs-checklist li::before { content: ''; position: absolute; left: 4px; top: 19px; width: 12px; height: 7px; border-left: 2px solid var(--qs-safe); border-bottom: 2px solid var(--qs-safe); transform: rotate(-45deg); }
+.qs-terms li { padding: 18px 0; border-bottom: 1px solid var(--qs-line-soft); font-size: 16px; line-height: 1.6; color: var(--qs-body); }
+.qs-terms b { color: var(--qs-ink); font-weight: 600; }
+.qs-terms a, .qs-footnote a { color: var(--qs-ink); text-decoration: underline; text-underline-offset: 3px; }
+.qs-pilot-final { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 32px; margin-top: 64px; padding: 32px; background: var(--qs-surface); border: 1px solid var(--qs-line); border-radius: var(--qs-radius-card); }
+.qs-pilot-note { display: block; margin: 28px 0 0; padding: 16px 20px; background: var(--qs-surface); border: 1px solid var(--qs-line); border-left: 4px solid var(--qs-ink); border-radius: var(--qs-radius-card); color: var(--qs-body) !important; text-decoration: none; font-size: 15px; line-height: 1.5; }
+.qs-pilot-note b { color: var(--qs-ink); }
+.qs-pilot-note span { color: var(--qs-ink); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.qs-pilot-note:hover { border-color: var(--qs-ink-2); }
+@media (max-width: 640px) {
+  .qs-pilot-block, .qs-pilot-final { margin-top: 44px; }
+  .qs-pilot-final { padding: 24px; }
+  .qs-pilot-facts dd { font-size: 22px; }
+}
+
 /* Help & feedback widget (shared component, dark panel): 44px trigger, safe-area aware,
    and the panel keeps its own light-on-dark colours inside the light site. */
 .qs-help { --text-muted: #9AA8B6; --text-secondary: #CBD5E1; --accent-cyan: #31F2BF; --muted: #9AA8B6; --text: #E6EBF0; }
