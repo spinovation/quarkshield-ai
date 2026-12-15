@@ -150,6 +150,12 @@ const SAMPLE_INVENTORY: { asset: string; algorithm: string; use: string; status:
 ];
 const STATUS_LABEL = { high: 'High', medium: 'Medium', safe: 'Safe' } as const;
 
+const GOV_STEPS = [
+  { title: 'Sign in to Tradewinds', body: 'Government customers create a TSM account at tradewindai.com.' },
+  { title: 'Watch the solution video', body: 'Search for QuarkShield or FedMitigate LLC to find our Awardable solution video.' },
+  { title: 'Ask us, or start the award', body: 'Leave a question in the video comments, request a briefing here, or bring the listing to your contracting office.' },
+];
+
 const HOW_STEPS = [
   { title: 'Discover', body: 'Find cryptographic assets across servers, endpoints, certificates, TLS, SSH, VPN and cloud.' },
   { title: 'Analyze', body: 'Identify algorithms, key types and protocols, and separate Shor-vulnerable public-key cryptography by purpose.' },
@@ -985,6 +991,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
 
   const navLinks: { href: string; label: string; page?: SitePage }[] = [
     { href: '/', label: 'Platform', page: 'home' },
+    { href: '/#government', label: 'Government' },
     { href: '/pricing', label: 'Pricing', page: 'pricing' },
     { href: '/download', label: 'Downloads', page: 'download' },
     { href: '/regulatory-radar', label: 'Regulatory radar', page: 'radar' },
@@ -1135,6 +1142,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                   <a className="qs-btn qs-btn-secondary" href="#probe">Test one of your endpoints</a>
                   <a className="qs-link" href="#how">How it works →</a>
                 </div>
+                <a className="qs-tsm" href="https://www.tradewindai.com" target="_blank" rel="noopener">
+                  <img src="/tsm-awardable-badge.png" width="56" height="56" alt="" />
+                  <span>
+                    <b>Awardable</b> on the Tradewinds Solutions Marketplace, from the Department of War&apos;s Chief Digital and AI Office.
+                    <span className="qs-tsm-go">View on Tradewinds <span aria-hidden="true">→</span> <span className="qs-tsm-note">(government login)</span></span>
+                  </span>
+                </a>
               </div>
             </div>
 
@@ -1350,6 +1364,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                 ))}
               </div>
               <p className="qs-footnote">Annual billing saves about 17%. Sovereign and MSP options are on the pricing page.</p>
+            </div>
+          </section>
+
+          {/* ===================== GOVERNMENT BUYERS ===================== */}
+          <section className="qs-wrap qs-section" id="government" aria-labelledby="gov-title">
+            <div className="qs-split">
+              <div className="qs-split-text">
+                <a className="qs-gov-badge" href="https://www.tradewindai.com" target="_blank" rel="noopener">
+                  <img src="/tsm-awardable-badge.png" width="128" height="128" alt="Tradewinds Solutions Marketplace Awardable badge. Opens Tradewinds; viewing requires a government login." />
+                </a>
+                <h2 id="gov-title">Awardable on the Tradewinds Solutions Marketplace.</h2>
+                <p className="qs-lead">
+                  The Tradewinds Solutions Marketplace (TSM) is the Department of War&apos;s digital repository of post-competition, readily Awardable solution videos. QuarkShield was assessed through its scoring rubric and competitive procedures, and is listed under FedMitigate LLC.
+                </p>
+                <div className="qs-actions qs-gov-actions">
+                  <button type="button" className="qs-btn qs-btn-primary" onClick={() => openAssessmentModal('Enterprise Demo')}>Request a briefing</button>
+                  <a className="qs-link" href="https://www.tradewindai.com" target="_blank" rel="noopener">Find us on Tradewinds →</a>
+                </div>
+                <p className="qs-footnote">Viewing solution videos on Tradewinds requires a government login.</p>
+              </div>
+              <ol className="qs-steps" aria-label="How government customers buy through Tradewinds">
+                {GOV_STEPS.map((s, i) => (
+                  <li key={s.title}>
+                    <span className="qs-step-n">{String(i + 1).padStart(2, '0')}</span>
+                    <div><h3>{s.title}</h3><p>{s.body}</p></div>
+                  </li>
+                ))}
+              </ol>
             </div>
           </section>
         </>
@@ -2058,6 +2100,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
               <span className="qs-wordmark">quark<i>shield</i></span>
             </a>
             <p>Post-quantum cryptography discovery and migration planning.</p>
+            <a className="qs-footer-tsm" href="https://www.tradewindai.com" target="_blank" rel="noopener">
+              <img src="/tsm-awardable-badge.png" width="48" height="48" alt="" />
+              <span>Tradewinds Awardable<br /><span className="qs-tsm-note">Government login required</span></span>
+            </a>
           </div>
           <div className="qs-footer-cols">
             <div>
