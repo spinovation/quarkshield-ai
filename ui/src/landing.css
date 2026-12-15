@@ -371,6 +371,23 @@ body.qs-body { background: #F6F7F9; }
   .qs-site .chips { grid-template-columns: 1fr; }
 }
 
+/* Tradewinds (TSM) Awardable badge. The badge art is the official file, unaltered;
+   every use links to tradewindai.com and notes the government login (TSM welcome kit). */
+.qs-tsm { display: flex; align-items: center; gap: 14px; padding-top: 20px; border-top: 1px solid var(--qs-line-soft); color: var(--qs-body); text-decoration: none; font-size: 14px; line-height: 1.5; }
+.qs-tsm img { flex: none; width: 56px; height: 56px; }
+.qs-tsm b { color: var(--qs-ink); font-weight: 600; }
+.qs-tsm-go { display: block; margin-top: 2px; color: var(--qs-ink-2); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.qs-tsm:hover .qs-tsm-go { color: var(--qs-ink); }
+.qs-tsm-note { color: var(--qs-muted); font-weight: 400; }
+.qs-tsm-go .qs-tsm-note { text-decoration: none; display: inline-block; }
+.qs-gov-badge { display: inline-block; margin-bottom: 28px; border-radius: 50%; }
+.qs-gov-badge img { display: block; width: 128px; height: 128px; }
+.qs-gov-actions { margin-top: 28px; }
+.qs-footer-tsm { display: inline-flex; align-items: center; gap: 12px; margin-top: 18px; min-height: 48px; color: var(--qs-ink); text-decoration: none; font-size: 13px; font-weight: 600; line-height: 1.4; }
+.qs-footer-tsm img { flex: none; width: 48px; height: 48px; }
+.qs-footer-tsm:hover > span { text-decoration: underline; text-underline-offset: 3px; }
+.qs-tsm:focus-visible, .qs-gov-badge:focus-visible, .qs-footer-tsm:focus-visible { outline: 2px solid var(--qs-ink); outline-offset: 4px; border-radius: 6px; }
+
 /* Help & feedback widget (shared component, dark panel): 44px trigger, safe-area aware,
    and the panel keeps its own light-on-dark colours inside the light site. */
 .qs-help { --text-muted: #9AA8B6; --text-secondary: #CBD5E1; --accent-cyan: #31F2BF; --muted: #9AA8B6; --text: #E6EBF0; }
