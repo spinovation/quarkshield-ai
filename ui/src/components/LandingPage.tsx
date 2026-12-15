@@ -153,18 +153,18 @@ const SAMPLE_INVENTORY: { asset: string; algorithm: string; use: string; status:
 const STATUS_LABEL = { high: 'High', medium: 'Medium', safe: 'Safe' } as const;
 
 // Pathfinder Pilot: 25 endpoints of Enterprise features, no cost, through PILOT_END.
-// Feature wording is checked against the code: Copilot calls a hosted model (no offline
-// Copilot); Git scanning covers GitHub/GitLab/Bitbucket; AWS/Azure/Vault/GCP are KMS connectors.
+// Feature wording is checked against the code: Copilot calls a hosted model, so no
+// offline / SCIF claim; Git scanning covers GitHub/GitLab/Bitbucket; the vault connectors
+// match the console's "Add Enterprise Vault Connector" provider list.
 const PILOT_END = 'June 30, 2027';
 const PILOT_FEATURES = [
   'Cloud fleet control plane and tenant orchestration',
   'Automated cryptographic drift detection',
   'Continuous CBOM and CSV export',
   'Group enrollment through Intune and Jamf',
-  'Remote Git and CI scanning: GitHub, GitLab and Bitbucket',
-  'Key-management connectors: AWS KMS, Azure Key Vault, HashiCorp Vault and Google Cloud KMS',
-  'QS Copilot AI assistant (needs an internet connection)',
-  'Air-gapped scanning with offline licence checks',
+  'Remote Git scanner (GitHub / GitLab / Bitbucket)',
+  'Enterprise vault connectors: AWS KMS & Secrets, Azure Key Vault, HashiCorp Vault, Google Cloud KMS, Microsoft AD CS (agent)',
+  'Full QS Copilot AI',
   'Dedicated tenant subdomain and isolated channel',
   'Enterprise 2FA and role-based access policies',
 ];
@@ -198,7 +198,7 @@ const PERSONAS = [
 const PRICE_STRIP = [
   { tier: 'Entry', price: '$300', badge: '', body: 'Risk grade, baseline CBOM export and a board-level roadmap from a local audit of 5 endpoints.' },
   { tier: 'Scale', price: '$2,500', badge: 'Most popular', body: 'Fleet console for up to 50 endpoints, drift detection, continuous CBOM and Intune / Jamf enrollment.' },
-  { tier: 'Enterprise', price: '$10,000', badge: '', body: 'Up to 250 endpoints, remote Git scanning, offline and SCIF support, and a dedicated tenant.' },
+  { tier: 'Enterprise', price: '$10,000', badge: '', body: 'Up to 250 endpoints, remote Git scanning, enterprise vault connectors, and a dedicated tenant.' },
 ];
 
 const OS_ICON = {
@@ -1614,7 +1614,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                 </li>
                 <li>
                   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M4 10l4 4 8-8" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                  Full QS Copilot AI with offline / SCIF support
+                  Enterprise vault connectors: AWS KMS &amp; Secrets, Azure Key Vault, HashiCorp Vault, Google Cloud KMS, Microsoft AD CS (agent)
+                </li>
+                <li>
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M4 10l4 4 8-8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                  Full QS Copilot AI
                 </li>
                 <li>
                   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M4 10l4 4 8-8" strokeLinecap="round" strokeLinejoin="round"/></svg>
@@ -1644,7 +1648,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
             </p>
             <div className="sov-grid">
               {[
-                { tier: 'US Government', name: 'GovCloud Instance', fee: '$36,000', per: '$625', min: '100', driver: 'FedRAMP · CNSA 2.0 · in-boundary', feats: ['AWS GovCloud · dedicated single-tenant', 'OSCAL SSP & POA&M evidence included', 'Offline / SCIF QS Copilot AI', 'FedRAMP authorization on roadmap — deploy in-boundary today'] },
+                { tier: 'US Government', name: 'GovCloud Instance', fee: '$36,000', per: '$625', min: '100', driver: 'FedRAMP · CNSA 2.0 · in-boundary', feats: ['AWS GovCloud · dedicated single-tenant', 'OSCAL SSP & POA&M evidence included', 'Full QS Copilot AI', 'FedRAMP authorization on roadmap — deploy in-boundary today'] },
                 { tier: 'EMEA', name: 'EU Sovereign Instance', fee: '$24,000', per: '$550', min: '50', driver: 'GDPR · EU data residency', feats: ['EU region · dedicated single-tenant', 'OSCAL / control evidence included', 'Continuous CBOM & drift detection', 'Data never leaves the region'] },
                 { tier: 'APAC', name: 'APAC Sovereign Instance', fee: '$24,000', per: '$530', min: '50', driver: 'APAC data residency', feats: ['APAC region · dedicated single-tenant', 'OSCAL / control evidence included', 'Continuous CBOM & drift detection', 'Data never leaves the region'] },
                 { tier: 'India', name: 'India Sovereign Instance', fee: '$15,000', per: '$360', min: '50', driver: 'DPDP Act · India residency', feats: ['India region · dedicated single-tenant', 'OSCAL / control evidence included', 'Local-market pricing', 'Data never leaves the region'] },
