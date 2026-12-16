@@ -4,6 +4,11 @@ import crypto from 'crypto';
 import { sendSupportEmail } from './adminController';
 
 const PQCA_INBOX = process.env.PQCA_INBOX || 'PQCA@quarkshield.ai';
+// Every request notification is also copied here (one address per send, as
+// sendSupportEmail accepts a single recipient). Set PQCA_CC to "" to turn it off.
+const PQCA_CC = process.env.PQCA_CC ?? 'support@fedmitigate.com';
+// The Evaluation Agreement versions the site may submit. A request must accept one.
+const ACCEPTED_AGREEMENT_VERSIONS = ['2026-12-15'];
 
 const FREE_EMAIL_PROVIDERS = [
   'gmail.com',
@@ -48,7 +53,9 @@ export const submitAssessment = async (req: Request, res: Response) => {
       utmSource,
       utmMedium,
       utmCampaign,
-      honeypot
+      honeypot,
+      acceptedAgreement,
+      agreementVersion
     } = req.body || {};
 
     // Anti-spam honeypot
@@ -75,6 +82,14 @@ export const submitAssessment = async (req: Request, res: Response) => {
     if (!company || !String(company).trim()) {
       return res.status(400).json({ error: 'Company or organization name is required.' });
     }
+
+    if (acceptedAgreement !== true || !ACCEPTED_AGREEMENT_VERSIONS.includes(String(agreementVersion))) {
+      return res.status(400).json({ error: 'Please accept the QuarkShield Evaluation Agreement to submit your request.' });
+    }
+    // Clickwrap evidence: which version, when, and from where.
+    const agreementAcceptedAt = new Date();
+    const acceptIp = String(req.ip || '').slice(0, 64);
+    const acceptUa = String(req.get('user-agent') || '').slice(0, 400);
 
     // Free text from an unauthenticated form: cap lengths and strip line breaks so it
     // cannot inject mail headers; it is HTML-escaped where rendered below.
@@ -109,12 +124,20 @@ export const submitAssessment = async (req: Request, res: Response) => {
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       )
     `);
+    await pool.query(`
+      ALTER TABLE pqc_assessments
+        ADD COLUMN IF NOT EXISTS agreement_version VARCHAR(40),
+        ADD COLUMN IF NOT EXISTS agreement_accepted_at TIMESTAMP WITH TIME ZONE,
+        ADD COLUMN IF NOT EXISTS agreement_ip VARCHAR(64),
+        ADD COLUMN IF NOT EXISTS agreement_user_agent VARCHAR(400)
+    `);
 
     // Insert record
     await pool.query(
       `INSERT INTO pqc_assessments
-       (id, name, email, company, role, environment_size, interests, tier, utm_source, utm_medium, utm_campaign, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'new')`,
+       (id, name, email, company, role, environment_size, interests, tier, utm_source, utm_medium, utm_campaign, status,
+        agreement_version, agreement_accepted_at, agreement_ip, agreement_user_agent)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'new', $12, $13, $14, $15)`,
       [
         assessmentId,
         cleanName,
@@ -126,7 +149,11 @@ export const submitAssessment = async (req: Request, res: Response) => {
         cleanTier,
         utmSource ? String(utmSource).slice(0, 255) : null,
         utmMedium ? String(utmMedium).slice(0, 255) : null,
-        utmCampaign ? String(utmCampaign).slice(0, 255) : null
+        utmCampaign ? String(utmCampaign).slice(0, 255) : null,
+        String(agreementVersion),
+        agreementAcceptedAt,
+        acceptIp,
+        acceptUa
       ]
     );
 
@@ -143,6 +170,7 @@ export const submitAssessment = async (req: Request, res: Response) => {
       `Selected Tier:    ${cleanTier || 'Custom / None'}`,
       `Interests:        ${cleanInterests.join(', ')}`,
       `UTM Source:       ${utmSource || 'direct'}`,
+      `Agreement:        Evaluation Agreement v${agreementVersion} accepted ${agreementAcceptedAt.toISOString()} from ${acceptIp || 'unknown IP'}`,
       `Submitted:        ${new Date().toISOString()}`
     ].join('\n');
 
@@ -157,6 +185,7 @@ export const submitAssessment = async (req: Request, res: Response) => {
           <tr><td style="padding:6px 0; font-weight:bold;">Role:</td><td>${h(cleanRole)}</td></tr>
           <tr><td style="padding:6px 0; font-weight:bold;">Environment Size:</td><td>${h(cleanEnvSize)}</td></tr>
           <tr><td style="padding:6px 0; font-weight:bold;">Selected Tier:</td><td>${h(cleanTier || 'None')}</td></tr>
+          <tr><td style="padding:6px 0; font-weight:bold;">Agreement:</td><td>Evaluation Agreement v${h(agreementVersion)} accepted ${h(agreementAcceptedAt.toISOString())} from ${h(acceptIp || 'unknown IP')}</td></tr>
           <tr><td style="padding:6px 0; font-weight:bold;">Interests:</td><td>${cleanInterests.map(i => `<span style="background:#e0f2fe; color:#0369a1; padding:2px 8px; border-radius:4px; font-size:12px; margin-right:4px;">${h(i)}</span>`).join(' ')}</td></tr>
         </table>
         <hr style="margin:1.5rem 0; border:none; border-top:1px solid #e2e8f0;" />
@@ -164,12 +193,14 @@ export const submitAssessment = async (req: Request, res: Response) => {
       </div>
     `;
 
-    sendSupportEmail({
-      to: PQCA_INBOX,
-      subject: emailSubject,
-      text: emailText,
-      html: emailHtml
-    }).catch(err => console.warn('[ASSESSMENT] PQCA notification email dispatch failed:', err?.message));
+    for (const to of [PQCA_INBOX, PQCA_CC].filter((a, i, all) => a && all.indexOf(a) === i)) {
+      sendSupportEmail({
+        to,
+        subject: emailSubject,
+        text: emailText,
+        html: emailHtml
+      }).catch(err => console.warn(`[ASSESSMENT] Notification email to ${to} failed:`, err?.message));
+    }
 
     // Also dispatch confirmation receipt directly to the requesting client
     const clientSubject = `QuarkShield Enterprise PQC Assessment Confirmation — ${cleanCompany} [${assessmentId}]`;

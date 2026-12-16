@@ -340,6 +340,28 @@ body.qs-body { background: #F6F7F9; }
 .qs-site .overlay { background: rgba(13, 23, 38, 0.55); backdrop-filter: none; }
 .qs-site .overlay.support-page { background: var(--qs-canvas); }
 .qs-site .modal { box-shadow: 0 24px 60px -24px rgba(13, 23, 38, 0.45); border-color: var(--qs-line); border-radius: var(--qs-radius-card); }
+/* The close button is absolutely positioned: anchor it to the dialog, not the viewport,
+   and make it a clear, visible control. */
+.qs-site .modal { position: relative; }
+.qs-site .modal-close {
+  top: 14px; right: 14px; z-index: 2; width: 36px; height: 36px; padding: 0;
+  display: grid; place-items: center; border-radius: 999px;
+  border: 1px solid var(--qs-line); background: #FFFFFF; color: var(--qs-ink);
+  font-size: 22px; line-height: 1;
+}
+.qs-site .modal-close:hover { background: var(--qs-canvas); }
+.qs-site .modal-close:focus-visible { outline: 2px solid var(--qs-ink); outline-offset: 2px; }
+.qs-site .modal-head { padding-right: 64px; }
+.qs-site .modal-head .steps { margin-bottom: 20px; }
+.qs-site .modal-title { font-size: clamp(24px, 2.6vw, 32px); }
+/* Evaluation agreement checkbox */
+.qs-agree { margin-top: 4px; padding: 14px 16px; border: 1px solid var(--qs-line); border-radius: 10px; background: var(--qs-canvas); }
+.qs-agree.invalid { border-color: var(--critical, #B42318); }
+.qs-site .qs-agree .qs-agree-row { display: flex; gap: 10px; align-items: flex-start; margin: 0; font-size: 14px; font-weight: 500; color: var(--qs-ink); line-height: 1.45; cursor: pointer; }
+.qs-site .qs-agree .qs-agree-row input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; margin: 2px 0 0; padding: 0; border: 0; background: none; box-shadow: none; flex: 0 0 18px; accent-color: var(--qs-ink); cursor: pointer; }
+.qs-agree-row > span { flex: 1; min-width: 0; }
+.qs-agree-row a { color: var(--qs-ink); text-decoration: underline; text-underline-offset: 2px; }
+.qs-agree-detail { margin: 8px 0 0 28px; font-size: 12.5px; line-height: 1.5; color: var(--qs-muted); }
 .qs-site .support-brand-mark { background: var(--qs-ink); }
 .qs-site .chip .tick svg { color: #FFFFFF; }
 
@@ -395,6 +417,7 @@ body.qs-body { background: #F6F7F9; }
 .qs-pilot-facts > div { padding: 20px 20px 20px 0; }
 .qs-pilot-facts dt { font-size: 13px; color: var(--qs-muted); }
 .qs-pilot-facts dd { margin: 6px 0 0; font-family: var(--qs-display); font-size: 26px; font-weight: 600; color: var(--qs-ink); letter-spacing: -0.01em; }
+.qs-pilot-facts dd.qs-pilot-sub { margin-top: 4px; font-family: var(--qs-sans); font-size: 13px; font-weight: 400; color: var(--qs-muted); letter-spacing: 0; }
 .qs-pilot-block { margin-top: 64px; }
 .qs-checklist, .qs-terms { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--qs-line); }
 .qs-checklist li { position: relative; padding: 14px 0 14px 32px; border-bottom: 1px solid var(--qs-line-soft); font-size: 16px; line-height: 1.5; color: var(--qs-ink); }
