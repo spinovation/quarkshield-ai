@@ -133,7 +133,7 @@ const LEGACY_ANCHORS: Record<string, string> = {
 const PAGE_META: Record<SitePage, { title: string; description: string; path: string }> = {
   home: { path: '/', title: 'QuarkShield · Post-quantum cryptography discovery and migration', description: 'QuarkShield finds the cryptography across your servers, endpoints, certificates and cloud keys, flags what a quantum computer could break, and turns it into a migration plan.' },
   pricing: { path: '/pricing', title: 'Pricing · QuarkShield', description: 'QuarkShield pricing: Entry, Scale and Enterprise tiers, sovereign instances for GovCloud, EU, APAC and India, and MSP partner licensing.' },
-  pilot: { path: '/pilot', title: 'Pathfinder Pilot: 25 endpoints at no cost · QuarkShield', description: 'Run Enterprise QuarkShield on up to 25 endpoints at no cost through June 30, 2027. Open to 20 organizations: federal agencies, defense contractors, critical infrastructure and regulated enterprises.' },
+  pilot: { path: '/pilot', title: 'Pathfinder Pilot: 25 endpoints free for six months · QuarkShield', description: 'Run Enterprise QuarkShield on up to 25 endpoints at no cost from January through June 30, 2027, worth $7,500. Open to the first 50 organizations that apply by December 31, 2026.' },
   download: { path: '/download', title: 'Download the scanner · QuarkShield', description: 'Download the code-signed QuarkShield scanner for Windows, macOS and Linux, or install the CLI.' },
   radar: { path: '/regulatory-radar', title: 'Regulatory radar · QuarkShield', description: 'The CNSA 2.0 timeline and the NIST, NSA, OMB and CISA guidance behind post-quantum cryptography migration.' },
   faq: { path: '/faq', title: 'Post-quantum FAQ · QuarkShield', description: 'Answers on cryptographic key discovery, zero-exfiltration scanning, harvest-now-decrypt-later, CBOMs and Mosca’s inequality.' },
@@ -152,11 +152,20 @@ const SAMPLE_INVENTORY: { asset: string; algorithm: string; use: string; status:
 ];
 const STATUS_LABEL = { high: 'High', medium: 'Medium', safe: 'Safe' } as const;
 
-// Pathfinder Pilot: 25 endpoints of Enterprise features, no cost, through PILOT_END.
+// Pathfinder Pilot: 25 endpoints of Enterprise features at no cost for six months
+// (onboarding in the first two weeks of January 2027, ending PILOT_END). Value is
+// 25 endpoints × $50 a month × 6 months. First PILOT_SEATS organizations that apply by
+// PILOT_APPLY_BY. Seat cap and end date are not enforced in code: licences are issued by hand.
 // Feature wording is checked against the code: Copilot calls a hosted model, so no
 // offline / SCIF claim; Git scanning covers GitHub/GitLab/Bitbucket; the vault connectors
 // match the console's "Add Enterprise Vault Connector" provider list.
 const PILOT_END = 'June 30, 2027';
+// Bump when the Evaluation Agreement text changes: each request records the version accepted.
+const EVALUATION_AGREEMENT_VERSION = '2026-12-15';
+const PILOT_APPLY_BY = 'December 31, 2026';
+const PILOT_SEATS = 50;
+const PILOT_MONTHLY = '$1,250';
+const PILOT_VALUE = '$7,500';
 const PILOT_FEATURES = [
   'Cloud fleet control plane and tenant orchestration',
   'Automated cryptographic drift detection',
@@ -169,10 +178,10 @@ const PILOT_FEATURES = [
   'Enterprise 2FA and role-based access policies',
 ];
 const PILOT_STEPS = [
-  { title: 'Apply and onboard', body: 'A 30-minute call to scope the 25 endpoints, then we issue your pilot licence and tenant.' },
-  { title: 'Day 30: first results', body: 'Your quantum risk grade and a first CycloneDX CBOM of the endpoints in scope.' },
-  { title: 'Day 90: the plan', body: 'A drift report since onboarding and a phased PQC migration roadmap.' },
-  { title: 'May 2027: executive readout', body: `What we found and what to do next, ahead of the pilot ending on ${PILOT_END}.` },
+  { title: `Apply by ${PILOT_APPLY_BY}`, body: `Places go to the first ${PILOT_SEATS} organizations. We confirm your place and send the evaluation agreement.` },
+  { title: 'January: onboarding', body: 'In the first two weeks of January, a 30-minute call to scope the 25 endpoints, then we issue your pilot licence and tenant.' },
+  { title: 'February to April: results and the plan', body: 'Your quantum risk grade, a CycloneDX CBOM of the endpoints in scope, a drift report and a phased PQC migration roadmap.' },
+  { title: 'June: executive readout', body: `What we found and what to do next, ahead of the pilot ending on ${PILOT_END}.` },
 ];
 
 const GOV_STEPS = [
@@ -511,6 +520,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
   });
   const [assessmentErrors, setAssessmentErrors] = useState<Record<string, string>>({});
   const [isSubmittingAssessment, setIsSubmittingAssessment] = useState(false);
+  const [agreementAccepted, setAgreementAccepted] = useState(false);
 
   const openAssessmentModal = (initialInterest?: string) => {
     if (initialInterest && !selectedInterests.includes(initialInterest)) {
@@ -542,6 +552,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
       }
     }
     if (!assessmentForm.company.trim()) errs.company = 'Please enter your company.';
+    if (!agreementAccepted) errs.agreement = 'Please accept the Evaluation Agreement to continue.';
     setAssessmentErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -550,7 +561,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
     if (!validateAssessmentStep2()) return;
     setIsSubmittingAssessment(true);
     try {
-      await fetch('/api/assessment', {
+      const res = await fetch('/api/assessment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -561,14 +572,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
           environmentSize: assessmentForm.size || 'Unspecified',
           interests: selectedInterests,
           benchmarkSector: plannerSector.name,
-          source: 'assessment_modal'
+          source: 'assessment_modal',
+          acceptedAgreement: agreementAccepted,
+          agreementVersion: EVALUATION_AGREEMENT_VERSION
         })
       });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setAssessmentErrors({ form: body?.error || 'We could not send your request. Please try again, or email PQCA@quarkshield.ai.' });
+        return;
+      }
+      setAssessmentStep(3);
     } catch (e) {
-      // Graceful fallback to offline success screen
+      setAssessmentErrors({ form: 'We could not send your request. Please check your connection and try again, or email PQCA@quarkshield.ai.' });
     } finally {
       setIsSubmittingAssessment(false);
-      setAssessmentStep(3);
     }
   };
 
@@ -654,7 +672,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
   // ---------------------------------------------------------
   // Legal Reader Modal
   // ---------------------------------------------------------
-  const [legalDoc, setLegalDoc] = useState<'privacy' | 'terms' | 'disclosure' | null>(null);
+  const [legalDoc, setLegalDoc] = useState<'privacy' | 'terms' | 'disclosure' | 'evaluation' | null>(null);
+  const legalDocRef = useRef(legalDoc);
+  useEffect(() => { legalDocRef.current = legalDoc; }, [legalDoc]);
 
   // ---------------------------------------------------------
   // Unified Console Authentication & Modals
@@ -700,6 +720,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // A legal document opened from inside another dialog closes on its own first.
+        if (legalDocRef.current) { setLegalDoc(null); return; }
         setShowSignInModal(false);
         setShowCareerModal(false);
         setShowForgotPasswordModal(false);
@@ -1046,7 +1068,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
       <a className="qs-skip" href="#main">Skip to content</a>
 
       <a className="qs-announce" href="/pilot">
-        Pathfinder Pilot: 25 endpoints of QuarkShield at no cost through {PILOT_END}. Apply →
+        Pathfinder Pilot: 25 endpoints free for six months, worth {PILOT_VALUE}. First {PILOT_SEATS} organizations, apply by {PILOT_APPLY_BY}. Apply →
       </a>
 
       {/* ===================== HEADER ===================== */}
@@ -1424,10 +1446,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
 
       {sitePage === 'pilot' && (
         <section className="qs-wrap qs-page" aria-labelledby="page-title">
-          <p className="qs-kicker">Pathfinder Pilot · 20 organizations</p>
+          <p className="qs-kicker">Pathfinder Pilot · first {PILOT_SEATS} organizations</p>
           <h1 id="page-title">25 endpoints of QuarkShield, at no cost, through {PILOT_END}.</h1>
           <p className="qs-lead">
-            Run Enterprise QuarkShield across up to 25 of your endpoints, get your cryptographic inventory and a migration roadmap, and decide on a paid plan with real results in hand. No credit card.
+            Six months of Enterprise QuarkShield on up to 25 of your endpoints, January to June 2027. Get your cryptographic inventory and a migration roadmap, then decide on a paid plan with real results in hand. Open to the first {PILOT_SEATS} organizations that apply by {PILOT_APPLY_BY}. No credit card.
           </p>
           <div className="qs-actions qs-pilot-cta">
             <button type="button" className="qs-btn qs-btn-primary" onClick={() => openAssessmentModal('Pathfinder Pilot (25 endpoints)')}>Apply for the pilot</button>
@@ -1436,9 +1458,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
 
           <dl className="qs-pilot-facts">
             <div><dt>Endpoints</dt><dd>25</dd></div>
-            <div><dt>Runs until</dt><dd>{PILOT_END}</dd></div>
+            <div><dt>Apply by</dt><dd>{PILOT_APPLY_BY}</dd></div>
+            <div><dt>Runs</dt><dd>Jan – Jun 2027</dd><dd className="qs-pilot-sub">Six months, ends {PILOT_END}</dd></div>
             <div><dt>Cost</dt><dd>$0</dd></div>
-            <div><dt>Value at Enterprise rates</dt><dd>$1,000 a month</dd></div>
+            <div><dt>Value at Enterprise rates</dt><dd>{PILOT_VALUE}</dd><dd className="qs-pilot-sub">{PILOT_MONTHLY} a month × 6</dd></div>
           </dl>
 
           <div className="qs-split qs-pilot-block">
@@ -1472,10 +1495,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
               <p className="qs-lead">Federal agencies, defense contractors, critical infrastructure operators and regulated enterprises starting their post-quantum inventory.</p>
             </div>
             <ul className="qs-terms">
-              <li><b>Places are limited.</b> 20 organizations, one pilot each. Apply with a work email.</li>
+              <li><b>Places are limited.</b> The first {PILOT_SEATS} organizations that apply by {PILOT_APPLY_BY}, one pilot each. Apply with a work email. All onboarding happens in the first two weeks of January 2027.</li>
               <li><b>What we ask in return.</b> A named executive sponsor, a 30-minute feedback call each month, and, if the results are useful to you, permission to talk about a case study.</li>
               <li><b>Federal agencies.</b> We sign a no-cost evaluation agreement. When you&apos;re ready to buy, QuarkShield is <a href="/#government">Awardable on the Tradewinds Solutions Marketplace</a>.</li>
-              <li><b>When the pilot ends.</b> Pilot licences stop on {PILOT_END}. Move to a paid plan and keep your data and setup; organizations that sign before {PILOT_END} get 20% off the first year.</li>
+              <li><b>When the pilot ends.</b> Pilot licences stop on {PILOT_END}. To keep using QuarkShield after that, you subscribe to a paid plan and keep your data and setup; organizations that sign before {PILOT_END} get 20% off the first year.</li>
+              <li><b>The agreement.</b> Every pilot runs under the <a href="#evaluation" onClick={(e) => { e.preventDefault(); setLegalDoc('evaluation'); }}>QuarkShield Evaluation Agreement</a>, which you accept when you apply.</li>
             </ul>
           </div>
 
@@ -1506,7 +1530,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
           </div>
 
           <a className="qs-pilot-note" href="/pilot">
-            <b>Pathfinder Pilot:</b> 25 endpoints of Enterprise QuarkShield at no cost through {PILOT_END}. Open to 20 organizations. <span>See the pilot →</span>
+            <b>Pathfinder Pilot:</b> 25 endpoints of Enterprise QuarkShield free for six months, January to {PILOT_END}, worth {PILOT_VALUE}. First {PILOT_SEATS} organizations that apply by {PILOT_APPLY_BY}. <span>See the pilot →</span>
           </a>
 
           <div className="price-grid">
@@ -2233,6 +2257,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
               <h2>Legal</h2>
               <a href="#privacy" onClick={(e) => { e.preventDefault(); setLegalDoc('privacy'); }}>Privacy policy</a>
               <a href="#terms" onClick={(e) => { e.preventDefault(); setLegalDoc('terms'); }}>Terms of service</a>
+              <a href="#evaluation" onClick={(e) => { e.preventDefault(); setLegalDoc('evaluation'); }}>Evaluation agreement</a>
               <a href="#disclosure" onClick={(e) => { e.preventDefault(); setLegalDoc('disclosure'); }}>Responsible disclosure</a>
             </div>
           </div>
@@ -2391,6 +2416,29 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                       <option>10,000+</option>
                     </select>
                   </div>
+
+                  <div className={`field fg-full qs-agree ${assessmentErrors.agreement ? 'invalid' : ''}`}>
+                    <label className="qs-agree-row">
+                      <input
+                        type="checkbox"
+                        checked={agreementAccepted}
+                        onChange={(e) => {
+                          setAgreementAccepted(e.target.checked);
+                          if (e.target.checked) setAssessmentErrors(({ agreement: _a, ...rest }) => rest);
+                        }}
+                        aria-describedby="qs-agree-detail"
+                      />
+                      <span>
+                        I have read and agree to the{' '}
+                        <a href="#evaluation" onClick={(e) => { e.preventDefault(); setLegalDoc('evaluation'); }}>QuarkShield Evaluation Agreement</a>, and I am authorized to accept it for my organization. <span className="req">*</span>
+                      </span>
+                    </label>
+                    <p id="qs-agree-detail" className="qs-agree-detail">
+                      In short: QuarkShield is licensed for internal evaluation only. Nobody in my organization, including employees, contractors and affiliates, will copy, reverse engineer, decompile or recreate its software, workflows, user interface or reports, share it with third parties, or use it to build or train a competing product.
+                    </p>
+                    {assessmentErrors.agreement && <div className="err">{assessmentErrors.agreement}</div>}
+                  </div>
+                  {assessmentErrors.form && <div className="field fg-full invalid"><div className="err" role="alert">{assessmentErrors.form}</div></div>}
                 </div>
               )}
 
@@ -2615,9 +2663,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                 {legalDoc === 'privacy' && 'Privacy Policy'}
                 {legalDoc === 'terms' && 'Terms of Service'}
                 {legalDoc === 'disclosure' && 'Responsible Disclosure'}
+                {legalDoc === 'evaluation' && 'QuarkShield Evaluation Agreement'}
               </h2>
               <p className="modal-desc" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem' }}>
-                Last updated: 25 September 2026
+                {legalDoc === 'evaluation' ? `Version ${EVALUATION_AGREEMENT_VERSION}` : 'Last updated: 25 September 2026'}
               </p>
             </div>
             <div className="legal-body">
@@ -2675,6 +2724,74 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                   <h4>10. Contact</h4>
                   <p><b>legal@quarkshield.ai</b></p>
                   <div className="disclaimer">◆ Provided for general information and does not constitute legal advice.</div>
+                </>
+              )}
+
+              {legalDoc === 'evaluation' && (
+                <>
+                  <p>This Evaluation Agreement (the &quot;Agreement&quot;) is between FedMitigate LLC, maker of QuarkShield (&quot;we&quot;, &quot;us&quot;), and the organization you represent (&quot;you&quot;). It applies to any evaluation, pilot, trial, demonstration or assessment of QuarkShield, including the Pathfinder Pilot. By ticking the box and submitting the request, you accept this Agreement on behalf of your organization and confirm that you have authority to do so. If you do not have that authority, or do not agree, do not submit the request and do not use QuarkShield.</p>
+
+                  <h4>1. Definitions</h4>
+                  <p>&quot;QuarkShield&quot; means the QuarkShield scanners and agents, console, Cloud Fleet service, APIs, QS Copilot, documentation, reports, scoring and grading methods, and every part of them, including updates, together with their user interface, screens, layouts, workflows, sequence and organization (their &quot;look and feel&quot;). &quot;Your Personnel&quot; means your employees, officers, contractors, consultants, agents and affiliates, and anyone else who gets access to QuarkShield through you.</p>
+
+                  <h4>2. Evaluation licence</h4>
+                  <p>Subject to this Agreement, we grant you a limited, personal, revocable, non-exclusive, non-transferable and non-sublicensable licence to install and use QuarkShield during the evaluation period, only for your internal evaluation of whether to buy a subscription, only on systems you own or are authorized to assess, and only up to the number of endpoints we issue to you (25 for the Pathfinder Pilot). For the Pathfinder Pilot, the evaluation period ends on {PILOT_END}; for any other evaluation it ends 30 days after we issue access unless we agree otherwise in writing. QuarkShield is licensed, not sold. We reserve every right not expressly granted to you.</p>
+
+                  <h4>3. Ownership</h4>
+                  <p>We and our licensors own all right, title and interest, including all patent, copyright, trade secret, trademark and other intellectual property rights, in QuarkShield and in anything derived from it. If you or Your Personnel give us feedback or suggestions, you assign to us all rights in that feedback, and we may use it without restriction or payment. Your own data, CBOM and scan results remain yours.</p>
+
+                  <h4>4. Restrictions</h4>
+                  <p>Except as this Agreement expressly allows, you will not, and will not permit or help anyone else to, directly or indirectly:</p>
+                  <ul>
+                    <li>copy, reproduce or duplicate QuarkShield or any part of it, other than the installations the licence allows;</li>
+                    <li>reverse engineer, decompile, disassemble, decrypt, or otherwise try to derive the source code, object code structure, algorithms, scoring models, data formats or protocols of QuarkShield, except to the extent applicable law expressly permits this despite this limitation;</li>
+                    <li>modify, translate, adapt or create derivative works of QuarkShield;</li>
+                    <li>copy, imitate, recreate or reproduce QuarkShield&apos;s user interface, screens, look and feel, workflows, report formats, documentation or feature set, in whole or in substantial part, in any product, service, prototype, specification or design;</li>
+                    <li>use QuarkShield, or any information obtained from it, to design, build, improve, benchmark or market a product or service that competes with QuarkShield, or to train or improve any artificial-intelligence or machine-learning model;</li>
+                    <li>publish or disclose benchmark, performance or comparison results about QuarkShield without our prior written consent;</li>
+                    <li>take screenshots, recordings or copies of QuarkShield for anyone outside your organization, other than your own scan results;</li>
+                    <li>sell, resell, rent, lease, lend, sublicense, distribute, host for others, or otherwise make QuarkShield available to any third party, or share licence keys, enrollment tokens or account credentials;</li>
+                    <li>circumvent, disable or interfere with licence keys, endpoint limits, signatures, security features or other technical protections, or access QuarkShield by any means other than the ones we provide;</li>
+                    <li>remove, obscure or alter any proprietary, copyright, trademark or confidentiality notice;</li>
+                    <li>give access to QuarkShield to any person or organization that competes with us; or</li>
+                    <li>use QuarkShield in breach of any law, or to scan any system you do not own or are not authorized to assess.</li>
+                  </ul>
+
+                  <h4>5. Your Personnel</h4>
+                  <p>You will allow only Your Personnel who need it for the evaluation to access QuarkShield, and you will make sure they know and follow this Agreement. You are responsible for everything Your Personnel do with QuarkShield, and any act or omission by them that would breach this Agreement if done by you is a breach by you. You will tell us promptly if you learn of any unauthorized access, copying or use.</p>
+
+                  <h4>6. Confidentiality</h4>
+                  <p>QuarkShield, its non-public features, documentation, pricing, roadmap and the terms of the pilot are our Confidential Information. You will use it only for the evaluation, protect it with at least the care you use for your own confidential information and never less than reasonable care, and not disclose it to anyone except Your Personnel who need to know and are bound by duties of confidentiality at least as protective as this one. These obligations continue for five years after the evaluation ends, and for trade secrets, for as long as they remain trade secrets.</p>
+
+                  <h4>7. Licence verification</h4>
+                  <p>QuarkShield sends licence and usage metadata (such as licence status, endpoint count and version) to us so that we can enforce endpoint limits and the evaluation period. It does not send your raw scan output unless you enable cloud sync. On reasonable request, you will certify in writing that you are using QuarkShield in line with this Agreement.</p>
+
+                  <h4>8. End of the evaluation</h4>
+                  <p>The licence ends automatically when the evaluation period ends, and we may suspend or end it at once if you breach this Agreement. When it ends you will stop using QuarkShield, uninstall it from every system, and destroy all copies and Confidential Information in your possession, and on request confirm this in writing. To keep using QuarkShield you must subscribe to a paid plan. Sections 3 to 6 and 8 to 13 survive the end of this Agreement.</p>
+
+                  <h4>9. Remedies</h4>
+                  <p>A breach of sections 3, 4, 5 or 6 would cause us irreparable harm for which money damages would not be an adequate remedy. In addition to any other remedy, we are entitled to seek an injunction or other equitable relief to stop or prevent such a breach, without having to post a bond where the law allows. If we bring an action to enforce those sections and prevail, you will pay our reasonable attorneys&apos; fees and costs. The limitation of liability in section 11 does not apply to your breach of those sections.</p>
+
+                  <h4>10. No warranty</h4>
+                  <p>QuarkShield is provided for evaluation &quot;as is&quot; and &quot;as available&quot;, without warranties of any kind, express or implied, including merchantability, fitness for a particular purpose and non-infringement, to the maximum extent permitted by law. It may not detect every cryptographic asset or risk.</p>
+
+                  <h4>11. Limitation of liability</h4>
+                  <p>To the maximum extent permitted by law, we are not liable for any indirect, incidental, special, consequential or punitive damages, or for lost profits, revenue or data, and our total liability arising out of this Agreement is limited to one hundred U.S. dollars (US$100).</p>
+
+                  <h4>12. Export and compliance</h4>
+                  <p>You will comply with all applicable export control and sanctions laws, and will not export, re-export or give access to QuarkShield in breach of them.</p>
+
+                  <h4>13. General</h4>
+                  <p>This Agreement is governed by the laws of the State of Delaware, USA, without regard to its conflict-of-laws rules, and the state and federal courts in Delaware have exclusive jurisdiction, except that we may seek injunctive relief in any court of competent jurisdiction. If any provision is held unenforceable, it will be enforced to the maximum extent permitted and the rest of this Agreement remains in effect. You may not assign this Agreement without our written consent. Our failure to enforce a provision is not a waiver. This Agreement, together with our Terms of Service, is the entire agreement about the evaluation; if they conflict, this Agreement governs. Your use of QuarkShield after the evaluation under a paid subscription is governed by that subscription&apos;s terms.</p>
+
+                  <h4>14. U.S. Government users</h4>
+                  <p>If you are an agency of the U.S. Government, a no-cost evaluation agreement signed by both parties governs where it conflicts with this Agreement, and any term that federal law does not allow a Government agency to accept does not apply to you. QuarkShield is commercial computer software provided with only the rights set out in this Agreement.</p>
+
+                  <h4>15. Record of acceptance</h4>
+                  <p>When you submit a request, we record your name, work email, organization, the version of this Agreement you accepted, and the date, time, IP address and browser of the submission, as evidence of acceptance.</p>
+
+                  <h4>Contact</h4>
+                  <p>FedMitigate LLC · <b>legal@quarkshield.ai</b></p>
                 </>
               )}
 
