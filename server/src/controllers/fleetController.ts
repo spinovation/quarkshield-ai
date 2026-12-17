@@ -9,6 +9,7 @@ import { getTenantAggregates, totalsOf } from '../lib/tenantAggregates';
 import { geoLocateMachine } from '../lib/downloadTracker';
 import { validateProbeTargets, MAX_TARGETS_PER_COMMAND } from '../utils/probeTargets';
 import { classifyPurpose } from '../lib/threatGraph/cryptoPurpose';
+import { isProbeOnlyUpload, supersededBy, tallyMachineRisk } from '../lib/probeUpload';
 import { canonicalizeAlgorithmLabel } from '../lib/algorithmLabel';
 import { loadAgentRelease, upgradeStateFor, cmpAgentVersion, AgentRelease } from '../lib/agentRelease';
 import { withUpgradeState, UPGRADE_IN_FLIGHT_MIN } from '../lib/agentUpgradeState';
@@ -827,11 +828,8 @@ export const ingestTelemetry = async (req: Request, res: Response) => {
       }
     }
     
-    let vulnerableCount = 0;
-    let criticalCount = 0;
-    let highCount = 0;
-    let mediumCount = 0;
-
+    // A probe-only upload adds to what is known about the host; anything else replaces it.
+    const probeOnly = isProbeOnlyUpload(safeAssets);
     const processedAssets: any[] = [];
     // CMVP/FIPS Stage 4: modules the agent observed on the host (absent from agents before 2.3.2).
     const hostModuleReport = sanitizeHostModuleReport(req.body?.crypto_modules);
@@ -933,13 +931,6 @@ export const ingestTelemetry = async (req: Request, res: Response) => {
         explainer = rawAsset.explainer || 'Cryptographic asset detected in host storage.';
       }
 
-      if (isVulnerable) {
-        vulnerableCount++;
-        if (riskLevel === 'critical') criticalCount++;
-        else if (riskLevel === 'high') highCount++;
-        else if (riskLevel === 'medium') mediumCount++;
-      }
-
       processedAssets.push({
         id,
         type: rawAsset.type,
@@ -1025,24 +1016,12 @@ export const ingestTelemetry = async (req: Request, res: Response) => {
       }
       processedAssets.length = 0;
       processedAssets.push(...kept);
-      // Re-tally vulnerability counts from the collapsed set (trust anchors are not vulnerable).
-      vulnerableCount = 0; criticalCount = 0; highCount = 0; mediumCount = 0;
-      for (const a of processedAssets) {
-        if (a.is_vulnerable) {
-          vulnerableCount++;
-          if (a.risk_level === 'critical') criticalCount++;
-          else if (a.risk_level === 'high') highCount++;
-          else if (a.risk_level === 'medium') mediumCount++;
-        }
-      }
     }
 
-    let machineRiskScore = 0;
-    if (processedAssets.length > 0) {
-      machineRiskScore = Math.min(100, (criticalCount * 25) + (highCount * 15) + (mediumCount * 5));
-    }
-    const machineRiskLevel = criticalCount > 0 ? 'critical' : (highCount > 0 ? 'high' : (mediumCount > 0 ? 'medium' : 'secure'));
+    let machine = tallyMachineRisk(processedAssets);
 
+    // A probe-only upload ($18) leaves the stored totals and address alone here; the totals are
+    // worked out from the merged findings below.
     const upsertMachineQuery = `
       INSERT INTO fleet_machines (
         id, token_id, hostname, computer_name, hardware_uuid, os, arch, ip, agent_version, status,
@@ -1056,15 +1035,15 @@ export const ingestTelemetry = async (req: Request, res: Response) => {
         hardware_uuid = COALESCE(NULLIF(EXCLUDED.hardware_uuid, ''), fleet_machines.hardware_uuid),
         os = EXCLUDED.os,
         arch = EXCLUDED.arch,
-        ip = EXCLUDED.ip,
+        ip = CASE WHEN $18 THEN fleet_machines.ip ELSE EXCLUDED.ip END,
         agent_version = EXCLUDED.agent_version,
         status = 'online',
-        risk_level = EXCLUDED.risk_level,
-        quantum_risk_score = EXCLUDED.quantum_risk_score,
-        asset_count = EXCLUDED.asset_count,
-        vulnerable_count = EXCLUDED.vulnerable_count,
-        raw_asset_count = EXCLUDED.raw_asset_count,
-        deduped_cert_count = EXCLUDED.deduped_cert_count,
+        risk_level = CASE WHEN $18 THEN fleet_machines.risk_level ELSE EXCLUDED.risk_level END,
+        quantum_risk_score = CASE WHEN $18 THEN fleet_machines.quantum_risk_score ELSE EXCLUDED.quantum_risk_score END,
+        asset_count = CASE WHEN $18 THEN fleet_machines.asset_count ELSE EXCLUDED.asset_count END,
+        vulnerable_count = CASE WHEN $18 THEN fleet_machines.vulnerable_count ELSE EXCLUDED.vulnerable_count END,
+        raw_asset_count = CASE WHEN $18 THEN fleet_machines.raw_asset_count ELSE EXCLUDED.raw_asset_count END,
+        deduped_cert_count = CASE WHEN $18 THEN fleet_machines.deduped_cert_count ELSE EXCLUDED.deduped_cert_count END,
         last_seen = CURRENT_TIMESTAMP,
         last_sync = CURRENT_TIMESTAMP,
         tenant_name = COALESCE(NULLIF(EXCLUDED.tenant_name, ''), fleet_machines.tenant_name, $14),
@@ -1081,14 +1060,15 @@ export const ingestTelemetry = async (req: Request, res: Response) => {
       arch || 'x86_64',
       ip || req.ip || '127.0.0.1',
       agent_version || '2.1.0',
-      machineRiskLevel,
-      machineRiskScore,
-      processedAssets.length,
-      vulnerableCount,
+      machine.riskLevel,
+      machine.riskScore,
+      machine.total,
+      machine.vulnerable,
       assignedTenant,
       assignedLicense,
       rawAssetCount,
-      dedupedCertCount
+      dedupedCertCount,
+      probeOnly
     ]);
 
     if (tokenRow.id) {
@@ -1099,7 +1079,8 @@ export const ingestTelemetry = async (req: Request, res: Response) => {
     // report the upsert's tenant guard refused cannot land on another tenant's machine row.
     // An agent that sends no report (older than 2.3.2) clears it: a stale list must not outlive
     // the scan it came from.
-    await pool.query('UPDATE fleet_machines SET crypto_modules = $1 WHERE id = $2 AND token_id IS NOT DISTINCT FROM $3',
+    // A probe is not a scan, so one without a report clears nothing.
+    if (hostModuleReport || !probeOnly) await pool.query('UPDATE fleet_machines SET crypto_modules = $1 WHERE id = $2 AND token_id IS NOT DISTINCT FROM $3',
       [hostModuleReport ? JSON.stringify(hostModuleReport) : null, machineId, tokenRow.id]);
 
     // BILL-7: record + geolocate the machine's PUBLIC egress IP (from Cloudflare
@@ -1110,22 +1091,30 @@ export const ingestTelemetry = async (req: Request, res: Response) => {
     // Capture the previous asset fingerprints BEFORE replacing them, so we can
     // record what changed since the last scan (DEF-36 drift detection).
     const prevAssetsRes = await pool.query(
-      "SELECT name, algorithm, COALESCE(path,'') AS path, is_vulnerable FROM assets WHERE machine_id = $1",
+      "SELECT type, name, algorithm, COALESCE(path,'') AS path, is_vulnerable FROM assets WHERE machine_id = $1",
       [machineId]
     );
     const fp = (name: string, algo: string, path: string) => `${name}|${algo}|${path}`;
     const prevMap = new Map<string, boolean>();
-    for (const r of prevAssetsRes.rows) prevMap.set(fp(r.name, r.algorithm, r.path || ''), r.is_vulnerable);
-    const hadBaseline = prevMap.size > 0; // don't emit "added" drift for the first-ever scan
+    // Only findings this upload replaces can show up as removed.
+    const isReplaced = probeOnly ? supersededBy(processedAssets) : () => true;
+    for (const r of prevAssetsRes.rows) if (isReplaced(r)) prevMap.set(fp(r.name, r.algorithm, r.path || ''), r.is_vulnerable);
+    const hadBaseline = prevAssetsRes.rows.length > 0; // don't emit "added" drift for the first-ever scan
 
-    // Purge previous scan findings for this machine to keep ONLY the latest sync data.
+    // Purge previous scan findings for this machine to keep ONLY the latest sync data
+    // (for a probe-only upload, just the earlier readings of the same endpoints).
     // Done in ONE transaction with the inserts so a concurrent sync (agent retry +
     // scheduled pull) cannot interleave and leave a half inventory.
     const txn = await pool.connect();
     try {
     await txn.query('BEGIN');
     await txn.query('SELECT 1 FROM fleet_machines WHERE id = $1 FOR UPDATE', [machineId]);
-    await txn.query('DELETE FROM assets WHERE machine_id = $1', [machineId]);
+    if (probeOnly) {
+      const stored = await txn.query('SELECT id, type, path FROM assets WHERE machine_id = $1', [machineId]);
+      await txn.query('DELETE FROM assets WHERE id = ANY($1)', [stored.rows.filter(isReplaced).map(r => r.id)]);
+    } else {
+      await txn.query('DELETE FROM assets WHERE machine_id = $1', [machineId]);
+    }
 
     const assetQuery = `
       INSERT INTO assets (
@@ -1175,6 +1164,16 @@ export const ingestTelemetry = async (req: Request, res: Response) => {
         a.module_detail ? a.module_evidence : null,
         a.module_detail ? JSON.stringify(a.module_detail) : null
       ]);
+    }
+    if (probeOnly) {
+      machine = tallyMachineRisk(
+        (await txn.query('SELECT is_vulnerable, risk_level FROM assets WHERE machine_id = $1', [machineId])).rows);
+      // raw_asset_count moves with the total, keeping the number folded by the last scan.
+      await txn.query(
+        `UPDATE fleet_machines SET risk_level = $2, quantum_risk_score = $3, vulnerable_count = $4,
+                raw_asset_count = raw_asset_count + $5 - asset_count, asset_count = $5
+          WHERE id = $1`,
+        [machineId, machine.riskLevel, machine.riskScore, machine.vulnerable, machine.total]);
     }
     await txn.query('COMMIT');
     } catch (txErr) {
@@ -1284,7 +1283,7 @@ export const ingestTelemetry = async (req: Request, res: Response) => {
         tenant: assignedTenant,
         machineId,
         hostname: cleanHost,
-        riskScore: machineRiskScore,
+        riskScore: machine.riskScore,
         newVulnerable,
       }).catch(() => {});
     } catch (driftErr) {
@@ -1356,10 +1355,10 @@ export const ingestTelemetry = async (req: Request, res: Response) => {
       machineId,
       hostname,
       computerName: cleanComp,
-      quantumRiskScore: machineRiskScore,
-      riskLevel: machineRiskLevel,
+      quantumRiskScore: machine.riskScore,
+      riskLevel: machine.riskLevel,
       processedCount: processedAssets.length,
-      vulnerableCount
+      vulnerableCount: machine.vulnerable
     });
 
   } catch (err: any) {
