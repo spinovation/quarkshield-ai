@@ -594,17 +594,24 @@ func AuditConfigFile(fileName string, content string) ConfigAuditResult {
 						LineContent: line,
 						Issue:       "Symmetric cipher AES-128 weakened by Grover's Algorithm (effective security halved to 64 bits).",
 						RiskLevel:   "high",
-						Fix:         "Upgrade to AES-256 ciphers (e.g. TLS_AES_256_GCM_SHA384) to preserve 128-bit quantum resistance under CNSA 2.0.",
+						Fix:         "Use AES-256 suites (e.g. ECDHE-ECDSA-AES256-GCM-SHA384) to preserve 128-bit quantum resistance under CNSA 2.0. TLS 1.3 suites are set with ssl_conf_command Ciphersuites.",
 					})
 				}
-				if !strings.Contains(line, "X25519MLKEM768") && !strings.Contains(line, "Kyber") {
+			}
+
+			// Key-exchange groups are set by ssl_ecdh_curve, never by ssl_ciphers.
+			// When it is absent (or "auto") nginx uses OpenSSL's defaults, which the
+			// file cannot tell us; the live TLS probe measures that case.
+			if strings.HasPrefix(line, "ssl_ecdh_curve") {
+				groups := strings.ToUpper(strings.Trim(strings.TrimSpace(strings.TrimPrefix(line, "ssl_ecdh_curve")), "\"'; "))
+				if groups != "AUTO" && !strings.Contains(groups, "MLKEM") && !strings.Contains(groups, "KYBER") {
 					isVulnerable = true
 					violations = append(violations, LineViolation{
 						LineNumber:  lineNum,
 						LineContent: line,
-						Issue:       "No Post-Quantum key exchange curves (ML-KEM / Kyber) enabled: Active Harvest Now, Decrypt Later (HNDL) risk.",
+						Issue:       "ssl_ecdh_curve lists only classical key-exchange groups: Active Harvest Now, Decrypt Later (HNDL) risk.",
 						RiskLevel:   "medium",
-						Fix:         "Prepend PQ hybrid curves (e.g. X25519+MLKEM768) to protect recorded traffic from retrospective decryption.",
+						Fix:         "With OpenSSL 3.5 or later, use: ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1; (older OpenSSL rejects the group name and nginx will not start).",
 					})
 				}
 			}

@@ -279,7 +279,7 @@ func auditOpenSshPackage() (AuditResult, bool) {
 		res.CodeSnippet = res.Recommendation
 		res.RemediationSteps = []string{
 			"Upgrade OpenSSH to version 9.8p1 or newer.",
-			"Add 'KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com' to ~/.ssh/config.",
+			"Current OpenSSH offers hybrid post-quantum key exchange by default; remove any older KexAlgorithms line that overrides it.",
 			"Deprecate RSA and DSA host keys in /etc/ssh/sshd_config.",
 		}
 		res.Explainer = "OpenSSH versions prior to 9.8 suffer from regreSSHion (CVE-2024-6387) and do not enable post-quantum ML-KEM key exchange by default."
