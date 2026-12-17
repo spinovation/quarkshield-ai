@@ -397,14 +397,19 @@ body.qs-body { background: #F6F7F9; }
 .qs-site .chip .tick svg { color: #FFFFFF; }
 
 /* ---------- Responsive ---------- */
-@media (max-width: 1080px) {
+/* Full nav needs ~1230px at default spacing; tighten spacing first, then switch to the menu button
+   before anything can spill past the right edge. */
+@media (max-width: 1260px) {
+  .qs-header-inner { gap: 24px; }
   .qs-nav { gap: 18px; }
-  .qs-signin { display: none; }
+  .qs-header-actions { gap: 16px; }
 }
-@media (max-width: 900px) {
+@media (max-width: 1160px) {
   .qs-nav { display: none; }
   .qs-signin { display: none; }
   .qs-menu-btn { display: inline-flex; }
+}
+@media (max-width: 900px) {
   .qs-site .price-grid, .qs-site .dl-grid { grid-template-columns: 1fr; }
   .qs-site .price-card.featured { order: -1; margin-top: 12px; }
   .qs-site .price-grid { display: flex; flex-direction: column; }
