@@ -196,8 +196,15 @@ body.qs-body { background: #F6F7F9; }
 
 /* ---------- Hero ---------- */
 .qs-hero { padding-block: 56px 48px; }
-.qs-hero-head { display: flex; flex-wrap: wrap; gap: 40px 64px; align-items: flex-end; }
-.qs-hero-head h1 { flex: 999 1 560px; min-width: 0; }
+.qs-hero-head { display: flex; flex-wrap: wrap; gap: 40px 64px; align-items: flex-start; }
+.qs-hero-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 32px; }
+.qs-hero-main h1 { margin: 0; }
+.qs-hero-main .qs-tsm { max-width: 560px; }
+@media (max-width: 1000px) {
+  .qs-hero-main { display: contents; }
+  .qs-hero-main h1 { flex: 1 1 100%; }
+  .qs-hero-main .qs-tsm { order: 2; flex: 1 1 100%; max-width: none; }
+}
 .qs-hero-head h1 span { color: var(--qs-ink-2); }
 .qs-hero-side { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
 .qs-hero-side p { margin: 0; font-size: 18px; line-height: 1.55; color: var(--qs-body); }

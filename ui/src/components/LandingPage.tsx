@@ -1184,9 +1184,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
           {/* ===================== HERO ===================== */}
           <section className="qs-wrap qs-hero" id="platform">
             <div className="qs-hero-head">
-              <h1>
-                Know where your cryptography is. <span>Know what breaks when quantum arrives.</span>
-              </h1>
+              <div className="qs-hero-main">
+                <h1>
+                  Know where your cryptography is. <span>Know what breaks when quantum arrives.</span>
+                </h1>
+                <a className="qs-tsm" href="https://www.tradewindai.com" target="_blank" rel="noopener">
+                  <img src="/tsm-awardable-badge.png" width="56" height="56" alt="" />
+                  <span>
+                    <b>Awardable</b> on the Tradewinds Solutions Marketplace, from the Department of War&apos;s Chief Digital and AI Office.
+                    <span className="qs-tsm-go">View on Tradewinds <span aria-hidden="true">→</span> <span className="qs-tsm-note">(government login)</span></span>
+                  </span>
+                </a>
+              </div>
               <div className="qs-hero-side">
                 <p>
                   QuarkShield finds the cryptography across your servers, endpoints, certificates and cloud keys, flags what a quantum computer could break, and turns it into a migration plan your teams can execute.
@@ -1195,13 +1204,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                   <a className="qs-btn qs-btn-secondary" href="#probe">Test one of your endpoints</a>
                   <a className="qs-link" href="#how">How it works →</a>
                 </div>
-                <a className="qs-tsm" href="https://www.tradewindai.com" target="_blank" rel="noopener">
-                  <img src="/tsm-awardable-badge.png" width="56" height="56" alt="" />
-                  <span>
-                    <b>Awardable</b> on the Tradewinds Solutions Marketplace, from the Department of War&apos;s Chief Digital and AI Office.
-                    <span className="qs-tsm-go">View on Tradewinds <span aria-hidden="true">→</span> <span className="qs-tsm-note">(government login)</span></span>
-                  </span>
-                </a>
               </div>
             </div>
 
