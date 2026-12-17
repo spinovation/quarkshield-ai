@@ -9,10 +9,10 @@ import { getTenantAggregates, totalsOf } from '../lib/tenantAggregates';
 import { geoLocateMachine } from '../lib/downloadTracker';
 import { validateProbeTargets, MAX_TARGETS_PER_COMMAND } from '../utils/probeTargets';
 import { classifyPurpose } from '../lib/threatGraph/cryptoPurpose';
+import { isProbeOnlyUpload, supersededBy, tallyMachineRisk } from '../lib/probeUpload';
 import { canonicalizeAlgorithmLabel } from '../lib/algorithmLabel';
 import { loadAgentRelease, upgradeStateFor, cmpAgentVersion, AgentRelease } from '../lib/agentRelease';
 import { withUpgradeState, UPGRADE_IN_FLIGHT_MIN } from '../lib/agentUpgradeState';
-import { isProbeOnlyUpload, supersededBy, tallyMachineRisk } from '../lib/probeUpload';
 
 // A machine's effective group: explicit override, else its enrollment token tag, else Default.
 // Requires the query to alias fleet_machines as m and LEFT JOIN fleet_tokens as t.
