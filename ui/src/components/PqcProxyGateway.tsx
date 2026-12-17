@@ -2,8 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { 
   Network, 
   ShieldCheck, 
-  Play, 
-  Square, 
   Trash2, 
   Activity, 
   Check, 
@@ -26,10 +24,8 @@ interface ProxyInstance {
   listen_port: number;
   upstream_url: string;
   tls_curve: string;
-  status: 'running' | 'stopped' | 'error';
+  status: 'planned' | 'deployed';
   handshake_count: number;
-  active_connections: number;
-  cert_expiry?: string;
   last_active_at?: string;
 }
 
@@ -88,7 +84,7 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
 
   const handleToggle = async (id: string, currentStatus: string) => {
     try {
-      const newStatus = currentStatus === 'running' ? 'stopped' : 'running';
+      const newStatus = currentStatus === 'deployed' ? 'planned' : 'deployed';
       const res = await fetch(`/api/proxy/instances/${id}/state`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -152,8 +148,8 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const totalHandshakes = proxies.reduce((acc, p) => acc + (p.handshake_count || 0), 0);
-  const runningCount = proxies.filter(p => p.status === 'running').length;
+  const totalChecks = proxies.reduce((acc, p) => acc + (p.handshake_count || 0), 0);
+  const deployedCount = proxies.filter(p => p.status === 'deployed').length;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -172,7 +168,7 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
               </span>
             </div>
             <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.86rem', maxWidth: '850px', lineHeight: 1.5 }}>
-              A transparent inline network gateway upgrading legacy client-server application traffic to post-quantum hybrid ciphers (<strong>X25519MLKEM768</strong> / curve <code>0x11ec</code>). Terminates hybrid TLS 1.3 at the ingress perimeter and forwards traffic to legacy backends with <strong>zero changes to your application codebase</strong>.
+              Configuration for a reverse proxy that adds post-quantum hybrid key exchange in front of an existing application (<strong>X25519MLKEM768</strong> / curve <code>0x11ec</code>). You deploy it on your own NGINX or Envoy server; QuarkShield does not run the proxy. Your application code does not change.
             </p>
           </div>
 
@@ -191,7 +187,7 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
                   cursor: 'pointer'
                 }}
               >
-                Active Gateways
+                Gateways
               </button>
               <button
                 onClick={() => setActiveSubTab('templates')}
@@ -215,7 +211,7 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
               className="btn btn-primary"
               style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem', padding: '0.55rem 1rem' }}
             >
-              <Plus size={15} /> Deploy Gateway
+              <Plus size={15} /> Add Gateway
             </button>
           </div>
         </div>
@@ -227,39 +223,28 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
             <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.05em' }}>
-                Active Proxies
+                Marked as Deployed
               </div>
               <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#ffffff', marginTop: '0.35rem' }}>
-                {runningCount} <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 500 }}>/ {proxies.length}</span>
+                {deployedCount} <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 500 }}>/ {proxies.length}</span>
               </div>
               <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
-                Inline TLS termination gateways
+                Reported by your team, not measured
               </div>
             </div>
 
             <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid rgba(0, 242, 254, 0.25)' }}>
               <div style={{ fontSize: '0.75rem', color: 'var(--accent-cyan)', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.05em' }}>
-                Hybrid Handshakes Negotiated
+                Upstream Checks Run
               </div>
               <div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--accent-cyan)', marginTop: '0.35rem' }}>
-                {totalHandshakes.toLocaleString()}
+                {totalChecks.toLocaleString()}
               </div>
               <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
-                X25519MLKEM768 key exchanges
+                Connection tests from this console
               </div>
             </div>
 
-            <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid rgba(16, 185, 129, 0.25)' }}>
-              <div style={{ fontSize: '0.75rem', color: '#34d399', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.05em' }}>
-                HNDL Threat Shielded
-              </div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#10b981', marginTop: '0.35rem' }}>
-                100%
-              </div>
-              <div style={{ fontSize: '0.76rem', color: '#6ee7b7', marginTop: '0.3rem' }}>
-                Eavesdropping adversaries blocked
-              </div>
-            </div>
           </div>
 
           {/* Gateways Grid */}
@@ -276,11 +261,11 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
                       fontWeight: 700,
                       padding: '0.2rem 0.55rem',
                       borderRadius: '12px',
-                      background: p.status === 'running' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(148, 163, 184, 0.15)',
-                      color: p.status === 'running' ? '#34d399' : '#94a3b8',
-                      border: `1px solid ${p.status === 'running' ? 'rgba(16, 185, 129, 0.3)' : 'rgba(148, 163, 184, 0.3)'}`
+                      background: p.status === 'deployed' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(148, 163, 184, 0.15)',
+                      color: p.status === 'deployed' ? '#34d399' : '#94a3b8',
+                      border: `1px solid ${p.status === 'deployed' ? 'rgba(16, 185, 129, 0.3)' : 'rgba(148, 163, 184, 0.3)'}`
                     }}>
-                      <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: p.status === 'running' ? '#10b981' : '#94a3b8' }} />
+                      <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: p.status === 'deployed' ? '#10b981' : '#94a3b8' }} />
                       {p.status.toUpperCase()}
                     </span>
 
@@ -301,7 +286,7 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
                     </div>
                     <ArrowRight size={14} color="var(--accent-cyan)" />
                     <div style={{ background: 'rgba(0, 242, 254, 0.15)', padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid rgba(0, 242, 254, 0.3)', color: '#ffffff', fontWeight: 600, fontSize: '0.7rem' }}>
-                      QuarkShield Proxy
+                      Your Proxy
                     </div>
                     <ArrowRight size={14} color="var(--text-muted)" />
                     <div style={{ textAlign: 'center', maxWidth: '110px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -311,8 +296,7 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                    <div>Handshakes: <strong style={{ color: '#ffffff' }}>{p.handshake_count}</strong></div>
-                    <div>Active Conns: <strong style={{ color: '#ffffff' }}>{p.active_connections}</strong></div>
+                    <div>Upstream checks: <strong style={{ color: '#ffffff' }}>{p.handshake_count}</strong></div>
                   </div>
                 </div>
 
@@ -322,16 +306,16 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
                     className="btn btn-secondary"
                     style={{ flex: 1, fontSize: '0.78rem', padding: '0.45rem', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.35rem' }}
                   >
-                    <Zap size={13} color="var(--accent-cyan)" /> Test Handshake
+                    <Zap size={13} color="var(--accent-cyan)" /> Check Upstream
                   </button>
 
                   <button
                     onClick={() => handleToggle(p.id, p.status)}
                     className="btn btn-secondary"
-                    style={{ fontSize: '0.78rem', padding: '0.45rem 0.65rem', color: p.status === 'running' ? '#f59e0b' : '#10b981' }}
-                    title={p.status === 'running' ? 'Pause Gateway' : 'Start Gateway'}
+                    style={{ fontSize: '0.78rem', padding: '0.45rem 0.65rem', color: p.status === 'deployed' ? '#f59e0b' : '#10b981' }}
+                    title={p.status === 'deployed' ? 'Mark as planned' : 'Mark as deployed'}
                   >
-                    {p.status === 'running' ? <Square size={13} /> : <Play size={13} />}
+                    {p.status === 'deployed' ? <RefreshCw size={13} /> : <Check size={13} />}
                   </button>
 
                   <button
@@ -356,37 +340,32 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
             }}>
               <div className="glass-panel" style={{ width: '500px', padding: '2rem', border: '1px solid var(--accent-cyan)' }}>
                 <h3 style={{ margin: '0 0 1rem 0', color: '#ffffff', fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Zap size={18} color="var(--accent-cyan)" /> Hybrid TLS 1.3 Handshake Result
+                  <Zap size={18} color="var(--accent-cyan)" /> Upstream Check Result
                 </h3>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.85rem' }}>
-                  <div style={{ background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.3)', padding: '0.75rem', borderRadius: '6px', color: '#34d399', fontWeight: 600 }}>
-                    ✅ Handshake Succeeded in {diagnosticResult.handshakeLatencyMs}ms (1-RTT)
-                  </div>
+                  <p style={{ margin: 0, color: '#ffffff', lineHeight: 1.5 }}>{diagnosticResult.message}</p>
 
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
-                    <tbody>
-                      <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                        <td style={{ padding: '6px 0', color: 'var(--text-muted)' }}>Protocol</td>
-                        <td style={{ padding: '6px 0', color: '#ffffff', fontWeight: 600, textAlign: 'right' }}>{diagnosticResult.negotiatedProtocol}</td>
-                      </tr>
-                      <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                        <td style={{ padding: '6px 0', color: 'var(--text-muted)' }}>Key Exchange Curve</td>
-                        <td style={{ padding: '6px 0', color: 'var(--accent-cyan)', fontWeight: 700, textAlign: 'right' }}>{diagnosticResult.keyExchange}</td>
-                      </tr>
-                      <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                        <td style={{ padding: '6px 0', color: 'var(--text-muted)' }}>AEAD Cipher</td>
-                        <td style={{ padding: '6px 0', color: '#ffffff', fontWeight: 600, textAlign: 'right' }}>{diagnosticResult.cipherSuite}</td>
-                      </tr>
-                      <tr>
-                        <td style={{ padding: '6px 0', color: 'var(--text-muted)' }}>Forward Secrecy</td>
-                        <td style={{ padding: '6px 0', color: '#10b981', fontWeight: 600, textAlign: 'right' }}>{diagnosticResult.forwardSecrecy}</td>
-                      </tr>
-                    </tbody>
-                  </table>
+                  {diagnosticResult.reachable && (
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+                      <tbody>
+                        {([
+                          ['Protocol', diagnosticResult.negotiatedProtocol],
+                          ['Key exchange group', diagnosticResult.negotiatedGroup],
+                          ['Cipher', diagnosticResult.cipherSuite],
+                          ['Response time', `${diagnosticResult.latencyMs} ms`],
+                        ] as const).map(([label, value]) => (
+                          <tr key={label} style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                            <td style={{ padding: '6px 0', color: 'var(--text-muted)' }}>{label}</td>
+                            <td style={{ padding: '6px 0', color: '#ffffff', fontWeight: 600, textAlign: 'right' }}>{value || 'Not reported'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
 
                   <p style={{ margin: '0.5rem 0 0 0', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
-                    {diagnosticResult.quantumResilience}
+                    This checks the application behind the proxy. To confirm hybrid key exchange for your users, run a TLS probe against the proxy's own address after you deploy it.
                   </p>
                 </div>
 
@@ -409,7 +388,7 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
                 Transparent Sidecar &amp; Ingress Configurations
               </h3>
               <p style={{ margin: '0.2rem 0 0 0', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
-                Drop these configurations directly into your production ingress cluster to terminate post-quantum hybrid TLS.
+                Starting points to adapt and test before production. NGINX needs OpenSSL 3.5 or later.
               </p>
             </div>
 
@@ -471,10 +450,10 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
         }}>
           <div className="glass-panel" style={{ width: '500px', padding: '2rem', border: '1px solid rgba(0, 242, 254, 0.4)' }}>
             <h3 style={{ margin: '0 0 0.5rem 0', color: '#ffffff', fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Plus size={18} color="var(--accent-cyan)" /> Deploy PQC Proxy Gateway
+              <Plus size={18} color="var(--accent-cyan)" /> Add PQC Proxy Gateway
             </h3>
             <p style={{ margin: '0 0 1.5rem 0', color: 'var(--text-secondary)', fontSize: '0.84rem' }}>
-              Configure a transparent reverse proxy listener that negotiates post-quantum hybrid TLS 1.3 and forwards to your internal server.
+              Records a planned gateway. Use Deployment Templates to get the configuration to run on your own server.
             </p>
 
             <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -541,7 +520,7 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
                   Cancel
                 </button>
                 <button type="submit" className="btn btn-primary">
-                  Deploy Proxy Gateway
+                  Save Gateway
                 </button>
               </div>
             </form>

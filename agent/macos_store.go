@@ -271,7 +271,7 @@ func AuditMacOSTLSConfig() []AuditResult {
 						RiskLevel:      "critical",
 						Status:         "Quantum Vulnerable",
 						Description:    fmt.Sprintf("macOS SSH configuration (%s:%d) enables obsolete cipher/KEX suite: '%s'", cfgPath, lineNum+1, trimmed),
-						Recommendation: "Enforce modern Post-Quantum Hybrid KEX (e.g., sntrup761x25519-sha512@openssh.com or mlkem768x25519-sha512) and AES-256-GCM.",
+						Recommendation: "Enforce modern Post-Quantum Hybrid KEX (e.g., sntrup761x25519-sha512@openssh.com or mlkem768x25519-sha256) and AES-256-GCM.",
 						RemediationSteps: []string{
 							fmt.Sprintf("Edit %s: remove legacy algorithms from '%s'", cfgPath, strings.Fields(trimmed)[0]),
 							"Add post-quantum hybrid KEX: KexAlgorithms sntrup761x25519-sha512@openssh.com,curve25519-sha256",

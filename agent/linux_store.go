@@ -336,7 +336,7 @@ func AuditLinuxTLSConfig() []AuditResult {
 						RiskLevel:      "critical",
 						Status:         "Quantum Vulnerable",
 						Description:    fmt.Sprintf("Linux SSH daemon config (%s:%d) enables obsolete cipher/KEX suite: '%s'", sshdPath, lineNum+1, trimmed),
-						Recommendation: "Enforce modern Post-Quantum Hybrid KEX (e.g., sntrup761x25519-sha512@openssh.com or mlkem768x25519-sha512) and AES-256-GCM.",
+						Recommendation: "Enforce modern Post-Quantum Hybrid KEX (e.g., sntrup761x25519-sha512@openssh.com or mlkem768x25519-sha256) and AES-256-GCM.",
 						RemediationSteps: []string{
 							fmt.Sprintf("Edit %s: remove legacy algorithms from '%s'", sshdPath, strings.Fields(trimmed)[0]),
 							"Add post-quantum hybrid KEX: KexAlgorithms sntrup761x25519-sha512@openssh.com,curve25519-sha256",
@@ -433,7 +433,7 @@ func AuditLinuxTLSConfig() []AuditResult {
 						RiskLevel:      "high",
 						Status:         "Quantum Vulnerable",
 						Description:    fmt.Sprintf("Linux SSH client config (%s:%d) permits outbound connection via deprecated cipher/KEX: '%s'", sshClientPath, lineNum+1, trimmed),
-						Recommendation: "Update client SSH configuration to prefer hybrid post-quantum key exchange (sntrup761x25519-sha512@openssh.com or mlkem768x25519-sha512).",
+						Recommendation: "Update client SSH configuration to prefer hybrid post-quantum key exchange (sntrup761x25519-sha512@openssh.com or mlkem768x25519-sha256).",
 						RemediationSteps: []string{
 							fmt.Sprintf("Edit %s: remove legacy algorithms from '%s'", sshClientPath, strings.Fields(trimmed)[0]),
 							"Add post-quantum hybrid KEX: KexAlgorithms sntrup761x25519-sha512@openssh.com,curve25519-sha256",
