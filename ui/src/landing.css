@@ -127,8 +127,32 @@ body.qs-body { background: #F6F7F9; }
 .qs-tag { display: inline-flex; align-items: center; font-family: var(--qs-mono); font-size: 12px; font-weight: 500; letter-spacing: 0.04em; color: var(--qs-ink); border: 1px solid var(--qs-line); border-radius: var(--qs-radius-tag); padding: 3px 8px; margin-left: 8px; background: var(--qs-surface); }
 
 /* ---------- Announcement + header ---------- */
-.qs-announce { display: block; background: var(--qs-signal); color: var(--qs-ink) !important; text-decoration: none; font-size: 14px; font-weight: 500; text-align: center; padding: 11px 20px; }
-.qs-announce:hover { text-decoration: underline; }
+.qs-announce { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 20px; background: var(--qs-signal); color: var(--qs-code) !important; text-decoration: none; font-size: 16px; line-height: 1.4; text-align: center; padding: 12px 20px; }
+.qs-announce b { font-weight: 700; }
+.qs-announce-sub { font-weight: 500; }
+.qs-announce-cta { flex: none; display: inline-flex; align-items: center; gap: 6px; background: var(--qs-code); color: #fff; font-size: 15px; font-weight: 700; border-radius: 999px; padding: 7px 16px; transition: background 0.15s; }
+.qs-announce:hover .qs-announce-cta { background: var(--qs-ink-2); }
+.qs-announce:hover .qs-announce-text b { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Hero offer card (Pathfinder Pilot) */
+.qs-offer { margin-top: 48px; display: grid; grid-template-columns: minmax(240px, 0.8fr) 1.6fr; background: var(--qs-code); color: var(--qs-code-text); border-radius: var(--qs-radius-card); overflow: hidden; }
+.qs-offer-value { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 36px 32px; border-right: 1px solid rgba(255,255,255,0.12); }
+.qs-offer-amount { font-family: var(--qs-display); font-size: clamp(56px, 7vw, 88px); font-weight: 700; line-height: 1; letter-spacing: -0.03em; color: var(--qs-signal); font-variant-numeric: tabular-nums; }
+.qs-offer-free { font-family: var(--qs-display); font-size: 22px; font-weight: 600; color: #fff; text-transform: uppercase; letter-spacing: 0.06em; }
+.qs-offer-math { margin-top: 10px; font-family: var(--qs-mono); font-size: 13px; color: var(--qs-code-muted); }
+.qs-offer-body { padding: 36px 40px; display: flex; flex-direction: column; gap: 14px; }
+.qs-offer-kicker { margin: 0; font-family: var(--qs-mono); font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--qs-mint); }
+.qs-site .qs-offer h2 { margin: 0; color: #fff; font-size: clamp(24px, 2.6vw, 34px); line-height: 1.2; letter-spacing: -0.01em; }
+.qs-offer-body p:not(.qs-offer-kicker) { margin: 0; font-size: 17px; line-height: 1.55; color: var(--qs-code-text); }
+.qs-offer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 6px; }
+.qs-offer + .qs-console { margin-top: 32px; }
+@media (max-width: 760px) {
+  .qs-offer { grid-template-columns: 1fr; margin-top: 36px; }
+  .qs-offer-value { border-right: 0; border-bottom: 1px solid rgba(255,255,255,0.12); padding: 28px 24px; }
+  .qs-offer-body { padding: 28px 24px; }
+  .qs-announce { font-size: 15px; padding: 12px 16px; }
+  .qs-announce-sub { display: block; }
+}
 .qs-header { position: sticky; top: 0; z-index: 50; background: var(--qs-surface); border-bottom: 1px solid var(--qs-line); }
 .qs-header-inner { display: flex; align-items: center; gap: 32px; min-height: 68px; }
 .qs-logo { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--qs-ink) !important; flex: none; }
