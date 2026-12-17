@@ -221,7 +221,7 @@ openssl s_client -connect ` + target + ` -servername ` + host + ` -showcerts`,
 				"Enforce TLS_AES_256_GCM_SHA384 in server cipher suite preferences.",
 				"Deprecate 128-bit ciphers across TLS 1.3 and TLS 1.2 configurations.",
 			},
-			CodeSnippet:          `# Mandate 256-bit AES in Nginx:\nssl_ciphers 'TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256';`,
+			CodeSnippet:          "# Mandate 256-bit encryption for TLS 1.3 in Nginx:\nssl_conf_command Ciphersuites TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256;",
 			Explainer:            "Grover's quadratic speedup reduces 128-bit keys to 64 bits of security, making brute-force feasible on large quantum hardware.",
 			ComplianceViolations: []string{"NSA CNSA 2.0"},
 		})
