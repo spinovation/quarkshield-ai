@@ -1067,9 +1067,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
     <div className="qs-site">
       <a className="qs-skip" href="#main">Skip to content</a>
 
-      <a className="qs-announce" href="/pilot">
-        Pathfinder Pilot: 25 endpoints free for six months, worth {PILOT_VALUE}. First {PILOT_SEATS} organizations, apply by {PILOT_APPLY_BY}. Apply →
-      </a>
+      {sitePage !== 'pilot' && (
+        <a className="qs-announce" href="/pilot">
+          <span className="qs-announce-text">
+            <b>Find every quantum-vulnerable key in your fleet, free through June 2027.</b>{' '}
+            <span className="qs-announce-sub">First {PILOT_SEATS} organizations, apply by {PILOT_APPLY_BY}.</span>
+          </span>
+          <span className="qs-announce-cta">Reserve a seat <span aria-hidden="true">→</span></span>
+        </a>
+      )}
 
       {/* ===================== HEADER ===================== */}
       <header className="qs-header">
@@ -1198,6 +1204,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                 </a>
               </div>
             </div>
+
+            <aside className="qs-offer" aria-labelledby="qs-offer-title">
+              <div className="qs-offer-value">
+                <span className="qs-offer-amount">{PILOT_VALUE}</span>
+                <span className="qs-offer-free">yours free</span>
+                <span className="qs-offer-math">25 endpoints · 6 months · {PILOT_MONTHLY}/mo</span>
+              </div>
+              <div className="qs-offer-body">
+                <p className="qs-offer-kicker">Pathfinder Pilot · first {PILOT_SEATS} organizations</p>
+                <h2 id="qs-offer-title">Find every quantum-vulnerable key in your fleet, free through June 2027.</h2>
+                <p>The Pathfinder Pilot: 25 endpoints, a full CBOM and an executive readout. First {PILOT_SEATS} organizations, apply by {PILOT_APPLY_BY}.</p>
+                <div className="qs-offer-actions">
+                  <button type="button" className="qs-btn qs-btn-signal" onClick={() => openAssessmentModal('Pathfinder Pilot (25 endpoints)')}>Reserve a seat <span aria-hidden="true">→</span></button>
+                  <a className="qs-link qs-link-light" href="/pilot">See what&apos;s included</a>
+                </div>
+              </div>
+            </aside>
 
             <div className="qs-console" aria-label="Sample QuarkShield console view">
               <div className="qs-console-bar">
