@@ -119,6 +119,9 @@ type FleetPayload struct {
 	Assets       []AuditResult `json:"assets"`
 	// CMVP/FIPS Stage 4: cryptographic modules observed on this host (identity only).
 	CryptoModules *HostModuleReport `json:"crypto_modules,omitempty"`
+	// Certificates in service folders and the web servers using them. Nil for a
+	// probe-only upload, which must not replace what is known about the host.
+	CertInventory *CertInventory `json:"certificate_inventory,omitempty"`
 }
 
 // SendFleetTelemetry sends scan findings to the centralized QuarkShield.AI endpoint
@@ -153,6 +156,7 @@ func SendFleetTelemetry(serverURL string, token string, hostname string, osName 
 
 	payloadObj := FleetPayload{
 		CryptoModules: &moduleReport,
+		CertInventory: certInventoryFor(assets),
 		Hostname:      hostname,
 		ComputerName:  compName,
 		HardwareUUID:  hwUUID,

@@ -5,7 +5,9 @@ import { isSuperRole, superNeedsGrant, denySupportAccess } from '../middleware/a
 import { buildPkiForest } from '../lib/pkiFleetHierarchy';
 import { rowsToPkiCerts, PkiCertRow, PkiSightingRow } from '../lib/pkiCertRows';
 import { summarizeChainSignatures, ChainCert } from '../lib/certSignature';
-import { buildProbeCertRows } from '../lib/pkiProbeIngest';
+import { buildProbeCertRows, probeInventoryRows } from '../lib/pkiProbeIngest';
+import { normTenant } from '../lib/certInventory';
+import { withInventoryLock, upsertCerts, upsertSightings, deleteUnlocatedCerts } from '../lib/certInventoryStore';
 import { resolvePublicHost } from '../utils/ssrf';
 
 /**
@@ -31,7 +33,7 @@ interface ScopeResolution {
   handled: boolean; // true => a 4xx response was already sent; the caller must stop
 }
 
-function resolveScope(req: Request, res: Response): ScopeResolution {
+export function resolveScope(req: Request, res: Response): ScopeResolution {
   const tenantParam = (req.query.tenant as string) || '';
   const collective = String(req.query.scope || '').toLowerCase() === 'collective' || tenantParam.toLowerCase() === 'all';
 
@@ -182,32 +184,23 @@ export const probePkiChain = async (req: Request, res: Response) => {
     const rows = buildProbeCertRows(peer as any, readiness, { tenant });
     if (!rows.length) return res.status(502).json({ error: 'No usable certificates in the chain (no fingerprints).' });
 
-    const sourceRef = `${host}:${port}`;
-    let ingested = 0;
-    for (const r of rows) {
-      await pool.query(
-        `INSERT INTO pki_certificates
-           (id, tenant_name, fingerprint256, subject_dn, issuer_dn, is_ca, is_self_signed,
-            signature_label, signing_key_bits, not_after, a1_status, pq_signature, last_seen)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12, now())
-         ON CONFLICT (tenant_name, fingerprint256) DO UPDATE SET
-           subject_dn = EXCLUDED.subject_dn, issuer_dn = EXCLUDED.issuer_dn,
-           is_ca = EXCLUDED.is_ca, is_self_signed = EXCLUDED.is_self_signed,
-           signature_label = EXCLUDED.signature_label, signing_key_bits = EXCLUDED.signing_key_bits,
-           not_after = EXCLUDED.not_after, a1_status = EXCLUDED.a1_status,
-           pq_signature = EXCLUDED.pq_signature, last_seen = now()`,
-        [r.id, r.tenantName, r.fingerprint256, r.subjectDn, r.issuerDn, r.isCa, r.isSelfSigned,
-         r.signatureLabel, r.signingKeyBits, r.notAfter, r.a1Status, r.pqSignature]
-      );
-      await pool.query(
-        `INSERT INTO pki_cert_sightings (cert_id, source, source_ref, role_at_source, host, service, seen_at)
-         VALUES ($1, 'probe', $2, $3, NULL, $4, now())
-         ON CONFLICT (cert_id, source, source_ref) DO UPDATE SET
-           role_at_source = EXCLUDED.role_at_source, service = EXCLUDED.service, seen_at = now()`,
-        [r.id, sourceRef, r.roleAtSource, sourceRef]
-      );
-      ingested++;
-    }
+    const sourceRef = `${host.toLowerCase()}:${port}`;
+    const certs = probeInventoryRows(peer as any, rows);
+    await withInventoryLock(tenant, async db => {
+      // This reading replaces the last one. Keeping the old certificate linked to the
+      // endpoint would report a renewed certificate as expired.
+      await db.query(
+        `DELETE FROM pki_cert_sightings s USING pki_certificates c
+          WHERE s.cert_id = c.id AND LOWER(c.tenant_name) = $1 AND s.source = 'probe' AND s.source_ref = $2`,
+        [normTenant(tenant), sourceRef]);
+      await upsertCerts(db, certs);
+      await upsertSightings(db, rows.map(r => ({
+        cert_id: r.id, source: 'probe' as const, source_ref: sourceRef, role_at_source: r.roleAtSource,
+        host: null, service: sourceRef, machine_id: null, path: null, confidence: 'high' as const, managed_by: null, detail: null,
+      })));
+      await deleteUnlocatedCerts(db, tenant);
+    });
+    const ingested = certs.length;
 
     return res.json({
       tenant,

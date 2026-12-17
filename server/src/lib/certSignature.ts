@@ -154,6 +154,62 @@ const curveToBits = (curve?: string | null): number | null => {
   return null;
 };
 
+/** Grade a signature from its OID and the issuer's key size: the one path into A1 for certificates. */
+export const gradeSignature = (oid: string | null, signingKeyBits: number | null) => {
+  const label = labelForOid(oid);
+  const fips = fipsAlgorithmStatus({
+    algorithm: label === 'unknown' || label.startsWith('OID ') ? '' : label,
+    key_size: signingKeyBits,
+    purpose: 'tls_certificate',
+    type: 'certificate',
+  });
+  return { label, status: fips.status, pqSignature: fips.status === 'pq_approved', rationale: fips.rationale };
+};
+
+/** Facts that Node's PeerCertificate leaves out, read from the certificate extensions. */
+export interface CertExtensions { subjectKeyId: string | null; authorityKeyId: string | null; publicTls: boolean }
+
+/**
+ * Read the key identifiers and the CA/Browser Forum policy marker from DER. Returns null
+ * when the certificate cannot be parsed, so callers never mistake "unread" for "absent".
+ */
+export const parseCertExtensions = (der: Buffer): CertExtensions | null => {
+  const node = (pos: number, end: number) => {
+    const { len, headerLen } = readLen(der, pos + 1);
+    const start = pos + 1 + headerLen;
+    if (!(start + len <= end)) throw new Error('truncated');
+    return { tag: der[pos], start, end: start + len };
+  };
+  const children = (n: { start: number; end: number }) => {
+    const out: ReturnType<typeof node>[] = [];
+    for (let p = n.start; p < n.end;) { const c = node(p, n.end); out.push(c); p = c.end; }
+    return out;
+  };
+  const bytes = (n: { start: number; end: number }) => der.subarray(n.start, n.end);
+  try {
+    const tbs = children(node(0, der.length))[0];
+    const out: CertExtensions = { subjectKeyId: null, authorityKeyId: null, publicTls: false };
+    const wrapper = children(tbs).find(n => n.tag === 0xa3);
+    if (!wrapper) return out;
+    for (const ext of children(children(wrapper)[0])) {
+      const parts = children(ext);
+      const oid = decodeOid(bytes(parts[0]));
+      const value = parts[parts.length - 1]; // OCTET STRING, after the optional "critical" flag
+      if (oid === '2.5.29.14') out.subjectKeyId = bytes(children(value)[0]).toString('hex');
+      else if (oid === '2.5.29.35') {
+        const id = children(children(value)[0]).find(n => n.tag === 0x80);
+        if (id) out.authorityKeyId = bytes(id).toString('hex');
+      } else if (oid === '2.5.29.32') {
+        out.publicTls = children(children(value)[0])
+          .some(p => /^2\.23\.140\.1\.(1|2\.\d+)$/.test(decodeOid(bytes(children(p)[0]))));
+      }
+    }
+    return out;
+  } catch {
+    return null;
+  }
+};
+
 /** Classify one certificate's signature through axis A1. */
 const classifyCert = (cert: ChainCert): CertSignatureInfo => {
   const issuerCert = cert.issuerCertificate;
@@ -164,25 +220,18 @@ const classifyCert = (cert: ChainCert): CertSignatureInfo => {
   const signingKeyBits = signer.bits ?? curveToBits(signer.asn1Curve) ?? cert.bits ?? curveToBits(cert.asn1Curve) ?? null;
 
   const oid = cert.raw ? parseSignatureOid(cert.raw) : null;
-  const label = labelForOid(oid);
-
-  const fips = fipsAlgorithmStatus({
-    algorithm: label === 'unknown' || label.startsWith('OID ') ? '' : label,
-    key_size: signingKeyBits,
-    purpose: 'tls_certificate',
-    type: 'certificate',
-  });
+  const grade = gradeSignature(oid, signingKeyBits);
 
   return {
     subject: name(cert.subject),
     issuer: name(cert.issuer),
-    signatureAlgorithm: label,
+    signatureAlgorithm: grade.label,
     signingKeyBits: signingKeyBits ?? null,
-    status: fips.status,
-    statusLabel: FIPS_STATUS_LABEL[fips.status],
-    pqSignature: fips.status === 'pq_approved',
+    status: grade.status,
+    statusLabel: FIPS_STATUS_LABEL[grade.status],
+    pqSignature: grade.pqSignature,
     selfSigned,
-    rationale: fips.rationale,
+    rationale: grade.rationale,
   };
 };
 

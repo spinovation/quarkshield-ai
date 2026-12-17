@@ -10,6 +10,7 @@ import {
 import { downloadFipsAttestation } from '../controllers/fipsAttestationController';
 import { exportExecutiveReport, getReportStakeholders, saveReportStakeholders, sendRoadmapReport } from '../controllers/reportController';
 import { getSigningInventory } from '../controllers/signingController';
+import { getCertInventory } from '../controllers/certInventoryController';
 import { getPkiHierarchy, getPkiReadiness, getCaBlastRadius, probePkiChain } from '../controllers/pkiHierarchyController';
 import { twoFactorStatusSafe as twoFactorStatus, twoFactorSetupSafe as twoFactorSetup, twoFactorVerifySafe as twoFactorVerify, twoFactorDisableSafe as twoFactorDisable } from '../controllers/twoFactorController';
 import {
@@ -189,6 +190,8 @@ router.get('/reports/executive', requireAuth, requireTenantAccess, exportExecuti
 router.get('/signing/inventory', requireAuth, requireTenantAccess, getSigningInventory);
 // Fleet CA hierarchy + CA migration blast radius (axis #2, Phase 1) — tenant-scoped like reports.
 router.get('/pki/hierarchy', requireAuth, requireTenantAccess, getPkiHierarchy);
+// Certificate inventory and expiry: where every certificate is and when it ends.
+router.get('/pki/inventory', requireAuth, requireTenantAccess, getCertInventory);
 router.get('/pki/readiness', requireAuth, requireTenantAccess, getPkiReadiness);
 router.get('/pki/ca/:id/blast-radius', requireAuth, requireTenantAccess, getCaBlastRadius);
 // Agentless PKI ingestion: probe a public TLS target and persist its chain into the

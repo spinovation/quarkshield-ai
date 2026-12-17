@@ -540,7 +540,7 @@ CREATE INDEX IF NOT EXISTS idx_pki_certificates_tenant ON pki_certificates (LOWE
 
 CREATE TABLE IF NOT EXISTS pki_cert_sightings (
   cert_id         TEXT NOT NULL REFERENCES pki_certificates(id) ON DELETE CASCADE,
-  source          TEXT NOT NULL,                  -- 'trust_store'|'probe'|'connector'|'sbom'|'git'
+  source          TEXT NOT NULL,                  -- 'agent'|'agent_service'|'agent_probe'|'probe'
   source_ref      TEXT NOT NULL DEFAULT '',       -- machine_id / connector_id / probe target / repo
   role_at_source  TEXT,                            -- 'root'|'intermediate'|'leaf'|'trust_anchor'
   host            TEXT,                            -- distinct machine the cert serves, when known
@@ -548,6 +548,25 @@ CREATE TABLE IF NOT EXISTS pki_cert_sightings (
   seen_at         TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (cert_id, source, source_ref)
 );
+
+-- Certificate inventory (lib/certInventory.ts): details read from the certificate, and
+-- exactly where each one was found.
+ALTER TABLE pki_certificates ADD COLUMN IF NOT EXISTS san_dns              TEXT[];
+ALTER TABLE pki_certificates ADD COLUMN IF NOT EXISTS san_ip               TEXT[];
+ALTER TABLE pki_certificates ADD COLUMN IF NOT EXISTS san_count            INTEGER;
+ALTER TABLE pki_certificates ADD COLUMN IF NOT EXISTS ext_key_usage        TEXT[];
+ALTER TABLE pki_certificates ADD COLUMN IF NOT EXISTS public_key_algorithm TEXT;
+ALTER TABLE pki_certificates ADD COLUMN IF NOT EXISTS public_key_bits      INTEGER;
+ALTER TABLE pki_certificates ADD COLUMN IF NOT EXISTS spki_sha256          TEXT;
+ALTER TABLE pki_certificates ADD COLUMN IF NOT EXISTS is_public_tls        BOOLEAN; -- CA/Browser Forum policy present
+ALTER TABLE pki_cert_sightings ADD COLUMN IF NOT EXISTS machine_id VARCHAR(100) REFERENCES fleet_machines(id) ON DELETE CASCADE;
+ALTER TABLE pki_cert_sightings ADD COLUMN IF NOT EXISTS path       TEXT;
+ALTER TABLE pki_cert_sightings ADD COLUMN IF NOT EXISTS confidence TEXT;  -- 'high'|'medium'|'low'
+ALTER TABLE pki_cert_sightings ADD COLUMN IF NOT EXISTS managed_by TEXT;  -- 'certbot'|'acme.sh'
+ALTER TABLE pki_cert_sightings ADD COLUMN IF NOT EXISTS detail     JSONB; -- web server binding
+CREATE INDEX IF NOT EXISTS idx_pki_sightings_machine ON pki_cert_sightings (machine_id);
+-- When the host last sent a full certificate inventory; NULL = its agent does not.
+ALTER TABLE fleet_machines ADD COLUMN IF NOT EXISTS cert_inventory_at TIMESTAMP WITH TIME ZONE;
 
 -- =========================================================================
 -- 9. HYBRID QUANTUM TLS REVERSE PROXIES

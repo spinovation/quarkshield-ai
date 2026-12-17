@@ -3,6 +3,8 @@
 package main
 
 import (
+	"crypto/x509"
+	"encoding/base64"
 	"fmt"
 	"os/exec"
 	"strconv"
@@ -14,7 +16,11 @@ import (
 func AuditWindowsCertStore() []AuditResult {
 	var results []AuditResult
 
-	psScript := `Get-ChildItem -Path Cert:\CurrentUser\My, Cert:\LocalMachine\My, Cert:\CurrentUser\Root -ErrorAction SilentlyContinue | Where-Object { $_.Subject -and $_.Subject -notmatch '^CN=Microsoft' } | Select-Object -First 40 | ForEach-Object {
+	// Personal stores hold the organisation's own certificates and get their own, higher
+	// limit: sharing one limit with the root store would hide them on a busy server.
+	psScript := `$own = Get-ChildItem -Path Cert:\CurrentUser\My, Cert:\LocalMachine\My -ErrorAction SilentlyContinue | Where-Object { $_.Subject -and $_.Subject -notmatch '^CN=Microsoft' } | Select-Object -First 500
+	$roots = Get-ChildItem -Path Cert:\CurrentUser\Root -ErrorAction SilentlyContinue | Where-Object { $_.Subject -and $_.Subject -notmatch '^CN=Microsoft' } | Select-Object -First 40
+	@($own) + @($roots) | Where-Object { $_ } | ForEach-Object {
 		$k = $_.PublicKey.Key
 		$algo = $_.PublicKey.Oid.FriendlyName
 		# Read the REAL key size via the modern getters so ECDSA reports its curve
@@ -25,7 +31,7 @@ func AuditWindowsCertStore() []AuditResult {
 		if ($size -eq 0 -and $k) { $size = $k.KeySize }
 		$issuer = $_.Issuer -replace '\r|\n', ' '
 		$subj = $_.Subject -replace '\r|\n', ' '
-		"$($_.Thumbprint)|$subj|$issuer|$algo|$size|$($_.NotAfter.ToString('yyyy-MM-dd'))|$($_.PSParentPath)"
+		"$($_.Thumbprint)|$subj|$issuer|$algo|$size|$($_.NotAfter.ToString('yyyy-MM-dd'))|$($_.PSParentPath)|$([Convert]::ToBase64String($_.RawData))"
 	}`
 
 	cmd := exec.Command(winPowerShell(), "-NoProfile", "-NonInteractive", "-Command", psScript)
@@ -58,6 +64,15 @@ func AuditWindowsCertStore() []AuditResult {
 		storePath := "Windows Certificate Store"
 		if len(parts) >= 7 && parts[6] != "" {
 			storePath = parts[6]
+		}
+
+		var certDetail *CertDetail
+		if len(parts) >= 8 {
+			if der, derr := base64.StdEncoding.DecodeString(strings.TrimSpace(parts[7])); derr == nil {
+				if cert, perr := x509.ParseCertificate(der); perr == nil {
+					certDetail = inventoryDetail(cert, storePath)
+				}
+			}
 		}
 
 		au := strings.ToUpper(algo)
@@ -150,6 +165,7 @@ func AuditWindowsCertStore() []AuditResult {
 			CodeSnippet:          plan.CodeSnippet,
 			Explainer:            explainer,
 			ComplianceViolations: []string{"CNSA 2.0", "NIST FIPS 204", "EO 14028"},
+			Certificate:          certDetail,
 		})
 	}
 
