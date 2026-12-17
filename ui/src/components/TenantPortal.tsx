@@ -65,7 +65,8 @@ import {
   Network,
   CreditCard,
   MapPin,
-  ArrowUpCircle
+  ArrowUpCircle,
+  FileBadge
 } from 'lucide-react';
 import { TenantUserManagement } from './TenantUserManagement';
 import { EnterprisePkiVaults } from './EnterprisePkiVaults';
@@ -74,6 +75,7 @@ import { GitRepoAuditor } from './GitRepoAuditor';
 import SbomInventory from './SbomInventory';
 import SigningKeysInventory from './SigningKeysInventory';
 import PkiHierarchyView from './PkiHierarchyView';
+import CertificateInventory from './CertificateInventory';
 import SupportAccessCard from './SupportAccessCard';
 import { SupportAccessRequired } from './SupportAccessGate';
 import ComplianceProjects from './ComplianceProjects';
@@ -993,12 +995,12 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
   });
 
   // 2. CBOM Inventory State
-  const [cbomSubTab, setCbomSubTab] = useState<'assets' | 'cyclonedx' | 'json' | 'drift' | 'sbom' | 'signing' | 'pki'>(() => {
+  const [cbomSubTab, setCbomSubTab] = useState<'assets' | 'cyclonedx' | 'json' | 'drift' | 'sbom' | 'signing' | 'certs' | 'pki'>(() => {
     try {
       const p = new URLSearchParams(window.location.search);
       const s = p.get('subtab');
       if (s === 'sbom' || p.get('tab') === 'sbom') return 'sbom';
-      if (s && ['assets', 'cyclonedx', 'json', 'drift', 'signing', 'pki'].includes(s)) return s as any;
+      if (s && ['assets', 'cyclonedx', 'json', 'drift', 'signing', 'certs', 'pki'].includes(s)) return s as any;
     } catch (e) {}
     return 'assets';
   });
@@ -4735,6 +4737,25 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           <Key size={13} /> Signing Keys
                         </button>
                         <button
+                          onClick={() => setCbomSubTab('certs')}
+                          style={{
+                            padding: '0.4rem 0.8rem',
+                            borderRadius: '4px',
+                            border: 'none',
+                            fontSize: '0.78rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.4rem',
+                            background: cbomSubTab === 'certs' ? 'rgba(56, 189, 248, 0.2)' : 'transparent',
+                            color: cbomSubTab === 'certs' ? '#38bdf8' : 'var(--text-muted, #94a3b8)',
+                            transition: 'all 0.15s ease'
+                          }}
+                        >
+                          <FileBadge size={13} /> Certificates
+                        </button>
+                        <button
                           onClick={() => setCbomSubTab('pki')}
                           style={{
                             padding: '0.4rem 0.8rem',
@@ -5821,6 +5842,11 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                 {cbomSubTab === 'signing' && (
                   <div style={{ marginTop: '0.5rem' }}>
                     <SigningKeysInventory tenant={client?.name || cleanSlug} />
+                  </div>
+                )}
+                {cbomSubTab === 'certs' && (
+                  <div style={{ marginTop: '0.5rem' }}>
+                    <CertificateInventory tenant={client?.name || cleanSlug} />
                   </div>
                 )}
                 {cbomSubTab === 'pki' && (
