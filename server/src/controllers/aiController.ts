@@ -1,3 +1,4 @@
+import { nginxHybridServer } from '../lib/hybridTlsTemplates';
 import { Request, Response } from 'express';
 import pool from '../config/db';
 import { isSuperRole } from '../middleware/auth';
@@ -225,7 +226,7 @@ export const getAIChatResponse = async (req: Request, res: Response) => {
       "     - Tier 3 (Endpoints & In-Host Workloads): OpenTelemetry (OTel) Collector running as unprivileged LOCAL SERVICE streaming Windows CAPI2 and Linux auditd event logs with guaranteed zero reboots + Ephemeral 1-Shot CLI. " +
       "   • CI/CD PIPELINE CBOM SECURITY GATE: Automated PR scanning for GitHub Actions, GitLab CI, and Bitbucket. Blocks pull requests (Exit Code 1) containing vulnerable algorithms (RSA, ECC, 3DES, MD5, SHA-1) or excessive risk score (>30-40). Approves PRs (Exit Code 0) when compliant with NIST FIPS 203/204/205. Posts rich markdown comments with line numbers and remediation steps. Provides 1-click YAML workflow templates and downloadable runner script (https://quarkshield.ai/api/git/ci-gate/runner.sh). " +
       "   • ENTERPRISE PKI & CLOUD VAULT CONNECTORS: Continuous automated key discovery and sync with AWS KMS (IAM roles), Azure Key Vault (Service Principals), HashiCorp Vault (AppRole/Token), and Microsoft Active Directory Certificate Services (AD CS via LDAP/Kerberos). Features 1-click 'Sync Now' triggers and inventories assets into pki_synced_assets. " +
-      "   • TRANSPARENT HYBRID QUANTUM TLS REVERSE PROXY: Transparent inline gateway upgrading legacy application traffic to post-quantum hybrid TLS 1.3 (X25519MLKEM768, curve 0x11ec, NIST FIPS 203) with zero application code changes. Listens on port 8443/5443, proxies to backend on port 8080/5050. Exports ready-to-run configurations for NGINX, Envoy, and Docker Compose. Includes active diagnostic handshake prober. " +
+      "   • TRANSPARENT HYBRID QUANTUM TLS REVERSE PROXY: Generated configuration (the customer deploys it; QuarkShield does not run the proxy) that upgrades legacy application traffic to post-quantum hybrid TLS 1.3 (X25519MLKEM768, curve 0x11ec, NIST FIPS 203) with zero application code changes. Listens on port 8443/5443, proxies to backend on port 8080/5050. Exports ready-to-run configurations for NGINX, Envoy, and Docker Compose. NGINX needs OpenSSL 3.5 or later and the ssl_ecdh_curve directive (ssl_curves is not an NGINX directive). Includes an upstream connection check. " +
       "   • CURRENT PLATFORM NAVIGATION — use this to answer 'what does QuarkShield do', 'where do I find X', and 'how do I use X' (the left-hand navigation in the tenant console): " +
       "     - Fleet Overview: all enrolled endpoints/servers with online/offline status (derived from last check-in), their discovered crypto assets, and seat usage. Admins mint fleet enrollment tokens and launch on-demand scans/pulls and TLS probes here. " +
       "     - Cryptographic BOM (CBOM): the CycloneDX 1.6+ inventory of every discovered cryptographic asset (certificates, keys, algorithms, key sizes) with Shor/Grover vulnerability and NIST quantum-readiness classification; exportable. " +
@@ -725,7 +726,7 @@ jobs:
       ((query.includes('transparent') || query.includes('zero code') || query.includes('inline')) && (query.includes('proxy') || query.includes('gateway') || query.includes('tls')))
     ) {
       text = "### Transparent Hybrid Quantum TLS Reverse Proxy 🌐\n\n" +
-             "The **QuarkShield Hybrid Quantum TLS Proxy** is a transparent inline network gateway that upgrades legacy client-server application traffic to post-quantum hybrid ciphers (**`X25519MLKEM768`**, NIST FIPS 203, curve code `0x11ec`) **without modifying a single line of application source code**.\n\n" +
+             "The **QuarkShield Hybrid Quantum TLS Proxy** is configuration that QuarkShield generates and you deploy on your own NGINX or Envoy. It upgrades legacy client-server application traffic to post-quantum hybrid ciphers (**`X25519MLKEM768`**, NIST FIPS 203, curve code `0x11ec`) **without modifying a single line of application source code**.\n\n" +
              "```\n" +
              "  [ Modern Client / Browser ]\n" +
              "             │\n" +
@@ -741,34 +742,10 @@ jobs:
              "```\n\n" +
              "#### Ready-to-Run NGINX Proxy Configuration:";
       language = 'nginx';
-      code = `# /etc/nginx/conf.d/pqc-proxy.conf
-# Upgrades legacy backend (port 8080) to post-quantum hybrid TLS on port 8443
-
-server {
-    listen 8443 ssl http2;
-    listen [::]:8443 ssl http2;
-    server_name proxy.quarkshield.ai;
-
-    # Server Certificates (Composite X.509 or standard RSA/ECDSA)
-    ssl_certificate /etc/ssl/certs/quarkshield.crt;
-    ssl_certificate_key /etc/ssl/private/quarkshield.key;
-
-    # Enforce TLS 1.3 with Hybrid ML-KEM-768
-    ssl_protocols TLSv1.3;
-    ssl_prefer_server_ciphers on;
-    ssl_ciphers TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256;
-    ssl_curves X25519MLKEM768:x25519:secp384r1;
-
-    # Forward clean HTTP traffic to legacy application
-    location / {
-        proxy_pass http://127.0.0.1:8080;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header X-PQC-Enforced "X25519MLKEM768-FIPS203";
-    }
-}`;
+      code = '# /etc/nginx/conf.d/pqc-proxy.conf\n' + nginxHybridServer({
+        port: 8443, upstream: 'http://127.0.0.1:8080', serverName: 'proxy.example.com',
+        certPath: '/etc/ssl/certs/example.crt', keyPath: '/etc/ssl/private/example.key',
+      });
       return res.json({ text, code, language });
     }
 
@@ -881,46 +858,21 @@ server {
              "• **Post-Quantum Defense**: Enables hybrid key exchange (**`X25519MLKEM768`** / NIST FIPS 203) to defeat **Harvest Now, Decrypt Later (HNDL)** attacks.\n\n" +
              "#### Production Hardening Configurations:\n\n" +
              "**1. NGINX Ingress Configuration (`/etc/nginx/conf.d/pqc-tls.conf`)**:\n" +
-             "Enforces TLS 1.3, strong AES-256 AEAD ciphers, and hybrid Post-Quantum key exchange (OpenSSL 3.2+ / BoringSSL):\n";
+             "Enforces TLS 1.3, strong AES-256 AEAD ciphers, and hybrid Post-Quantum key exchange (OpenSSL 3.5+ / BoringSSL):\n";
       language = 'nginx';
-      code = `# /etc/nginx/conf.d/pqc-tls.conf
-server {
-    listen 443 ssl http2;
-    listen [::]:443 ssl http2;
-    server_name api.enterprise.com;
-
-    # X.509 Certificates (Classical or Dual-Key Composite)
-    ssl_certificate /etc/ssl/certs/enterprise.crt;
-    ssl_certificate_key /etc/ssl/private/enterprise.key;
-
-    # Enforce TLS 1.3 exclusively (or allow TLS 1.2 during transition)
-    ssl_protocols TLSv1.3;
-    ssl_prefer_server_ciphers on;
-
-    # Quantum-Resilient TLS 1.3 Cipher Suites (AES-256 protects against Grover's algorithm)
-    ssl_ciphers TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256;
-
-    # Enable Hybrid ML-KEM-768 Post-Quantum Key Exchange (NIST FIPS 203)
-    ssl_curves X25519MLKEM768:x25519:secp384r1;
-
-    # Session Cache & Ticket Hardening
+      code = '# /etc/nginx/conf.d/pqc-tls.conf\n' + nginxHybridServer({
+        port: 443, upstream: 'http://127.0.0.1:8080', serverName: 'api.enterprise.com',
+        certPath: '/etc/ssl/certs/enterprise.crt', keyPath: '/etc/ssl/private/enterprise.key',
+        extra: `
     ssl_session_cache shared:SSL:10m;
     ssl_session_timeout 1d;
     ssl_session_tickets off;
 
-    # HSTS & Security Headers
-    add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
+    add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "DENY" always;
-
-    location / {
-        proxy_pass http://127.0.0.1:8080;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto https;
-    }
-}`;
+`,
+      });
       text += "\n\n**2. Apache HTTP Server Configuration (`/etc/httpd/conf.d/ssl.conf`)**:\n" +
               "```apache\n" +
               "SSLProtocol -all +TLSv1.3\n" +
@@ -934,7 +886,7 @@ server {
               "    bind :443 ssl crt /etc/haproxy/certs/ alpn h2,http/1.1 ssl-min-ver TLSv1.3 curves X25519MLKEM768:X25519\n" +
               "    default_backend api_cluster\n" +
               "```\n\n" +
-              "**4. Verifying Post-Quantum TLS Handshake via OpenSSL 3.2+**:\n" +
+              "**4. Verifying Post-Quantum TLS Handshake via OpenSSL 3.5+**:\n" +
               "```bash\n" +
               "# Test if your server accepts X25519MLKEM768 hybrid key share\n" +
               "openssl s_client -connect api.enterprise.com:443 -tls1_3 -curves X25519MLKEM768\n" +
@@ -1320,7 +1272,7 @@ contract QuantumSafeAccount {
     } else if (query.includes('hybrid')) {
       text = "**Hybrid Post-Quantum Cryptography** combines a classical algorithm (like X25519, P-256, or RSA) with a post-quantum algorithm (like ML-KEM or ML-DSA) in a single operation.\n\n" +
              "- **Key Exchange**: Derives the shared session secret using both ECDH and ML-KEM ($K = \\text{KDF}(K_{\\text{classical}} \\parallel K_{\\text{pqc}})$). Even if one algorithm is compromised, the connection remains completely secure.\n" +
-             "- **Standard**: Standardized in TLS 1.3 as `X25519MLKEM768`, deployed natively by Google Chrome, Cloudflare, and OpenSSL 3.2+.";
+             "- **Standard**: Standardized in TLS 1.3 as `X25519MLKEM768`, deployed natively by Google Chrome, Cloudflare, and OpenSSL 3.5+.";
       return res.json({ text, code: undefined, language: 'text' });
     } else if (query.includes('shor') && query.includes('grover')) {
       text = "Shor's and Grover's algorithms are the two primary quantum algorithms that threaten classical cryptography:\n\n" +
@@ -1334,11 +1286,13 @@ contract QuantumSafeAccount {
       text = "Grover's algorithm searches an unsorted database of N elements in O(√N) steps. When applied to symmetric keys (AES), it effectively halves the key size security (AES-128 becomes 64-bit strength, which is vulnerable). To mitigate this, CNSA 2.0 requires migrating to AES-256, providing a robust 128-bit quantum security buffer.";
       return res.json({ text, code: undefined, language: 'text' });
     } else if (/\b(ssh|openssh|sshd)\b/i.test(query) && /\b(config|conf|kex|key|sshd_config|setup|hybrid)\b/i.test(query)) {
-      text = 'To secure OpenSSH, you should prepend sntrup761x25519-sha512@openssh.com or mlkem768x25519-sha256 to your Key Exchange algorithms. This protects admin channels from retro-decryption:';
+      text = 'Recent OpenSSH releases already prefer hybrid post-quantum key exchange, so first check what yours offers with `sudo sshd -T | grep -i kexalgorithms`. If `sntrup761x25519` or `mlkem768x25519` is missing, use the setting below. Keep a session open, run `sudo sshd -t` before reloading, and confirm a new login works:';
       language = 'nginx';
       code = `# /etc/ssh/sshd_config
-# Enforce post-quantum key exchange (OpenSSH 9.0+)
-KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com,curve25519-sha256
+# "^" puts the hybrid method first and keeps the default classical methods as fallback.
+# On OpenSSH 9.9 or later you can list mlkem768x25519-sha256 before it.
+# Older versions reject that name and sshd will not start.
+KexAlgorithms ^sntrup761x25519-sha512@openssh.com
 
 # Enforce secure symmetric ciphers (Grover resistance)
 Ciphers aes256-gcm@openssh.com,chacha20-poly1305@openssh.com

@@ -34,7 +34,7 @@ export const loadSource = async (tenant: string): Promise<SourceData> => {
     q<SourceData['pkiAssets'][number]>(
       `SELECT id, connector_id, asset_name, asset_type, algorithm, key_size, is_vulnerable, risk_level, raw_metadata
          FROM pki_synced_assets WHERE ${T}`),
-    q<SourceData['proxies'][number]>(`SELECT id, name, listen_port, upstream_url, tls_curve, status FROM pqc_proxies WHERE ${T}`),
+    q<SourceData['proxies'][number]>(`SELECT id, name, listen_port, upstream_url, tls_curve, status FROM pqc_proxies WHERE ${T} AND status = 'deployed'`),
     q<ContextOverride>(`SELECT asset_id, criticality, data_classification, environment FROM tr_context_overrides WHERE tenant_key = $1`),
   ]);
   // Exploitation intelligence (CISA KEV / FIRST EPSS) for just this tenant's CVEs.

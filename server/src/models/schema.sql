@@ -560,7 +560,7 @@ CREATE TABLE IF NOT EXISTS pqc_proxies (
   listen_port INTEGER NOT NULL,
   upstream_url VARCHAR(500) NOT NULL,
   tls_curve VARCHAR(100) DEFAULT 'X25519MLKEM768',
-  status VARCHAR(50) DEFAULT 'running', -- 'running', 'stopped', 'error'
+  status VARCHAR(50) DEFAULT 'planned', -- 'planned', 'deployed' (as reported by the customer)
   handshake_count INTEGER DEFAULT 0,
   active_connections INTEGER DEFAULT 0,
   cert_expiry TIMESTAMP WITH TIME ZONE,
@@ -840,6 +840,13 @@ ALTER TABLE git_scans         ALTER COLUMN tenant_name DROP DEFAULT;
 ALTER TABLE ci_security_gates ALTER COLUMN tenant_name DROP DEFAULT;
 ALTER TABLE pki_connectors    ALTER COLUMN tenant_name DROP DEFAULT;
 ALTER TABLE pqc_proxies       ALTER COLUMN tenant_name DROP DEFAULT;
+
+-- QuarkShield never ran these proxies: 'running' and the 365-day certificate
+-- expiry were written at creation, not measured. Neither is written any more, so
+-- repeating this on every boot changes nothing after the first run.
+ALTER TABLE pqc_proxies ALTER COLUMN status SET DEFAULT 'planned';
+UPDATE pqc_proxies SET status = 'planned' WHERE status NOT IN ('planned', 'deployed');
+UPDATE pqc_proxies SET cert_expiry = NULL WHERE cert_expiry IS NOT NULL;
 
 -- Indexes on the tenant-scoped hot paths (every agent sync hits assets by machine_id).
 CREATE INDEX IF NOT EXISTS idx_assets_machine        ON assets (machine_id);

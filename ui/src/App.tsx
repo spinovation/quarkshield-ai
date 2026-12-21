@@ -1,3 +1,4 @@
+import { sshHardeningScript } from './lib/sshHardeningScript';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { SupportAccessRequired, SupportAccessActive, TenantAggregateTable } from './components/SupportAccessGate';
 import { FleetSummary, GrantStatus, TenantAggregate, fetchFleetSummary, fetchGrantStatus, setSupportTenant, isPlatformTenant } from './lib/supportScope';
@@ -2201,9 +2202,9 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                                           onClick={() => setInoculationScriptModal(m)}
                                           className="btn-secondary"
                                           style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', borderColor: 'rgba(0, 242, 254, 0.4)', color: 'var(--accent-cyan)' }}
-                                          title="Generate Remediation Script"
+                                          title="Script to enable hybrid post-quantum key exchange for SSH"
                                         >
-                                          <Sparkles size={13} /> AI Inoculate
+                                          <Sparkles size={13} /> SSH Hardening
                                         </button>
                                       </div>
                                     </td>
@@ -3316,8 +3317,10 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
           </div>
         )}
 
-        {/* MODAL 3: AI Inoculation Script Generator */}
-        {inoculationScriptModal && (
+        {/* MODAL 3: SSH Hardening Script */}
+        {inoculationScriptModal && (() => {
+          const script = sshHardeningScript(inoculationScriptModal.os, inoculationScriptModal.hostname);
+          return (
           <div style={{
             position: 'fixed',
             top: 0, left: 0, right: 0, bottom: 0,
@@ -3331,7 +3334,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
             <div className="glass-panel" style={{ width: '650px', maxHeight: '85vh', overflowY: 'auto', padding: '1.75rem', border: '1px solid rgba(0, 242, 254, 0.4)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
                 <h3 style={{ margin: 0, color: '#ffffff', fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Sparkles size={18} color="var(--accent-cyan)" /> AI Inoculation Playbook: {inoculationScriptModal.hostname}
+                  <Sparkles size={18} color="var(--accent-cyan)" /> SSH Hardening Script: {inoculationScriptModal.hostname}
                 </h3>
                 <button
                   onClick={() => setInoculationScriptModal(null)}
@@ -3342,10 +3345,12 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
               </div>
 
               <p style={{ margin: '0 0 1rem 0', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-                QuarkShield AI has analyzed the {inoculationScriptModal.vulnerableCount} vulnerable cryptographic items on <strong>{inoculationScriptModal.hostname}</strong> ({inoculationScriptModal.os}/{inoculationScriptModal.arch}) and generated a targeted patch script:
+                {script
+                  ? <>This script turns on hybrid post-quantum key exchange for SSH on <strong>{inoculationScriptModal.hostname}</strong>. It keeps existing methods as a fallback, does not change any keys, and restores the original file if a check fails. It does not fix the other findings on this machine.</>
+                  : <>There is no SSH script for <strong>{inoculationScriptModal.hostname}</strong> ({inoculationScriptModal.os}). Update OpenSSH to 9.9 or later, then run <code>ssh -Q kex</code> and check that <code>mlkem768x25519-sha256</code> is listed.</>}
               </p>
 
-              <pre style={{
+              {script && <pre style={{
                 background: '#0B0F17',
                 padding: '1.25rem',
                 borderRadius: '8px',
@@ -3356,53 +3361,18 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                 overflowX: 'auto',
                 margin: '0 0 1.25rem 0'
               }}>
-{inoculationScriptModal.os === 'darwin' ? `#!/bin/bash
-# QuarkShield AI Inoculation Script for macOS Host
-# Target: ${inoculationScriptModal.hostname}
-
-echo "1. Upgrading OpenSSH config to hybrid post-quantum key exchange..."
-mkdir -p ~/.ssh
-cat << 'EOF' >> ~/.ssh/config
-
-# QuarkShield PQC Inoculation
-Host *
-    KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com
-    PostQuantumKeyExchange yes
-EOF
-
-echo "2. Checking for legacy RSA/DSA keys..."
-if [ -f ~/.ssh/id_rsa ]; then
-    echo "⚠️ Warning: Found classical RSA key at ~/.ssh/id_rsa. Backing up..."
-    mv ~/.ssh/id_rsa ~/.ssh/id_rsa.classical.bak
-fi
-
-echo "3. Enforcing TLS 1.3 AES-256-GCM cipher standards..."
-echo "✓ Inoculation complete for ${inoculationScriptModal.hostname}."` : `#!/bin/bash
-# QuarkShield AI Inoculation Script for Linux Host
-# Target: ${inoculationScriptModal.hostname}
-
-echo "1. Configuring sshd_config with NIST FIPS 203 Hybrid KEX..."
-sudo sed -i '/KexAlgorithms/d' /etc/ssh/sshd_config
-echo "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com" | sudo tee -a /etc/ssh/sshd_config
-
-echo "2. Hardening OpenSSL system cipher defaults..."
-sudo sed -i 's/CipherString = DEFAULT@SECLEVEL=2/CipherString = DEFAULT@SECLEVEL=2:!SHA1:!MD5:!RC4/' /etc/ssl/openssl.cnf || true
-
-echo "3. Restarting SSH daemon..."
-sudo systemctl reload ssh || sudo systemctl reload sshd
-
-echo "✓ Linux host ${inoculationScriptModal.hostname} successfully hardened."`}
-              </pre>
+{script}
+              </pre>}
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <button
-                  onClick={() => copyToClipboard(inoculationScriptModal.os === 'darwin' ? `#!/bin/bash\n# macOS Inoculation\nmkdir -p ~/.ssh\necho "Host *\n    KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com" >> ~/.ssh/config` : `#!/bin/bash\nsudo sed -i '/KexAlgorithms/d' /etc/ssh/sshd_config\necho "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com" | sudo tee -a /etc/ssh/sshd_config`, 'inoc-script')}
+                {script ? <button
+                  onClick={() => copyToClipboard(script, 'inoc-script')}
                   className="btn-secondary"
                   style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem' }}
                 >
                   {copiedCode === 'inoc-script' ? <Check size={14} color="var(--status-secure)" /> : <Copy size={14} />}
                   {copiedCode === 'inoc-script' ? 'Copied Script!' : 'Copy Script'}
-                </button>
+                </button> : <span />}
 
                 <button
                   onClick={() => setInoculationScriptModal(null)}
@@ -3414,7 +3384,8 @@ echo "✓ Linux host ${inoculationScriptModal.hostname} successfully hardened."`
               </div>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* MODAL 4: User License & 2FA Security Modal */}
         {showLicense2FAModal && (

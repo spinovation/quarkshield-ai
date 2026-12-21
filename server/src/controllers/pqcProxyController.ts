@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import tls from 'tls';
 import net from 'net';
 import { assertPublicHost, resolvePublicHost } from '../utils/ssrf';
+import { nginxHybridServer, dockerComposeHybridProxy } from '../lib/hybridTlsTemplates';
 import { canAccessTenant, resolveWriteTenant, scopedTenant, denyUnscoped } from '../middleware/auth';
 
 /**
@@ -11,14 +12,20 @@ import { canAccessTenant, resolveWriteTenant, scopedTenant, denyUnscoped } from 
  * A hybrid ML-KEM curve is quantum-safe; a classical-only curve is flagged
  * vulnerable so a mis-configured gateway surfaces correctly in the CBOM.
  */
-const parseHybridCurve = (tlsCurve: string): {
+export const parseHybridCurve = (tlsCurve: string): {
   algorithm: string; keySize: number; isVulnerable: boolean; riskLevel: string; recommendation: string;
 } => {
   const c = (tlsCurve || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (c.includes('MLKEM1024')) return { algorithm: 'ML-KEM-1024 + X25519 (Hybrid)', keySize: 1024, isVulnerable: false, riskLevel: 'secure', recommendation: 'NIST FIPS 203 (ML-KEM) hybrid key exchange. Quantum-safe; no remediation needed.' };
-  if (c.includes('MLKEM768')) return { algorithm: 'ML-KEM-768 + X25519 (Hybrid)', keySize: 768, isVulnerable: false, riskLevel: 'secure', recommendation: 'NIST FIPS 203 (ML-KEM) hybrid key exchange. Quantum-safe; no remediation needed.' };
-  if (c.includes('MLKEM512')) return { algorithm: 'ML-KEM-512 + X25519 (Hybrid)', keySize: 512, isVulnerable: false, riskLevel: 'secure', recommendation: 'NIST FIPS 203 (ML-KEM) hybrid key exchange. Quantum-safe; no remediation needed.' };
-  if (c.includes('MLKEM')) return { algorithm: 'ML-KEM + X25519 (Hybrid)', keySize: 768, isVulnerable: false, riskLevel: 'secure', recommendation: 'NIST FIPS 203 (ML-KEM) hybrid key exchange. Quantum-safe; no remediation needed.' };
+  const kem = c.match(/MLKEM(512|768|1024)?/);
+  if (kem) {
+    const size = Number(kem[1] || 768);
+    const classical = c.includes('X25519') ? 'X25519' : c.includes('P256') ? 'P-256' : c.includes('P384') ? 'P-384' : '';
+    return {
+      algorithm: classical ? `ML-KEM-${size} + ${classical} (Hybrid)` : `ML-KEM-${size}`,
+      keySize: size, isVulnerable: false, riskLevel: 'secure',
+      recommendation: `NIST FIPS 203 (ML-KEM) ${classical ? 'hybrid ' : ''}key exchange. Quantum-safe once deployed and confirmed by a live handshake.`,
+    };
+  }
   // Pre-standard Kyber-named hybrids (X25519Kyber768, P256Kyber768) are ML-KEM and quantum-safe.
   if (c.includes('KYBER')) {
     const ksz = c.includes('1024') ? 1024 : c.includes('512') ? 512 : 768;
@@ -30,7 +37,7 @@ const parseHybridCurve = (tlsCurve: string): {
   }
   // Classical-only key exchange — vulnerable to Harvest-Now-Decrypt-Later.
   const keySize = c.includes('SECP384') || c.includes('P384') ? 384 : c.includes('SECP521') || c.includes('P521') ? 521 : c.includes('SECP256') || c.includes('P256') ? 256 : 256;
-  return { algorithm: `${tlsCurve || 'X25519'} (classical)`, keySize, isVulnerable: true, riskLevel: 'high', recommendation: 'Gateway is configured with a classical-only key-exchange curve. Switch to a hybrid X25519MLKEM768 curve (OpenSSL 3.2+) to be quantum-safe.' };
+  return { algorithm: `${tlsCurve || 'X25519'} (classical)`, keySize, isVulnerable: true, riskLevel: 'high', recommendation: 'Gateway is configured with a classical-only key-exchange curve. Switch to a hybrid X25519MLKEM768 curve (OpenSSL 3.5+) to be quantum-safe.' };
 };
 
 /**
@@ -181,7 +188,7 @@ export const createProxy = async (req: Request, res: Response) => {
       INSERT INTO pqc_proxies (
         id, tenant_name, name, listen_port, upstream_url, tls_curve, 
         status, handshake_count, active_connections, cert_expiry
-      ) VALUES ($1, $2, $3, $4, $5, $6, 'running', 0, 0, NOW() + INTERVAL '365 days')
+      ) VALUES ($1, $2, $3, $4, $5, $6, 'planned', 0, 0, NULL)
     `, [id, cleanTenant, name, Number(listenPort), upstreamUrl, tlsCurve]);
 
     // Syndicate to CBOM assets
@@ -190,19 +197,21 @@ export const createProxy = async (req: Request, res: Response) => {
     res.status(201).json({
       success: true,
       proxyId: id,
-      message: `PQC Hybrid TLS Proxy '${name}' provisioned. Listening on port ${listenPort} with hybrid curve ${tlsCurve}.`
+      message: `Gateway '${name}' saved as planned. Deploy the generated configuration on your own server to start protecting traffic.`
     });
   } catch (err: any) {
     console.error('Error creating PQC proxy:', err);
-    res.status(500).json({ error: 'Failed to provision PQC proxy: ' + err.message });
+    res.status(500).json({ error: 'Failed to save PQC proxy: ' + err.message });
   }
 };
 
 export const toggleProxyState = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const { status } = req.body; // 'running' | 'stopped'
-    const cleanStatus = status === 'stopped' ? 'stopped' : 'running';
+    // QuarkShield does not run the proxy, so this records what the customer says
+    // about their own deployment. It is not a measured state.
+    const { status } = req.body; // 'planned' | 'deployed'
+    const cleanStatus = status === 'deployed' ? 'deployed' : 'planned';
 
     const owner = await pool.query('SELECT tenant_name FROM pqc_proxies WHERE id = $1', [id]);
     if (owner.rowCount === 0 || !canAccessTenant(req, owner.rows[0].tenant_name)) {
@@ -221,7 +230,7 @@ export const toggleProxyState = async (req: Request, res: Response) => {
     res.json({
       success: true,
       proxy: result.rows[0],
-      message: `Gateway status updated to ${cleanStatus}.`
+      message: `Gateway marked as ${cleanStatus}.`
     });
   } catch (err: any) {
     console.error('Error toggling proxy state:', err);
@@ -369,7 +378,6 @@ export const getProxyTemplate = async (req: Request, res: Response) => {
     const { format = 'nginx' } = req.params;
     const rawPort = req.query.port;
     const rawUpstream = req.query.upstream;
-    const rawName = req.query.name;
 
     // DEF-52: sanitize query values before interpolating them into generated
     // config, so a crafted link cannot inject directives into the template.
@@ -382,78 +390,14 @@ export const getProxyTemplate = async (req: Request, res: Response) => {
         if (u.protocol === 'http:' || u.protocol === 'https:') upstream = u.origin;
       } catch { /* keep default on invalid URL */ }
     }
-    const name = String(rawName ?? 'quarkshield-pqc-proxy').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 64) || 'quarkshield-pqc-proxy';
 
     if (format === 'nginx') {
-      const config = `# ==============================================================================
-# QUARKSHIELD POST-QUANTUM HYBRID TLS 1.3 REVERSE PROXY GATEWAY
-# Ingress: Port ${port} (Terminates X25519MLKEM768 Post-Quantum TLS 1.3)
-# Egress:  ${upstream} (Forwards unencrypted or internal traffic with ZERO code changes)
-# ==============================================================================
-
-server {
-    listen ${port} ssl http2;
-    listen [::]:${port} ssl http2;
-    server_name _;
-
-    # Dual-Key or Classical Fallback Server Certificates
-    ssl_certificate     /etc/quarkshield/certs/gateway.crt;
-    ssl_certificate_key /etc/quarkshield/certs/gateway.key;
-
-    # Enforce TLS 1.3 exclusively
-    ssl_protocols TLSv1.3;
-    ssl_prefer_server_ciphers on;
-
-    # Quantum-safe AEAD Ciphers
-    ssl_ciphers TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256;
-
-    # Negotiate Hybrid NIST FIPS 203 ML-KEM-768 Curve (OpenSSL 3.2+)
-    ssl_curves X25519MLKEM768:x25519:secp384r1;
-
-    # Zero-delay reverse proxy to legacy application
-    location / {
-        proxy_pass ${upstream};
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header X-PQC-Cipher $ssl_cipher;
-        proxy_set_header X-PQC-Curve  $ssl_curve;
-    }
-}
-`;
+      const config = nginxHybridServer({ port, upstream });
       return res.type('text/plain').send(config);
     }
 
     if (format === 'docker-compose') {
-      const compose = `version: '3.8'
-services:
-  # Upstream Legacy Application (Unchanged)
-  legacy-app:
-    image: my-company/legacy-backend:latest
-    restart: unless-stopped
-    ports:
-      - "8080" # Internal only
-
-  # QuarkShield Transparent PQC Hybrid Proxy Sidecar
-  pqc-proxy:
-    image: quarkshield/pqc-proxy-sidecar:latest
-    restart: unless-stopped
-    ports:
-      - "${port}:${port}"
-    environment:
-      - LISTEN_PORT=${port}
-      - UPSTREAM_URL=http://legacy-app:8080
-      - PQC_CURVE=X25519MLKEM768
-      - TLS_MIN_VERSION=TLSv1.3
-    volumes:
-      - ./certs:/etc/quarkshield/certs:ro
-    depends_on:
-      - legacy-app
-`;
+      const compose = dockerComposeHybridProxy(port);
       return res.type('text/yaml').send(compose);
     }
 

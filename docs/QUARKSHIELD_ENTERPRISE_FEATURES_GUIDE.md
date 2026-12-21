@@ -171,39 +171,31 @@ Provides centralized visibility into internal enterprise Public Key Infrastructu
 ## 5. Feature 4: Tier 2 Transparent Hybrid Quantum TLS Reverse Proxy Gateway
 
 ### Purpose
-Enables enterprise applications, legacy web servers, and API backends to communicate over quantum-safe TLS **without modifying a single line of application source code**. The gateway terminates post-quantum hybrid key exchange ciphers (`X25519MLKEM768`, curve `0x11ec`, NIST FIPS 203) at the network edge and forwards traffic to internal HTTP/1.1 or legacy TLS applications. This provides immediate, zero-downtime protection against **"Harvest Now, Decrypt Later" (HNDL)** espionage.
+Adds post-quantum hybrid key exchange (`X25519MLKEM768`, curve `0x11ec`, NIST FIPS 203) in front of an existing web application **without changing its source code**. This protects traffic between clients that support hybrid key exchange and the proxy against **"Harvest Now, Decrypt Later" (HNDL)** recording.
+
+> **QuarkShield generates the configuration. You deploy and run it on your own NGINX or Envoy server.** QuarkShield does not run the proxy or carry your traffic.
 
 ### Steps to Connect
 1. Navigate to **Integrations & Gateways ➔ Hybrid Quantum TLS Proxy**.
-2. Click **+ New Proxy Instance**.
-3. Configure the Gateway Parameters:
-   - **Instance Name:** e.g., `Production API Ingress Proxy`
-   - **Listen Port:** e.g., `5443` or `8443`
-   - **Upstream Target URL:** Destination backend (e.g., `http://127.0.0.1:5050` or `http://internal-app.local:8080`)
-   - **PQC Hybrid Group:** `X25519MLKEM768` (Default / NIST FIPS 203)
-   - **Fallback Classical Cipher:** `ECDHE-RSA-AES256-GCM-SHA384` (ensures legacy non-PQC clients continue to connect seamlessly)
-4. Upload or select the Edge SSL/TLS Server Certificate and Private Key.
-5. Click **Create & Launch Proxy**.
+2. Click **Add Gateway** and enter a label, listen port, upstream URL and key exchange group. The gateway is saved as **Planned**.
+3. Open **Deployment Templates** and copy the NGINX, Docker Compose or Envoy configuration.
+4. Adapt it, install your existing RSA or ECDSA certificate, and test it (`nginx -t` for NGINX) before reloading.
+5. Run a TLS probe against the proxy's address and confirm the key exchange group is `X25519MLKEM768`.
+6. Select **Mark as deployed** on the gateway card.
 
 ### Requirements to Execute / Complete the Process
-- Available ingress network port (e.g., 5443, 8443, 443).
-- Valid upstream HTTP/HTTPS endpoint reachable by the proxy host.
-- Optional: Download production deployment templates (NGINX with OpenSSL 3.2+ PQC patches, Envoy, or Docker Compose) via the **Export Config Template** button to run the proxy on your own ingress clusters.
+- NGINX built with **OpenSSL 3.5 or later** (`nginx -V` shows the version). Older versions reject the hybrid group and NGINX will not start.
+- TLS 1.3. The NGINX template allows only TLS 1.3 by default; add TLS 1.2 if older clients need it.
+- An available port, and an upstream the proxy host can reach.
 
 ### Results Produced
-- Starts an active proxy listener terminating post-quantum TLS handshakes.
-- Ingests the proxy endpoint as an active cryptographic asset into the central inventory (`source = 'pqc_proxy'`).
-- Live handshake counter tracks incoming connections, negotiated protocols, and client PQC readiness percentages.
+- A planned gateway record and its key exchange entry in the CBOM (`source = 'pqc_proxy'`).
+- Deployment configuration that offers the hybrid group first and classical groups as a fallback.
 
 ### How to View the Results
-- **Hybrid Proxy Manager Screen:** Shows live status badge (`Running`), Active Listen Port, Negotiated Cipher Suite, and Live Handshake Count.
-- **Run Live Diagnostic Test:** Click the **Test Handshake** button on any running proxy. QuarkShield sends an active TLS 1.3 ClientHello with `supported_groups: 0x11ec (X25519MLKEM768)`. The modal returns:
-  - Negotiated Protocol: `TLSv1.3 (RFC 8446)`
-  - Key Exchange: `X25519MLKEM768 (Curve ID: 0x11ec / NIST FIPS 203)`
-  - Cipher Suite: `TLS_AES_256_GCM_SHA384`
-  - Handshake Latency: (e.g., `28ms`)
-  - Quantum Resilience: `Protected against Harvest Now, Decrypt Later (HNDL) attacks.`
-- **CBOM Inventory:** Filter by `Source: Hybrid Proxy` to view the running proxy cryptographic configurations.
+- **Gateway card:** shows **Planned** or **Deployed**. This is what your team reports, not a measured state.
+- **Check Upstream:** tests the application behind the proxy and reports its protocol, key exchange group and cipher. Internal addresses are checked for format only.
+- **CBOM Inventory:** Filter by `Source: Hybrid Proxy`.
 
 ---
 
@@ -528,7 +520,7 @@ Provides administrators, cryptographers, and auditors with a conversational AI a
 | **Integrations & Gateways** | All Tiers | Central Management | RBAC (Corporate Admin / Crypto) | Single container for Git & CI/CD Gate, Enterprise PKI & Vaults, and Hybrid Quantum TLS Proxy sub-tabs |
 | **Cloud KMS Connectors** | Tier 1 | AWS KMS, Azure Key Vault | IAM Role ARN / App Registration | Discovered cloud keys, key rotation, Shor risk |
 | **Enterprise PKI Connectors** | Tier 1 | Microsoft AD CS, HashiCorp Vault | LDAP, Kerberos, Vault AppRole | CA templates, root certs, internal PKI inventory |
-| **Hybrid Quantum TLS Proxy** | Tier 2 | Application Ingress / Edge | OpenSSL 3.2+ / X25519MLKEM768 | Zero-code PQC TLS termination, HNDL defense |
+| **Hybrid Quantum TLS Proxy** | Tier 2 | Application Ingress / Edge | OpenSSL 3.5+ / X25519MLKEM768 | Zero-code PQC TLS termination, HNDL defense |
 | **In-Flight Wire TLS Mirror** | Tier 2 | Core Switches, VPC TAPs | SPAN, TAP, eBPF, Flow Logs | Unencrypted / weak TLS network session audit |
 | **Endpoint Fleet Scanner** | Tier 3 | macOS, Windows, Linux Fleets | Fleet Enrollment Token (1-Click) | Host certificates, private keys, SSH, JKS |
 | **CI/CD CBOM Security Gate** | Tier 3 | GitHub, GitLab, Bitbucket | API Token (`QUARKSHIELD_API_TOKEN`) | PR blocking (Exit Code 1), Markdown comments |
