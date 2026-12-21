@@ -13,6 +13,7 @@ import { isProbeOnlyUpload, supersededBy, tallyMachineRisk } from '../lib/probeU
 import { canonicalizeAlgorithmLabel } from '../lib/algorithmLabel';
 import { loadAgentRelease, upgradeStateFor, cmpAgentVersion, AgentRelease } from '../lib/agentRelease';
 import { withUpgradeState, UPGRADE_IN_FLIGHT_MIN } from '../lib/agentUpgradeState';
+import { ingestAgentCertificates, withInventoryLock, deleteUnlocatedCerts } from '../lib/certInventoryStore';
 
 // A machine's effective group: explicit override, else its enrollment token tag, else Default.
 // Requires the query to alias fleet_machines as m and LEFT JOIN fleet_tokens as t.
@@ -241,6 +242,10 @@ export const deleteFleetMachine = async (req: Request, res: Response) => {
       return res.status(404).json({ error: 'Fleet machine not found.' });
     }
     await pool.query('DELETE FROM assets WHERE machine_id = $1', [id]);
+    await withInventoryLock(owner.rows[0].tenant, async db => {
+      await db.query('DELETE FROM pki_cert_sightings WHERE machine_id = $1', [id]);
+      await deleteUnlocatedCerts(db, owner.rows[0].tenant);
+    });
     const result = await pool.query('DELETE FROM fleet_machines WHERE id = $1 RETURNING id', [id]);
     if (result.rowCount === 0) {
       return res.status(404).json({ error: 'Fleet machine not found.' });
@@ -1182,6 +1187,10 @@ export const ingestTelemetry = async (req: Request, res: Response) => {
     } finally {
       txn.release();
     }
+
+    // Certificate inventory. Reads the raw upload: the trust-store folding above also
+    // hides web server certificates kept under /etc/ssl/certs or /etc/pki.
+    await ingestAgentCertificates(req.body, { tenant: assignedTenant, machineId, hostname: cleanHost });
 
     // Ingest Software BOM components into tenant's sbom_components catalog
     const sbomUpsertQuery = `

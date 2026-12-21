@@ -272,6 +272,7 @@ func processCertBytes(certBytes []byte, storePath string, seen map[string]bool) 
 		CodeSnippet:          plan.CodeSnippet,
 		Explainer:            expl,
 		ComplianceViolations: complianceViolations,
+		Certificate:          inventoryDetail(cert, storePath),
 	}
 }
 

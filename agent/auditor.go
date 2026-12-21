@@ -43,6 +43,9 @@ type AuditResult struct {
 	// (certificate and key files), which no module on the host can be observed for.
 	CryptoModule         string `json:"cryptoModule,omitempty"`
 	CryptoModuleEvidence string `json:"cryptoModuleEvidence,omitempty"`
+	// Structured facts for the certificate inventory. Nil for anything that is not a
+	// certificate, and for public CAs in a trust store.
+	Certificate *CertDetail `json:"certificate,omitempty"`
 }
 
 type LineViolation struct {
@@ -315,11 +318,13 @@ func AuditPEMCertificate(pemString string, label string, path string) AuditResul
 
 	isKeyEstablishment := false
 	isSignature := false
+	var certDetail *CertDetail
 
 	// Native x509 certificate parsing
 	if block.Type == "CERTIFICATE" {
 		cert, err := x509.ParseCertificate(block.Bytes)
 		if err == nil {
+			certDetail = inventoryDetail(cert, path)
 			isKeyEstablishment = cert.KeyUsage&(x509.KeyUsageKeyEncipherment|x509.KeyUsageDataEncipherment|x509.KeyUsageKeyAgreement) != 0
 			isSignature = cert.KeyUsage&(x509.KeyUsageDigitalSignature|x509.KeyUsageCertSign|x509.KeyUsageCRLSign) != 0
 
@@ -450,6 +455,7 @@ func AuditPEMCertificate(pemString string, label string, path string) AuditResul
 		CodeSnippet:          plan.CodeSnippet,
 		Explainer:            explainer,
 		ComplianceViolations: complianceViolations,
+		Certificate:          certDetail,
 	}
 }
 
@@ -912,5 +918,6 @@ func AuditDERCertificate(cert *x509.Certificate, fileName string, path string) A
 		CodeSnippet:          plan.CodeSnippet,
 		Explainer:            explainer,
 		ComplianceViolations: complianceViolations,
+		Certificate:          inventoryDetail(cert, path),
 	}
 }

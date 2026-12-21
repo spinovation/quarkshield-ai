@@ -222,6 +222,7 @@ func AuditMacOSKeychains() []AuditResult {
 				CodeSnippet:          plan.CodeSnippet,
 				Explainer:            expl,
 				ComplianceViolations: complianceViolations,
+				Certificate:          inventoryDetail(cert, kcPath),
 			})
 		}
 	}

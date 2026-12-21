@@ -197,6 +197,7 @@ byte[] sharedSecret = session.getDerivedKey(); // HKDF(ECDHE-P384 || Kyber-768)`
 openssl s_client -connect ` + target + ` -servername ` + host + ` -showcerts`,
 			Explainer:            "RSA and ECDSA signatures can be forged by Shor's algorithm, allowing adversaries to impersonate servers.",
 			ComplianceViolations: []string{"NIST FIPS 204", "CNSA 2.0"},
+			Certificate:          newCertDetail(cert, ""),
 		})
 	}
 
