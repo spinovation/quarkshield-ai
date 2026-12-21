@@ -192,6 +192,100 @@ func localGuard(next http.Handler, port int, apiToken string) http.Handler {
 	})
 }
 
+// probeHandler serves the local "Probe TLS / Endpoint" page. It runs one outbound
+// TLS probe and returns the result. The prober is a parameter so tests can run
+// without a network connection.
+func probeHandler(probe func(string) ([]AuditResult, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+
+		type ProbeReq struct {
+			Target string `json:"target"`
+		}
+		var req ProbeReq
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		target := strings.TrimSpace(req.Target)
+		if target == "" {
+			target = "cloudflare.com"
+		}
+
+		findings, err := probe(target)
+		if err != nil {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"success": false,
+				"error":   err.Error(),
+			})
+			return
+		}
+
+		// A probe result is shown on its own card. It must not replace the cached
+		// scan results, which the CBOM download and the fleet sync read.
+
+		cleanHost := strings.TrimPrefix(target, "https://")
+		cleanHost = strings.TrimPrefix(cleanHost, "http://")
+		cleanHost = strings.Split(cleanHost, "/")[0]
+		if strings.Contains(cleanHost, ":") {
+			h, _, errH := net.SplitHostPort(cleanHost)
+			if errH == nil {
+				cleanHost = h
+			}
+		}
+
+		isPQSecure := false
+		suiteStr := ""
+		keySizeStr := ""
+		threatLevel := "CRITICAL"
+		detailedAudit := ""
+		remediation := ""
+		explainer := ""
+
+		for _, f := range findings {
+			if f.Type == "network_probe" {
+				if !f.IsVulnerable {
+					isPQSecure = true
+					threatLevel = "SECURE"
+				}
+				if strings.Contains(f.Name, "Key Exchange") {
+					suiteStr = f.Algorithm
+					keySizeStr = fmt.Sprintf("%d-bit", f.KeySize)
+					detailedAudit = f.Description
+					remediation = f.Recommendation
+					explainer = f.Explainer
+				}
+			}
+		}
+
+		if suiteStr == "" && len(findings) > 0 {
+			suiteStr = findings[0].Algorithm
+			keySizeStr = fmt.Sprintf("%d-bit", findings[0].KeySize)
+			detailedAudit = findings[0].Description
+			remediation = findings[0].Recommendation
+			explainer = findings[0].Explainer
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"success":            true,
+			"target":             target,
+			"host":               cleanHost,
+			"protocolSuite":      suiteStr,
+			"publicKeySize":      keySizeStr,
+			"quantumThreatLevel": threatLevel,
+			"isSecure":           isPQSecure,
+			"detailedAudit":      detailedAudit,
+			"remediation":        remediation,
+			"explainer":          explainer,
+			"findings":           findings,
+			"count":              len(findings),
+		})
+	}
+}
+
 func StartGUI(preferredPort int, defaultServer string, defaultToken string) error {
 	// 0. Single-instance upgrade: if an existing QuarkShield Guard instance is already running on the port,
 	// gracefully tell the previous background process to exit so the new version takes over immediately.
@@ -489,95 +583,7 @@ func StartGUI(preferredPort int, defaultServer string, defaultToken string) erro
 	})
 
 	// Network TLS Probe API
-	mux.HandleFunc("/api/probe", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-
-		type ProbeReq struct {
-			Target string `json:"target"`
-		}
-		var req ProbeReq
-		_ = json.NewDecoder(r.Body).Decode(&req)
-		target := strings.TrimSpace(req.Target)
-		if target == "" {
-			target = "cloudflare.com"
-		}
-
-		findings, err := ProbeEndpoint(target)
-		if err != nil {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusBadRequest)
-			_ = json.NewEncoder(w).Encode(map[string]interface{}{
-				"success": false,
-				"error":   err.Error(),
-			})
-			return
-		}
-
-		findingsMutex.Lock()
-		cachedFindings = findings
-		findingsMutex.Unlock()
-
-		cleanHost := strings.TrimPrefix(target, "https://")
-		cleanHost = strings.TrimPrefix(cleanHost, "http://")
-		cleanHost = strings.Split(cleanHost, "/")[0]
-		if strings.Contains(cleanHost, ":") {
-			h, _, errH := net.SplitHostPort(cleanHost)
-			if errH == nil {
-				cleanHost = h
-			}
-		}
-
-		isPQSecure := false
-		suiteStr := ""
-		keySizeStr := ""
-		threatLevel := "CRITICAL"
-		detailedAudit := ""
-		remediation := ""
-		explainer := ""
-
-		for _, f := range findings {
-			if f.Type == "network_probe" {
-				if !f.IsVulnerable {
-					isPQSecure = true
-					threatLevel = "SECURE"
-				}
-				if strings.Contains(f.Name, "Key Exchange") {
-					suiteStr = f.Algorithm
-					keySizeStr = fmt.Sprintf("%d-bit", f.KeySize)
-					detailedAudit = f.Description
-					remediation = f.Recommendation
-					explainer = f.Explainer
-				}
-			}
-		}
-
-		if suiteStr == "" && len(findings) > 0 {
-			suiteStr = findings[0].Algorithm
-			keySizeStr = fmt.Sprintf("%d-bit", findings[0].KeySize)
-			detailedAudit = findings[0].Description
-			remediation = findings[0].Recommendation
-			explainer = findings[0].Explainer
-		}
-
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{
-			"success":            true,
-			"target":             target,
-			"host":               cleanHost,
-			"protocolSuite":      suiteStr,
-			"publicKeySize":      keySizeStr,
-			"quantumThreatLevel": threatLevel,
-			"isSecure":           isPQSecure,
-			"detailedAudit":      detailedAudit,
-			"remediation":        remediation,
-			"explainer":          explainer,
-			"findings":           findings,
-			"count":              len(findings),
-		})
-	})
+	mux.HandleFunc("/api/probe", probeHandler(ProbeEndpoint))
 
 	// Legacy synchronous endpoint
 	mux.HandleFunc("/api/scan", func(w http.ResponseWriter, r *http.Request) {
