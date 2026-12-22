@@ -197,6 +197,46 @@ const HOW_STEPS = [
   { title: 'Remediate', body: 'Get verification steps and a phased PQC migration roadmap your teams can execute.' },
 ];
 
+type MenuLink = { href: string; title: string; external?: boolean; onClick?: (e: React.MouseEvent) => void };
+type MenuItem = MenuLink & { desc: string; icon: React.ReactNode; tag?: string };
+type MegaMenu = { id: string; label: string; railTitle: string; rail: MenuLink[]; items: MenuItem[] };
+
+// One product, six capabilities. Wording stays inside what ships today: the
+// certificate inventory is a preview, the graph is a paid add-on, and FIPS /
+// CMVP status is reported, never certified.
+const PLATFORM_CAPABILITIES: { id: string; title: string; short: string; body: string; icon: React.ReactNode; tag?: string }[] = [
+  {
+    id: 'cap-discovery', title: 'Crypto discovery and CBOM', icon: <Search />,
+    short: 'Find every key, certificate and algorithm',
+    body: 'Agents for Windows, macOS and Linux, plus agentless TLS probes, Git scans and SBOM ingest, inventory your keys, certificates, algorithms and protocols. Export the result as a CycloneDX 1.6 cryptographic bill of materials.',
+  },
+  {
+    id: 'cap-fips', title: 'FIPS and CMVP compliance', icon: <FileCheck />,
+    short: 'Algorithm and module evidence for assessors',
+    body: 'Every asset is checked against NIST SP 800-131A, with sunset dates. Keys held in a cloud KMS or vault are matched to the provider\u2019s published CMVP certificate. QuarkShield reports validation status; it does not certify modules.',
+  },
+  {
+    id: 'cap-pki', title: 'PKI and CA readiness', icon: <GitBranch />,
+    short: 'CA hierarchy, signatures and signing keys',
+    body: 'See your certificate authority hierarchy, which chains still sign with RSA or ECDSA, how many certificates depend on each CA, and where your internal signing keys live.',
+  },
+  {
+    id: 'cap-certs', title: 'Certificate inventory', icon: <FileText />, tag: 'Preview',
+    short: 'Where each certificate lives and when it expires',
+    body: 'A single list of the certificates found across your fleet, where each one is installed and when it expires. Renewal automation is not part of the preview.',
+  },
+  {
+    id: 'cap-graph', title: 'Threat and Risk Graph', icon: <Activity />, tag: 'Add-on',
+    short: 'See where cryptographic risk concentrates',
+    body: 'A graph of your cryptographic assets and the systems that use them, so you can see where quantum-vulnerable cryptography concentrates before you plan a change.',
+  },
+  {
+    id: 'cap-copilot', title: 'PQC Copilot', icon: <Sparkles />,
+    short: 'Ask questions, get hybrid-PQC configurations',
+    body: 'Ask questions about your inventory, paste a certificate or configuration file for analysis, and get hybrid post-quantum configurations for NGINX, Envoy and OpenSSH.',
+  },
+];
+
 const PERSONAS = [
   { role: 'CISO', quote: "Do I know where we're exposed to quantum-vulnerable cryptography?", gets: 'risk grade, priorities and roadmap' },
   { role: 'Security architect', quote: 'Which cryptographic dependencies need architectural change?', gets: 'asset relationships and migration design' },
@@ -256,18 +296,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
   // ---------------------------------------------------------
   // Navigation & Resources Mega-Menu
   // ---------------------------------------------------------
-  const [resDropdownOpen, setResDropdownOpen] = useState(false);
-  const resDropdownRef = useRef<HTMLDivElement>(null);
-  const resTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const menuTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Hover opens a menu; a click pins it, so the click that follows a hover does not close it again.
+  const menuPinnedRef = useRef(false);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (resDropdownRef.current && !resDropdownRef.current.contains(e.target as Node)) {
-        setResDropdownOpen(false);
-      }
+      if (navRef.current && !navRef.current.contains(e.target as Node)) setOpenMenu(null);
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenu(null);
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
   }, []);
 
   // ---------------------------------------------------------
@@ -1036,22 +1083,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
         ? { cls: 'medium', label: 'Elevated risk' }
         : { cls: 'high', label: 'High risk' };
 
-  const navLinks: { href: string; label: string; page?: SitePage }[] = [
-    { href: '/', label: 'Platform', page: 'home' },
-    { href: '/#government', label: 'Government' },
-    { href: '/pricing', label: 'Pricing', page: 'pricing' },
-    { href: '/download', label: 'Downloads', page: 'download' },
-    { href: '/regulatory-radar', label: 'Regulatory radar', page: 'radar' },
-  ];
-  const resourceLinks: { href: string; label: string; external?: boolean }[] = [
-    { href: 'https://quarkshield.ai/docs/AGENTLESS_PQC_ARCHITECTURE.md', label: 'Documentation', external: true },
-    { href: 'https://quarkshield.ai/docs/QUARKSHIELD_ENTERPRISE_FEATURES_GUIDE.md', label: 'Enterprise features guide', external: true },
-    { href: 'https://quarkshield.ai/docs/WINDOWS_USER_GUIDE.md', label: 'Windows user guide', external: true },
-    { href: 'https://quarkshield.ai/docs/MACOS_USER_GUIDE.md', label: 'macOS user guide', external: true },
-    { href: 'https://quarkshield.ai/docs/LINUX_USER_GUIDE.md', label: 'Linux user guide', external: true },
-    { href: '/quantum-risk', label: 'Quantum risk calculator' },
-    { href: '/faq', label: 'Post-quantum FAQ' },
-  ];
   const openSignIn = (e: React.MouseEvent) => {
     e.preventDefault();
     setMobileNavOpen(false);
@@ -1062,6 +1093,75 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
     setMobileNavOpen(false);
     openSupportPage();
   };
+  const openAssessment = (interest?: string) => (e: React.MouseEvent) => {
+    e.preventDefault();
+    setMobileNavOpen(false);
+    openAssessmentModal(interest);
+  };
+
+  // Header menus. Platform entries are capabilities of one product, and each
+  // one lands on its card in the homepage "capabilities" section.
+  const DOCS = 'https://quarkshield.ai/docs';
+  const megaMenus: MegaMenu[] = [
+    {
+      id: 'platform',
+      label: 'Platform',
+      railTitle: 'Get started',
+      rail: [
+        { href: '/#how', title: 'How it works' },
+        { href: '/#integrations', title: 'Integrations' },
+        { href: '/#probe', title: 'Test one of your endpoints' },
+        { href: '/download', title: 'Download the scanner' },
+      ],
+      items: PLATFORM_CAPABILITIES.map((c) => ({ href: `/#${c.id}`, title: c.title, desc: c.short, icon: c.icon, tag: c.tag })),
+    },
+    {
+      id: 'services',
+      label: 'Services',
+      railTitle: 'Talk to us',
+      rail: [
+        { href: '#assessment-request', title: 'Request a briefing', onClick: openAssessment('Enterprise Demo') },
+        { href: '#support', title: 'Contact support', onClick: openSupport },
+      ],
+      items: [
+        { href: '#assessment-request', title: 'PQC readiness assessment', desc: 'A graded inventory and a migration roadmap', icon: <ShieldCheck />, onClick: openAssessment() },
+        { href: '/#assessment', title: 'Migration planning', desc: 'Work out what to migrate first', icon: <Compass /> },
+        { href: 'https://fedmitigate.com', title: 'Compliance services', desc: 'CMMC, FedRAMP, ISO 27001 and SOC 2, from FedMitigate', icon: <FileCheck />, external: true },
+        { href: '/#government', title: 'Federal and defense', desc: 'Awardable on the Tradewinds Solutions Marketplace', icon: <Building /> },
+        { href: '/pricing', title: 'MSP and partner program', desc: 'Manage many clients from one console', icon: <Users /> },
+      ],
+    },
+    {
+      id: 'resources',
+      label: 'Resources',
+      railTitle: 'Company',
+      rail: [
+        { href: '/about', title: 'About QuarkShield' },
+        { href: '/careers', title: 'Careers' },
+        { href: '#support', title: 'Support', onClick: openSupport },
+      ],
+      items: [
+        { href: '/regulatory-radar', title: 'Regulatory radar', desc: 'Post-quantum mandates and their deadlines', icon: <Radio /> },
+        { href: '/quantum-risk', title: 'Quantum risk calculator', desc: 'Estimate when your encryption expires', icon: <Clock /> },
+        { href: '/faq', title: 'Post-quantum FAQ', desc: 'Plain answers to common questions', icon: <HelpCircle /> },
+        { href: `${DOCS}/AGENTLESS_PQC_ARCHITECTURE.md`, title: 'Documentation', desc: 'Architecture and agentless scanning', icon: <BookOpen />, external: true },
+        { href: `${DOCS}/QUARKSHIELD_ENTERPRISE_FEATURES_GUIDE.md`, title: 'Enterprise features guide', desc: 'What the console does, in detail', icon: <FileText />, external: true },
+        { href: `${DOCS}/ENTERPRISE_AGENT_DEPLOYMENT_GUIDE.md`, title: 'Deployment guide', desc: 'Roll the agent out across a fleet', icon: <Server />, external: true },
+        { href: `${DOCS}/WINDOWS_USER_GUIDE.md`, title: 'Windows user guide', desc: 'Install and scan on Windows', icon: <Laptop />, external: true },
+        { href: `${DOCS}/MACOS_USER_GUIDE.md`, title: 'macOS user guide', desc: 'Install and scan on macOS', icon: <Laptop />, external: true },
+        { href: `${DOCS}/LINUX_USER_GUIDE.md`, title: 'Linux user guide', desc: 'Install and scan on Linux', icon: <Terminal />, external: true },
+      ],
+    },
+  ];
+  const linkProps = (l: MenuLink) => ({
+    href: l.href,
+    ...(l.external ? { target: '_blank', rel: 'noopener' } : {}),
+    onClick: (e: React.MouseEvent) => {
+      setOpenMenu(null);
+      setMobileNavOpen(false);
+      l.onClick?.(e);
+    },
+  });
 
   return (
     <div className="qs-site">
@@ -1094,45 +1194,69 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
             <span className="qs-wordmark">quark<i>shield</i></span>
           </a>
 
-          <nav className="qs-nav" aria-label="Main">
-            {navLinks.map((l) => (
-              <a key={l.href} href={l.href} aria-current={l.page === sitePage ? 'page' : undefined}>{l.label}</a>
-            ))}
-            <div
-              className={`qs-dd ${resDropdownOpen ? 'open' : ''}`}
-              ref={resDropdownRef}
-              onMouseEnter={() => {
-                if (resTimeoutRef.current) clearTimeout(resTimeoutRef.current);
-                setResDropdownOpen(true);
-              }}
-              onMouseLeave={() => {
-                resTimeoutRef.current = setTimeout(() => setResDropdownOpen(false), 200);
-              }}
-            >
-              <button
-                type="button"
-                className="qs-dd-trigger"
-                aria-expanded={resDropdownOpen}
-                aria-haspopup="true"
-                onClick={() => setResDropdownOpen(prev => !prev)}
+          <nav className="qs-nav" aria-label="Main" ref={navRef}>
+            {megaMenus.map((m) => (
+              <div
+                key={m.id}
+                className={`qs-dd ${openMenu === m.id ? 'open' : ''}`}
+                onMouseEnter={() => {
+                  if (menuTimeoutRef.current) clearTimeout(menuTimeoutRef.current);
+                  if (openMenu !== m.id) menuPinnedRef.current = false;
+                  setOpenMenu(m.id);
+                }}
+                onMouseLeave={() => {
+                  menuTimeoutRef.current = setTimeout(() => setOpenMenu((cur) => (cur === m.id ? null : cur)), 200);
+                }}
               >
-                Resources
-                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-              </button>
-              <div className="qs-dd-menu">
-                {resourceLinks.map((r) => (
-                  <a
-                    key={r.href}
-                    href={r.href}
-                    {...(r.external ? { target: '_blank', rel: 'noopener' } : {})}
-                    onClick={() => setResDropdownOpen(false)}
-                  >
-                    {r.label}
-                  </a>
-                ))}
+                <button
+                  type="button"
+                  className="qs-dd-trigger"
+                  aria-expanded={openMenu === m.id}
+                  aria-controls={`qs-mega-${m.id}`}
+                  onClick={() => {
+                    if (menuTimeoutRef.current) clearTimeout(menuTimeoutRef.current);
+                    const close = openMenu === m.id && menuPinnedRef.current;
+                    menuPinnedRef.current = !close;
+                    setOpenMenu(close ? null : m.id);
+                  }}
+                >
+                  {m.label}
+                  <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </button>
+                <div className="qs-mega" id={`qs-mega-${m.id}`}>
+                  <div className="qs-wrap qs-mega-inner">
+                    <div className="qs-mega-rail">
+                      <div className="qs-mega-label">{m.railTitle}</div>
+                      {m.rail.map((r) => (
+                        <a key={r.title} className="qs-mega-rail-link" {...linkProps(r)}>{r.title}</a>
+                      ))}
+                      {sitePage !== 'pilot' && (
+                        <a className="qs-mega-callout" href="/pilot" onClick={() => setOpenMenu(null)}>
+                          <b>Pathfinder Pilot</b>
+                          <span>25 endpoints at no cost through {PILOT_END}.</span>
+                          <span className="qs-mega-callout-cta">Reserve a seat <span aria-hidden="true">→</span></span>
+                        </a>
+                      )}
+                    </div>
+                    <div className="qs-mega-main">
+                      <div className="qs-mega-label">{m.label}</div>
+                      <div className="qs-mega-grid">
+                        {m.items.map((it) => (
+                          <a key={it.title} className="qs-mega-item" {...linkProps(it)}>
+                            <span className="qs-mega-icon" aria-hidden="true">{it.icon}</span>
+                            <span>
+                              <span className="qs-mega-title">{it.title}{it.tag && <>{' '}<span className="qs-tag">{it.tag}</span></>}</span>
+                              <span className="qs-mega-desc">{it.desc}</span>
+                            </span>
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
-            </div>
-            <a href="#support" onClick={openSupport}>Support</a>
+            ))}
+            <a href="/pricing" aria-current={sitePage === 'pricing' ? 'page' : undefined}>Pricing</a>
           </nav>
 
           <div className="qs-header-actions">
@@ -1158,13 +1282,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
         {mobileNavOpen && (
           <nav id="qs-mobile-nav" className="qs-mobile-nav" aria-label="Mobile">
             <div className="qs-wrap">
-              {navLinks.map((l) => (
-                <a key={l.href} href={l.href} aria-current={l.page === sitePage ? 'page' : undefined}>{l.label}</a>
+              {megaMenus.map((m) => (
+                <details key={m.id} className="qs-mobile-group">
+                  <summary>{m.label}</summary>
+                  {m.items.map((it) => (
+                    <a key={it.title} {...linkProps(it)}>{it.title}{it.tag && <>{' '}<span className="qs-tag">{it.tag}</span></>}</a>
+                  ))}
+                  {m.rail.map((r) => (
+                    <a key={r.title} {...linkProps(r)}>{r.title}</a>
+                  ))}
+                </details>
               ))}
-              {resourceLinks.map((r) => (
-                <a key={r.href} href={r.href} {...(r.external ? { target: '_blank', rel: 'noopener' } : {})}>{r.label}</a>
-              ))}
-              <a href="#support" onClick={openSupport}>Support</a>
+              <a href="/pricing" aria-current={sitePage === 'pricing' ? 'page' : undefined}>Pricing</a>
+              <a href="/pilot" aria-current={sitePage === 'pilot' ? 'page' : undefined}>Pathfinder Pilot</a>
               <a href="#signin" onClick={openSignIn}>Console sign in</a>
               <button
                 type="button"
@@ -1403,6 +1533,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                   </li>
                 ))}
               </ol>
+            </div>
+          </section>
+
+          {/* ===================== CAPABILITIES ===================== */}
+          <section className="qs-wrap qs-section" id="capabilities" aria-labelledby="cap-title">
+            <h2 id="cap-title" className="qs-h2-narrow">One platform. Here is what it covers.</h2>
+            <div className="qs-caps">
+              {PLATFORM_CAPABILITIES.map((c) => (
+                <article key={c.id} id={c.id} className="qs-cap">
+                  <span className="qs-mega-icon" aria-hidden="true">{c.icon}</span>
+                  <h3>{c.title}{c.tag && <>{' '}<span className="qs-tag">{c.tag}</span></>}</h3>
+                  <p>{c.body}</p>
+                </article>
+              ))}
+            </div>
+            <div className="qs-integrations" id="integrations">
+              <h3>Integrations</h3>
+              <p>Reads keys and certificates from AWS KMS and Secrets Manager, Azure Key Vault, Google Cloud KMS and HashiCorp Vault. Microsoft AD CS is read through the agent. Remote Git scanning covers GitHub, GitLab and Bitbucket.</p>
             </div>
           </section>
 
