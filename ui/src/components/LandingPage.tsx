@@ -213,22 +213,22 @@ const PLATFORM_CAPABILITIES: { id: string; title: string; short: string; body: s
   {
     id: 'cap-fips', title: 'FIPS and CMVP compliance', icon: <FileCheck />,
     short: 'Algorithm and module evidence for assessors',
-    body: 'Every asset is checked against NIST SP 800-131A, with sunset dates. Keys held in a cloud KMS or vault are matched to the provider\u2019s published CMVP certificate. QuarkShield reports validation status; it does not certify modules.',
+    body: 'Each algorithm found is graded against NIST SP 800-131A and FIPS 203, 204 and 205, with its published or draft sunset date. Anything that cannot be determined is reported as not determined. Keys held in a cloud KMS or vault are matched to the CMVP certificate the provider publishes. QuarkShield reports validation status; it does not test or certify modules.',
   },
   {
     id: 'cap-pki', title: 'PKI and CA readiness', icon: <GitBranch />,
     short: 'CA hierarchy, signatures and signing keys',
-    body: 'See your certificate authority hierarchy, which chains still sign with RSA or ECDSA, how many certificates depend on each CA, and where your internal signing keys live.',
+    body: 'Builds your certificate authority hierarchy from the certificate chains it has seen, shows which chains still sign with RSA or ECDSA, and counts the certificates and hosts under each CA. Signing keys in your inventory are grouped by role, such as code signing or SSH.',
   },
   {
     id: 'cap-certs', title: 'Certificate inventory', icon: <FileText />, tag: 'Preview',
-    short: 'Where each certificate lives and when it expires',
-    body: 'A single list of the certificates found across your fleet, where each one is installed and when it expires. Renewal automation is not part of the preview.',
+    short: 'Certificates seen on your endpoints, and their expiry',
+    body: 'A single list of the certificates QuarkShield has seen on the TLS endpoints you probe, where each one was seen and when it expires. Renewal automation is not part of the preview.',
   },
   {
     id: 'cap-graph', title: 'Threat and Risk Graph', icon: <Activity />, tag: 'Add-on',
     short: 'See where cryptographic risk concentrates',
-    body: 'A graph of your cryptographic assets and the systems that use them, so you can see where quantum-vulnerable cryptography concentrates before you plan a change.',
+    body: 'A graph of your hosts, services and cryptographic assets. Links are inferred from the data QuarkShield has collected, and each one shows its evidence and confidence, so you can see where quantum-vulnerable cryptography concentrates.',
   },
   {
     id: 'cap-copilot', title: 'PQC Copilot', icon: <Sparkles />,
@@ -1550,7 +1550,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
             </div>
             <div className="qs-integrations" id="integrations">
               <h3>Integrations</h3>
-              <p>Reads keys and certificates from AWS KMS and Secrets Manager, Azure Key Vault, Google Cloud KMS and HashiCorp Vault. Microsoft AD CS is read through the agent. Remote Git scanning covers GitHub, GitLab and Bitbucket.</p>
+              <p>Reads key metadata from AWS KMS, Azure Key Vault and Google Cloud KMS, and transit keys and CA certificates from HashiCorp Vault. It never requests key material. Microsoft AD CS is reported by the agent on a domain-joined host. Remote Git scanning covers GitHub, GitLab and Bitbucket.</p>
             </div>
           </section>
 
