@@ -172,7 +172,7 @@ const PILOT_FEATURES = [
   'Continuous CBOM and CSV export',
   'Group enrollment through Intune and Jamf',
   'Remote Git scanner (GitHub / GitLab / Bitbucket)',
-  'Enterprise vault connectors: AWS KMS & Secrets, Azure Key Vault, HashiCorp Vault, Google Cloud KMS, Microsoft AD CS (agent)',
+  'Enterprise vault connectors: AWS KMS, Azure Key Vault, HashiCorp Vault, Google Cloud KMS, Microsoft AD CS (agent)',
   'Full QS Copilot AI',
   'Dedicated tenant subdomain and isolated channel',
   'Enterprise 2FA and role-based access policies',
@@ -1811,7 +1811,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                 </li>
                 <li>
                   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M4 10l4 4 8-8" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                  Enterprise vault connectors: AWS KMS &amp; Secrets, Azure Key Vault, HashiCorp Vault, Google Cloud KMS, Microsoft AD CS (agent)
+                  Enterprise vault connectors: AWS KMS, Azure Key Vault, HashiCorp Vault, Google Cloud KMS, Microsoft AD CS (agent)
                 </li>
                 <li>
                   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M4 10l4 4 8-8" strokeLinecap="round" strokeLinejoin="round"/></svg>
