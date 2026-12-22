@@ -435,8 +435,14 @@ body.qs-body { background: #F6F7F9; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1080px) {
-  .qs-nav { gap: 18px; }
-  .qs-signin { display: none; }
+  /* Tighter spacing keeps Console sign in visible until the menu button takes over at 900px. */
+  .qs-header-inner { gap: 22px; }
+  .qs-nav { gap: 16px; }
+  .qs-header-actions { gap: 14px; }
+}
+@media (max-width: 930px) {
+  .qs-header-inner { gap: 18px; }
+  .qs-nav { gap: 12px; }
 }
 @media (max-width: 900px) {
   .qs-nav { display: none; }
