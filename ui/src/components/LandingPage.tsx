@@ -1125,8 +1125,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
       ],
       items: [
         { href: '#assessment-request', title: 'PQC readiness assessment', desc: 'A graded inventory and a migration roadmap', icon: <ShieldCheck />, onClick: openAssessment() },
-        { href: '/#assessment', title: 'Migration planning', desc: 'Work out what to migrate first', icon: <Compass /> },
-        { href: 'https://fedmitigate.com', title: 'Compliance services', desc: 'CMMC, FedRAMP, ISO 27001 and SOC 2, from FedMitigate', icon: <FileCheck />, external: true },
+        { href: '/#assessment', title: 'Migration planner', desc: 'Work out what to migrate first, yourself', icon: <Compass /> },
+        { href: 'https://fedmitigate.com', title: 'Compliance platform (FedMitigate)', desc: 'CMMC, FedRAMP, ISO 27001 and SOC 2 in one platform', icon: <FileCheck />, external: true },
         { href: '/#government', title: 'Federal and defense', desc: 'Awardable on the Tradewinds Solutions Marketplace', icon: <Building /> },
         { href: '/pricing', title: 'MSP and partner program', desc: 'Manage many clients from one console', icon: <Users /> },
       ],
