@@ -428,6 +428,7 @@ export const deleteClient = async (req: Request, res: Response) => {
 
     // 3. Cascade delete tenant settings
     await client.query('DELETE FROM tenant_settings WHERE LOWER(tenant_name) = LOWER($1)', [tenantName]);
+    await client.query('DELETE FROM cert_expiry_alert_log WHERE LOWER(tenant_name) = LOWER($1)', [tenantName]);
 
     // 4. Cascade delete daily historical snapshots
     await client.query('DELETE FROM fleet_daily_snapshots WHERE LOWER(tenant_name) = LOWER($1)', [tenantName]);

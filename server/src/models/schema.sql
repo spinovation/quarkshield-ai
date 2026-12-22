@@ -568,6 +568,19 @@ CREATE INDEX IF NOT EXISTS idx_pki_sightings_machine ON pki_cert_sightings (mach
 -- When the host last sent a full certificate inventory; NULL = its agent does not.
 ALTER TABLE fleet_machines ADD COLUMN IF NOT EXISTS cert_inventory_at TIMESTAMP WITH TIME ZONE;
 
+-- Certificate expiry alerts (lib/certExpiryAlertRunner.ts): what each tenant has already
+-- been told, per stage and channel. No foreign key to pki_certificates on purpose: a host
+-- rescan can drop and re-add a certificate row, and that must not repeat its alerts.
+CREATE TABLE IF NOT EXISTS cert_expiry_alert_log (
+  tenant_name VARCHAR(255) NOT NULL,              -- canonical lowercase
+  cert_id     TEXT NOT NULL,
+  stage       TEXT NOT NULL,                      -- 'warning'|'critical'|'expired'
+  channel     TEXT NOT NULL,                      -- 'email'|'webhook'
+  not_after   TIMESTAMP WITH TIME ZONE,
+  sent_at     TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (tenant_name, cert_id, stage, channel)
+);
+
 -- =========================================================================
 -- 9. HYBRID QUANTUM TLS REVERSE PROXIES
 -- =========================================================================

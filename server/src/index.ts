@@ -25,6 +25,7 @@ import routes from './routes/routes';
 import { attachUser, isWeakSecret } from './middleware/auth';
 import { logDownload } from './lib/downloadTracker';
 import { startPullScheduler } from './lib/pullScheduler';
+import { startCertExpiryAlertScheduler } from './lib/certExpiryAlertRunner';
 import { startThreatIntelScheduler } from './lib/threatIntel/feeds';
 import { scheduleRebuildForAllTenants } from './lib/threatGraph/store';
 
@@ -213,6 +214,8 @@ import https from 'https';
 const startServers = () => {
   // DEF-41: start the recurring pull scheduler (60s worker) once the app boots.
   startPullScheduler();
+  // Hourly certificate expiry alerts, for tenants that turned them on.
+  startCertExpiryAlertScheduler();
   // Daily CISA KEV + FIRST EPSS sync; new intelligence re-scores every Risk Assurance tenant.
   startThreatIntelScheduler(() => scheduleRebuildForAllTenants('threat_intel_sync'));
 

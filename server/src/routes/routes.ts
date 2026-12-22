@@ -11,6 +11,7 @@ import { downloadFipsAttestation } from '../controllers/fipsAttestationControlle
 import { exportExecutiveReport, getReportStakeholders, saveReportStakeholders, sendRoadmapReport } from '../controllers/reportController';
 import { getSigningInventory } from '../controllers/signingController';
 import { getCertInventory } from '../controllers/certInventoryController';
+import { getCertAlertSettings, saveCertAlertSettings, testCertAlert } from '../controllers/certAlertController';
 import { getPkiHierarchy, getPkiReadiness, getCaBlastRadius, probePkiChain } from '../controllers/pkiHierarchyController';
 import { twoFactorStatusSafe as twoFactorStatus, twoFactorSetupSafe as twoFactorSetup, twoFactorVerifySafe as twoFactorVerify, twoFactorDisableSafe as twoFactorDisable } from '../controllers/twoFactorController';
 import {
@@ -192,6 +193,10 @@ router.get('/signing/inventory', requireAuth, requireTenantAccess, getSigningInv
 router.get('/pki/hierarchy', requireAuth, requireTenantAccess, getPkiHierarchy);
 // Certificate inventory and expiry: where every certificate is and when it ends.
 router.get('/pki/inventory', requireAuth, requireTenantAccess, getCertInventory);
+// Certificate expiry alerts by email and signed webhook. Changing them is tenant-admin only.
+router.get('/alerts/cert-expiry', requireAuth, requireTenantAccess, getCertAlertSettings);
+router.put('/alerts/cert-expiry', requireAuth, requireTenantAccess, requireTenantAdmin, saveCertAlertSettings);
+router.post('/alerts/cert-expiry/test', requireAuth, requireTenantAccess, requireTenantAdmin, testCertAlert);
 router.get('/pki/readiness', requireAuth, requireTenantAccess, getPkiReadiness);
 router.get('/pki/ca/:id/blast-radius', requireAuth, requireTenantAccess, getCaBlastRadius);
 // Agentless PKI ingestion: probe a public TLS target and persist its chain into the

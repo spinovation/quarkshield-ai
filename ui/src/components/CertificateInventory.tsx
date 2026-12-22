@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronRight, Download, FileBadge, RefreshCw, Search } from 'lucide-react';
 import { downloadCsv } from '../lib/csv';
+import { CertExpiryAlertsButton, CertExpiryAlertsPanel } from './CertExpiryAlerts';
 
 /**
  * Certificate inventory and expiry. Renders GET /api/pki/inventory: every certificate
@@ -114,6 +115,8 @@ export const CertificateInventory: React.FC<{ tenant: string }> = ({ tenant }) =
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [shown, setShown] = useState(PAGE);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [alertsVersion, setAlertsVersion] = useState(0);
 
   const load = useCallback(() => {
     const ctrl = new AbortController();
@@ -185,11 +188,14 @@ export const CertificateInventory: React.FC<{ tenant: string }> = ({ tenant }) =
             {reporting < hosts && ' The others need a newer agent version.'}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <CertExpiryAlertsButton tenant={tenant} open={alertsOpen} onToggle={() => setAlertsOpen(o => !o)} version={alertsVersion} />
           <button style={button} onClick={load} disabled={loading}><RefreshCw size={13} className={loading ? 'spin' : undefined} /> Refresh</button>
           <button style={{ ...button, opacity: rows.length ? 1 : 0.5 }} onClick={exportCsv} disabled={!rows.length}><Download size={13} /> Export CSV</button>
         </div>
       </div>
+
+      {alertsOpen && <CertExpiryAlertsPanel tenant={tenant} onSaved={() => setAlertsVersion(v => v + 1)} />}
 
       {error && <div role="alert" style={{ ...card('rgba(239,68,68,0.08)'), color: '#fca5a5', marginBottom: '0.8rem' }}>Could not refresh: {error}</div>}
 
