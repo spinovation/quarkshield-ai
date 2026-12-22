@@ -123,7 +123,7 @@ export const DEFAULT_USER_LOGS: InternalUserLog[] = [
     category: 'crypto',
     description: 'Cryptographic Bill of Materials (CycloneDX 1.6 JSON) exported for compliance review',
     ipAddress: '73.189.44.120',
-    attestationStatus: 'FIPS 204 Signed (ML-DSA-65)'
+    attestationStatus: 'Exported'
   },
   {
     id: 'log-4',
@@ -960,7 +960,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
       l.timestamp, l.event, l.category, l.description, l.ipAddress, l.attestationStatus,
     ]);
     downloadCsv(`user-internal-logs-${cleanSlug}-${new Date().toISOString().split('T')[0]}.csv`, headers, rows);
-    addInternalLog('INTERNAL_LOGS_EXPORTED', 'admin', 'Exported internal security and audit logs to CSV', 'FIPS 204 Signed');
+    addInternalLog('INTERNAL_LOGS_EXPORTED', 'admin', 'Exported internal security and audit logs to CSV', 'Exported');
   };
 
   const isSettingsActive = activeTab === 'settings' || activeTab === 'profile' || activeTab === 'users' || activeTab === 'license' || activeTab === 'planner';
@@ -1917,7 +1917,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
     setTimeout(() => setCopiedKey(null), 2500);
   };
 
-  // Generate CycloneDX 1.6 CBOM document (optionally with CDXA Attestations & Post-Quantum Signature)
+  // Generate CycloneDX 1.6 CBOM document (optionally with CDXA attestation declarations; never signed in the browser)
   const buildCycloneDxDocument = (attested: boolean = false, maxComponents?: number) => {
     const cleanTenant = client.name || 'tenant';
     const totalAssets = assets.length;
@@ -2021,14 +2021,6 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
     }
 
     if (attested) {
-      const rawSeed = `${serial}:${timestamp}:${totalAssets}:${vulnerableCount}:${client.customerId || 'QS-CORP'}`;
-      let hashNum = 0;
-      for (let i = 0; i < rawSeed.length; i++) {
-        hashNum = ((hashNum << 5) - hashNum) + rawSeed.charCodeAt(i);
-        hashNum |= 0;
-      }
-      const hexHash = Math.abs(hashNum).toString(16).padStart(16, '0') + '4a8b9c7e012356789abcdef012345678';
-
       cycloneDx.declarations = {
         assessors: [
           {
@@ -2115,16 +2107,9 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
         ]
       };
 
-      cycloneDx.signature = {
-        algorithm: "ML-DSA-65",
-        keyId: "urn:quarkshield:pqc:pki:mldsa65:root-ca",
-        publicKey: {
-          type: "ML-DSA-65 (NIST FIPS 204)",
-          fingerprint: `SHA256:${hexHash.substring(0, 32)}...`
-        },
-        value: btoa(hexHash + ':' + (client.customerId || cleanTenant.toUpperCase())),
-        timestamp
-      };
+      // No signature block: this document is assembled in the browser, which holds
+      // no signing key, so it is not signed. The server-built CBOM
+      // (/api/fleet/cbom?attestation=true) carries a real HMAC integrity seal.
     }
 
     return cycloneDx;
@@ -3546,7 +3531,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                   {guideTopic === 'cbom' && (<div>
                     <h3 style={{ color: '#fff', fontSize: '0.98rem', marginTop: 0 }}>Cryptographic BOM (CBOM)</h3>
                     <p><span style={{ color: '#38bdf8', fontWeight: 700 }}>Purpose · </span>Your authoritative, exportable inventory of <em>all</em> cryptography — every key, certificate, algorithm and OS package found across endpoints, git repos, PKI and proxies. The "what crypto do I have, and where" source of truth, in CycloneDX 1.6.</p>
-                    <p><span style={{ color: '#38bdf8', fontWeight: 700 }}>How to use · </span>Browse and search the inventory; <strong>Export Standard CBOM</strong> or <strong>Attested CBOM (CDXA)</strong> (ML-DSA-65-signed, tamper-evident); check the <strong>Drift</strong> and <strong>SBOM</strong> sub-tabs; click <strong>View PQC Roadmap</strong> for the executive report.</p>
+                    <p><span style={{ color: '#38bdf8', fontWeight: 700 }}>How to use · </span>Browse and search the inventory; <strong>Export Standard CBOM</strong> or <strong>Attested CBOM (CDXA)</strong> (adds compliance declarations; not digitally signed); check the <strong>Drift</strong> and <strong>SBOM</strong> sub-tabs; click <strong>View PQC Roadmap</strong> for the executive report.</p>
                     <p><span style={{ color: '#38bdf8', fontWeight: 700 }}>What you'll see · </span>A sortable asset list (algorithm, key size, vulnerable?, path/source); a downloadable CycloneDX JSON; and the PQC Roadmap opening in a new tab.</p>
                   </div>)}
 
@@ -4823,7 +4808,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       {/* Export Attested CBOM (CDXA) */}
                       <button
                         onClick={() => downloadCBOMJson(true)}
-                        title="CycloneDX 1.6 with CDXA Attestation Declarations (NIST SP 800-218, CNSA 2.0) and ML-DSA-65 Signature"
+                        title="CycloneDX 1.6 with CDXA Attestation Declarations (NIST SP 800-218, CNSA 2.0). Not digitally signed."
                         style={{
                           background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.25) 0%, rgba(56, 189, 248, 0.25) 100%)',
                           border: '1px solid rgba(168, 85, 247, 0.5)',
@@ -5569,7 +5554,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         {/* CDXA Toggle */}
                         <button
                           onClick={() => setCbomAttestationMode(!cbomAttestationMode)}
-                          title="Toggle CycloneDX 1.6 CDXA Attestation Declarations (NIST SP 800-218, CNSA 2.0) and ML-DSA-65 Digital Signature"
+                          title="Toggle CycloneDX 1.6 CDXA Attestation Declarations (NIST SP 800-218, CNSA 2.0). Not digitally signed."
                           style={{
                             background: cbomAttestationMode ? 'rgba(168, 85, 247, 0.2)' : 'rgba(255, 255, 255, 0.05)',
                             border: cbomAttestationMode ? '1px solid #c084fc' : '1px solid rgba(255, 255, 255, 0.12)',
@@ -5586,7 +5571,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           }}
                         >
                           <ShieldCheck size={13} color={cbomAttestationMode ? '#c084fc' : '#94a3b8'} />
-                          {cbomAttestationMode ? 'CDXA Attestation & Signing: ON' : 'Include CDXA Attestation: OFF'}
+                          {cbomAttestationMode ? 'CDXA Attestation: ON' : 'Include CDXA Attestation: OFF'}
                         </button>
 
                         <button

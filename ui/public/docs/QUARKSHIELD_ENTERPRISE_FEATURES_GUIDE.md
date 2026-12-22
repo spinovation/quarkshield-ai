@@ -21,7 +21,7 @@
 8. [Feature 7: Tier 3 CI/CD Pipeline CBOM Security Gate (Shift-Left PR Blocker)](#8-feature-7-tier-3-cicd-pipeline-cbom-security-gate)
 9. [Feature 8: Tier 3 Remote Git Repository Cryptographic Auditor](#9-feature-8-tier-3-remote-git-repository-cryptographic-auditor)
 10. [Feature 9: Universal Cryptographic Bill of Materials (CBOM) & Multi-Source Inventory](#10-feature-9-universal-cbom--multi-source-inventory)
-11. [Feature 10: CycloneDX 1.6 & CDXA (CycloneDX Attestation) Post-Quantum Signing Block](#11-feature-10-cyclonedx-16--cdxa-post-quantum-signing-block)
+11. [Feature 10: CycloneDX 1.6 & CDXA (CycloneDX Attestation) Declarations](#11-feature-10-cyclonedx-16--cdxa-cyclonedx-attestation-declarations)
 12. [Feature 11: Mosca's Migration Planner (Y2Q Readiness Assessment)](#12-feature-11-moscas-migration-planner)
 13. [Feature 12: PQC Copilot (Enterprise Cryptographic Advisory AI)](#13-feature-12-pqc-copilot)
 
@@ -35,7 +35,7 @@ QuarkShield provides enterprise organizations and federal agencies with unified 
 - **Tier 2 (In-Flight Wire TLS):** Network-level post-quantum inspection and inline hybrid quantum TLS reverse proxies that terminate NIST FIPS 203 ciphers with zero code changes.
 - **Tier 3 (Workstations & Repositories):** Lightweight non-intrusive workstation agents (macOS, Windows, Linux), CI/CD pull request security gates, and remote Git repository scanners.
 
-All discoveries flow automatically into a centralized **Cryptographic Bill of Materials (CBOM)** backed by tamper-evident **CycloneDX Attestation (CDXA)** digitally signed with **ML-DSA-65 (NIST FIPS 204)**.
+All discoveries flow automatically into a centralized **Cryptographic Bill of Materials (CBOM)** with optional **CycloneDX Attestation (CDXA)** declarations. Server-generated exports carry an HMAC-SHA384 integrity seal; exports are not digitally signed.
 
 ---
 
@@ -423,16 +423,16 @@ Provides a consolidated, single-pane inventory of **every cryptographic asset ac
 
 ---
 
-## 11. Feature 10: CycloneDX 1.6 & CDXA (CycloneDX Attestation) Post-Quantum Signing Block
+## 11. Feature 10: CycloneDX 1.6 & CDXA (CycloneDX Attestation) Declarations
 
 ### Purpose
-Generates standards-compliant **CycloneDX 1.6 Cryptographic Bill of Materials (CBOM)** files enriched with **CycloneDX Attestation (CDXA)** declarations. Certifies compliance against **NIST SP 800-218 (Secure Software Development Framework - SSDF)**, **NSA CNSA 2.0**, and **NIST FIPS 203/204/205**. The attestation document is digitally signed using **ML-DSA-65 (NIST FIPS 204)**, creating a tamper-evident compliance artifact for federal agencies, defense contractors, and external auditors.
+Generates standards-compliant **CycloneDX 1.6 Cryptographic Bill of Materials (CBOM)** files enriched with **CycloneDX Attestation (CDXA)** declarations. Certifies compliance against **NIST SP 800-218 (Secure Software Development Framework - SSDF)**, **NSA CNSA 2.0**, and **NIST FIPS 203/204/205**. Server-generated attested exports carry an **HMAC-SHA384 integrity seal** over the SHA-256 digest of the document. This is an integrity check by QuarkShield, not a digital signature, and not a post-quantum signature. Exports assembled in the browser carry no seal.
 
 ### Steps to Connect
 1. Navigate to **CBOM Inventory ➔ Raw JSON & Export** sub-tab.
 2. In the toolbar, click either:
    - **Export Standard CBOM:** Generates lean CycloneDX 1.6 JSON containing all discovered components.
-   - **Export Attested CBOM (CDXA):** Generates attested CycloneDX 1.6 JSON with formal assessor claims, target bindings, and post-quantum digital signature.
+   - **Export Attested CBOM (CDXA):** Generates attested CycloneDX 1.6 JSON with formal assessor claims, target bindings, and, for server-generated exports, an HMAC-SHA384 integrity seal.
 
 ### Requirements to Execute / Complete the Process
 - Authenticated user session.
@@ -447,11 +447,11 @@ Generates standards-compliant **CycloneDX 1.6 Cryptographic Bill of Materials (C
   - `declarations.targets`: Formally bound to target organization `{ name: "[TENANT_NAME]" }`
   - `declarations.affirmation`: Conformance statement with NIST SP 800-218 and CNSA 2.0.
   - `declarations.claims`: Detailed claims evaluating Shor's algorithm susceptibility and post-quantum migration posture.
-  - `signature`: Tamper-evident JSF envelope signed with **ML-DSA-65** over SHA-256 payload digest.
+  - `signature` (server-generated exports only): `HMAC-SHA384` integrity seal over the SHA-256 payload digest. Not a digital signature.
 
 ### How to View the Results
 - **Interactive JSON Viewer:** On-screen viewer displays a lightweight preview of the schema with syntax formatting.
-- **CDXA Toggle Button:** Toggle `CDXA Attestation & Signing: ON/OFF` to dynamically inspect the live declarations and signature block.
+- **CDXA Toggle Button:** Toggle `CDXA Attestation: ON/OFF` to inspect the live declarations.
 - **Download File:** Downloads `[tenant]-cbom.cyclonedx-1.6.json` or `[tenant]-cbom.cdxa-attested-1.6.json`.
 
 ---
@@ -534,7 +534,7 @@ Provides administrators, cryptographers, and auditors with a conversational AI a
 | **CI/CD CBOM Security Gate** | Tier 3 | GitHub, GitLab, Bitbucket | API Token (`QUARKSHIELD_API_TOKEN`) | PR blocking (Exit Code 1), Markdown comments |
 | **Remote Git Repo Auditor** | Tier 3 | GitHub, GitLab Repositories | Repo URL + Optional Git PAT | Static source code & dependency crypto audit |
 | **Universal CBOM Inventory** | Cross-Tier | Unified PostgreSQL Database | Central Ingestion Engine | CycloneDX 1.6 inventory with multi-source filter |
-| **CycloneDX Attestation (CDXA)**| Cross-Tier | Security Audits & Compliance | ML-DSA-65 (NIST FIPS 204) Signature | Attested, tamper-evident post-quantum CBOM |
+| **CycloneDX Attestation (CDXA)**| Cross-Tier | Security Audits & Compliance | HMAC-SHA384 integrity seal (server exports) | CBOM with compliance declarations |
 | **Mosca's Migration Planner** | Governance | Public Landing Page (Y2Q Assessment) | Interactive Mathematical Engine | $X + Y > Z$ timeline risk posture & deadline gap |
 | **PQC Copilot** | Advisory | Operational & Remediation AI | Dual LLM + Offline Deterministic Rules | Real-time CLI snippets, guidance, playbooks |
 
