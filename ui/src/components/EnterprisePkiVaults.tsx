@@ -303,7 +303,7 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
 
   const getProviderLabel = (provider: string) => {
     switch (provider) {
-      case 'aws_kms': return 'AWS KMS & Secrets';
+      case 'aws_kms': return 'AWS KMS';
       case 'azure_keyvault': return 'Azure Key Vault';
       case 'hashicorp_vault': return 'HashiCorp Vault';
       case 'gcp_kms': return 'Google Cloud KMS';
@@ -663,7 +663,7 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
                 </label>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.5rem' }}>
                   {[
-                    { id: 'aws_kms', label: 'AWS KMS & Secrets' },
+                    { id: 'aws_kms', label: 'AWS KMS' },
                     { id: 'azure_keyvault', label: 'Azure Key Vault' },
                     { id: 'hashicorp_vault', label: 'HashiCorp Vault' },
                     { id: 'gcp_kms', label: 'Google Cloud KMS' },
