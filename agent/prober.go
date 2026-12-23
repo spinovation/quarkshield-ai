@@ -41,13 +41,11 @@ func describeGroup(id tls.CurveID) (name string, quantumSafe bool, size int) {
 	return fmt.Sprintf("Curve 0x%04x", uint16(id)), false, 256
 }
 
-// probeCertNotes describes what is wrong with a served certificate beyond its
-// algorithm: its validity dates and why its chain did not verify. It does not
-// change the quantum risk level. Returns "" when there is nothing to report.
-func probeCertNotes(leaf *x509.Certificate, verifyErr error, host string, now time.Time) string {
-	notes := validityNote(leaf, now)
+// probeChainNote says why the served chain did not verify. It does not change the
+// quantum risk level. Returns "" when there is nothing to report.
+func probeChainNote(leaf *x509.Certificate, verifyErr error, host string) string {
 	if verifyErr == nil {
-		return notes
+		return ""
 	}
 
 	// Verification stops at the first failure, so check self-signature and
@@ -72,7 +70,7 @@ func probeCertNotes(leaf *x509.Certificate, verifyErr error, host string, now ti
 	if len(reasons) == 0 {
 		reasons = append(reasons, verifyErr.Error())
 	}
-	return notes + fmt.Sprintf(" NOTE: certificate chain did not verify (%s).", strings.Join(reasons, ", "))
+	return fmt.Sprintf(" NOTE: certificate chain did not verify (%s).", strings.Join(reasons, ", "))
 }
 
 // probeCertLabel names a served certificate by its place in the chain. Matching subject
@@ -204,8 +202,9 @@ byte[] sharedSecret = session.getDerivedKey(); // HKDF(ECDHE-P384 || Kyber-768)`
 
 		desc := fmt.Sprintf("X.509 Certificate in peer chain. Subject: %s. Signature: %s. Expiry: %s.",
 			cert.Subject.CommonName, cert.SignatureAlgorithm.String(), cert.NotAfter.Format("2006-01-02"))
+		desc += validityNote(cert, time.Now())
 		if i == 0 {
-			desc += probeCertNotes(cert, verifyErr, host, time.Now())
+			desc += probeChainNote(cert, verifyErr, host)
 		}
 
 		finding := AuditResult{

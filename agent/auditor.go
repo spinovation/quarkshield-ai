@@ -64,6 +64,28 @@ type ConfigAuditResult struct {
 	Recommendation string          `json:"recommendation"`
 }
 
+// The three helpers below sort a finding by what is known about it. index.html applies
+// the same rules (posture); IsVulnerable alone cannot tell "safe" from "not assessed".
+
+// isPostQuantum reports whether a finding is positively post-quantum. A package never is:
+// "secure" on a package means that no known-vulnerable version rule matched.
+func isPostQuantum(a AuditResult) bool {
+	return !a.IsVulnerable && a.Type != "package" &&
+		(a.RiskLevel == "secure" || strings.HasPrefix(a.Status, "Post-Quantum"))
+}
+
+// needsReview reports whether a finding could not be assessed.
+func needsReview(a AuditResult) bool {
+	return strings.HasPrefix(a.Status, "Needs Review")
+}
+
+// countsAsVulnerable leaves out findings that need review and informational ones: the
+// CAs and remote host keys this computer trusts but does not own. Those keep
+// IsVulnerable, because their algorithm is, and the server records it.
+func countsAsVulnerable(a AuditResult) bool {
+	return a.IsVulnerable && !needsReview(a) && !strings.HasSuffix(a.Status, "(informational)")
+}
+
 func generateID() string {
 	rand.Seed(time.Now().UnixNano())
 	chars := "abcdefghijklmnopqrstuvwxyz0123456789"
@@ -565,14 +587,18 @@ func AuditPEMCertificate(pemString string, label string, path string) AuditResul
 		description = fmt.Sprintf("[%s] utilizing %s.", funcTag, keyLabel(algorithm, keySize))
 	case "private_key":
 		algorithm, keySize, parsed = parsePrivateKeyDetails(block)
-		description = fmt.Sprintf("%s %s.", keyLabel(algorithm, keySize), strings.ToLower(block.Type))
+		kind := "private key"
+		if block.Type == "OPENSSH PRIVATE KEY" {
+			kind = "openssh private key" // isSSHPrivateKey looks for this
+		}
+		description = fmt.Sprintf("%s %s.", keyLabel(algorithm, keySize), kind)
 		explainer = "Private key parsed directly. Shor's Algorithm defeats RSA/ECC asymmetric keys; plaintext keys on disk are also a credential-harvesting risk."
 		if privateKeyEncrypted(block) {
 			explainer = "The key is protected by a passphrase, which does not change its quantum risk: Shor's Algorithm defeats RSA/ECC asymmetric keys."
 			if keySize > 0 || !algoIsQuantumVulnerable(algorithm) {
-				description = fmt.Sprintf("%s %s (encrypted).", keyLabel(algorithm, keySize), strings.ToLower(block.Type))
+				description = fmt.Sprintf("%s %s (encrypted).", keyLabel(algorithm, keySize), kind)
 			} else {
-				description = fmt.Sprintf("%s %s (encrypted — size not determinable).", algorithm, strings.ToLower(block.Type))
+				description = fmt.Sprintf("%s %s (encrypted — size not determinable).", algorithm, kind)
 			}
 		}
 	case "certificate_request":
@@ -981,7 +1007,7 @@ func GenerateCycloneDXCBOM(assets []AuditResult, hostname string, osName string)
 
 	for _, a := range assets {
 		qLevel := 0
-		if !a.IsVulnerable && a.Status != "Needs Review" {
+		if isPostQuantum(a) {
 			qLevel = 3
 		}
 

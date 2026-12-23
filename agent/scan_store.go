@@ -98,9 +98,13 @@ func SaveScanResult(scanType string, targetPath string, scannedFiles int, findin
 	criticalCount := 0
 	highCount := 0
 	mediumCount := 0
+	reviewCount := 0
 
 	for _, f := range findings {
-		if f.IsVulnerable {
+		if needsReview(f) {
+			reviewCount++
+		}
+		if countsAsVulnerable(f) {
 			vulnerableCount++
 			switch strings.ToLower(f.RiskLevel) {
 			case "critical":
@@ -138,9 +142,10 @@ func SaveScanResult(scanType string, targetPath string, scannedFiles int, findin
 	// If a collector failed to read (locked-down PowerShell, denied keychain,
 	// missing tool), we cannot claim the host is clean. Surface the scan as
 	// incomplete and never present "secure" — an unread store is unknown, not safe.
+	// The same goes for a scan with files that need review.
 	scanErrors := TakeCollectorErrors()
 	incomplete := len(scanErrors) > 0
-	if incomplete && riskLevel == "secure" {
+	if (incomplete || reviewCount > 0) && riskLevel == "secure" {
 		riskLevel = "unknown"
 	}
 

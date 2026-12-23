@@ -1714,7 +1714,7 @@
     }
 
     // expiryBadge is the compact "expires on" tag for a finding that has certificate
-    // facts, flagged when expired or within 30 days.
+    // facts, flagged when expired, not yet valid or within 30 days of expiry.
     function expiryBadge(item) {
       const notAfter = item.certificate && item.certificate.notAfter;
       const end = notAfter ? Date.parse(notAfter) : NaN;
@@ -1722,6 +1722,8 @@
       const left = end - Date.now();
       const date = notAfter.slice(0, 10);
       if (left < 0) return `<span class="badge badge-critical">Expired ${date}</span>`;
+      const notBefore = item.certificate.notBefore;
+      if (Date.parse(notBefore) > Date.now()) return `<span class="badge badge-high">Not valid until ${notBefore.slice(0, 10)}</span>`;
       if (left <= 30 * 86400000) return `<span class="badge badge-high">Expires soon ${date}</span>`;
       return `<span class="badge badge-type">Expires ${date}</span>`;
     }
@@ -2152,15 +2154,18 @@
       // Remember the dedup split so the raw detail table can explain why its row count
       // ("of 5,233") is larger than the de-noised "Total Assets" card.
       lastDedupInfo = { dedupedCertCount: dedupedCertCount, rawCount: rawScannedCount, consoleTotal: consoleAssetTotal };
-      const vulnerableCount = collapsedForCounts.filter(f => f.isVulnerable).length;
-      const secureCount = collapsedForCounts.filter(f => !f.isVulnerable && f.type !== 'config').length;
+      const countPosture = (p) => collapsedForCounts.filter(f => posture(f) === p).length;
+      const vulnerableCount = countPosture('vulnerable');
+      const secureCount = countPosture('safe');
+      const reviewCount = countPosture('review');
+      const infoCount = countPosture('info');
 
       // Calculate Breakdown across Shor's, Config Violations, HNDL, Grover's, and Software BOM
-      let shorCount = 0;
-      let groverCount = 0;
-      let hndlCount = 0;
-      let configCount = 0;
-      let sbomCount = 0;
+      const countTab = (tab) => collapsedForCounts.filter(f => tabMatches(f, tab)).length;
+      const shorCount = countTab('shor');
+      const groverCount = countTab('grover');
+      const hndlCount = countTab('hndl');
+      const configCount = countTab('config');
       let cveCount = 0;
       let critHighCount = 0;
       let sbomHndlCount = 0;
@@ -2169,36 +2174,10 @@
 
       collapsedForCounts.forEach(f => {
         const threat = (f.quantumThreat || '').toLowerCase();
-        const algo = (f.algorithm || '').toLowerCase();
-        const desc = (f.description || '').toLowerCase();
-        const expl = (f.explainer || '').toLowerCase();
-        const name = (f.name || '').toLowerCase();
-        const type = (f.type || '').toLowerCase();
         const risk = (f.riskLevel || '').toLowerCase();
 
-        // 1. Config Violations
-        if (type === 'config' || name.includes('schannel') || name.includes('line ') || algo.includes('config') || algo.includes('protocol')) {
-          configCount++;
-        }
-
-        // 2. Shor's Algorithm Risk (Asymmetric Factorization / Discrete Log)
-        if (f.isVulnerable && (type === 'certificate' || type === 'key' || type === 'ssh_key' || threat.includes('shor') || /rsa|ecdsa|dsa|ed25519|ecc|elliptic/i.test(algo))) {
-          shorCount++;
-        }
-
-        // 3. Grover's Algorithm Risk (Symmetric Key Halving to 64-bit / 3DES / RC4)
-        if (threat.includes('grover') || algo.includes('aes-128') || algo.includes('aes128') || algo.includes('3des') || algo.includes('rc4') || desc.includes('grover') || desc.includes('aes-128') || expl.includes('grover')) {
-          groverCount++;
-        }
-
-        // 4. Harvest Now, Decrypt Later (HNDL) Session Exposure
-        if (threat.includes('hndl') || threat.includes('harvest') || name.includes('schannel') || name.includes('tls') || name.includes('kex') || algo.includes('protocol') || desc.includes('harvest')) {
-          hndlCount++;
-        }
-
-        // 5. Software BOM / Package components
-        if (type === 'package' || type === 'sbom' || type === 'library' || type === 'dependency') {
-          sbomCount++;
+        // Software BOM / Package components
+        if (isPackage(f)) {
           const hasCve = f.cveId && f.cveId !== 'None' && f.cveId !== 'none';
           if (hasCve) {
             cveCount++;
@@ -2209,7 +2188,7 @@
           if (threat.includes('hndl') || threat.includes('harvest') || threat.includes('shor')) {
             sbomHndlCount++;
           }
-          if (!f.isVulnerable) {
+          if (posture(f) === 'unflagged') {
             pqcAgileCount++;
           }
           if (f.codeSnippet || (f.remediationSteps && f.remediationSteps.length > 0)) {
@@ -2229,6 +2208,9 @@
 
       const activeBtnMode = isSbomMode ? 'sbom' : ((data && data.scanType === 'custom') || mode === 'custom' ? 'custom' : 'quick');
       updateActiveScanButton(activeBtnMode);
+
+      const notCounted = (reviewCount > 0 ? ` ${reviewCount.toLocaleString()} need${reviewCount === 1 ? 's' : ''} review.` : '')
+        + (infoCount > 0 ? ` ${infoCount.toLocaleString()} informational (trust anchors, remote host keys).` : '');
 
       if (isSbomMode) {
         if (vulnerableCount > 0) {
@@ -2264,6 +2246,7 @@
         desc.textContent = dedupedCertCount > 0
           ? `Audit completed. ${consoleAssetTotal.toLocaleString()} cryptographic assets after de-duplicating ${dedupedCertCount.toLocaleString()} public-CA trust-store certs (${rawScannedCount.toLocaleString()} raw artifacts scanned).`
           : `Audit completed. ${findings.length} total cryptographic artifacts identified.`;
+        desc.textContent += notCounted;
 
         // Banner
         const banner = document.getElementById('threat-banner');
@@ -2273,18 +2256,25 @@
         document.getElementById('threat-title').textContent = 'Active Post-Quantum Exposure Identified';
         document.getElementById('threat-desc').textContent = 
           `${shorCount} asymmetric keys vulnerable to Shor's factorization, ${configCount} configuration violations, ${hndlCount} session endpoints exposed to Harvest Now Decrypt Later, and ${groverCount} symmetric ciphers weakened under Grover's search.`;
+      } else if (reviewCount > 0 || secureCount === 0) {
+        // Nothing vulnerable was found, but nothing shows that this computer is protected.
+        pulse.className = 'shield-pulse';
+        icon.setAttribute('stroke', reviewCount > 0 ? 'var(--accent-amber)' : 'var(--accent-cyan)');
+        heading.textContent = reviewCount > 0 ? `${reviewCount} Item${reviewCount === 1 ? '' : 's'} Need${reviewCount === 1 ? 's' : ''} Review` : 'No Quantum-Vulnerable Items Found';
+        desc.textContent = `Audit completed. ${findings.length} total cryptographic artifacts identified.${notCounted}`;
+        document.getElementById('threat-banner').style.display = 'none';
       } else {
         pulse.className = 'shield-pulse secure';
         icon.setAttribute('stroke', 'var(--accent-emerald)');
         heading.textContent = 'Post-Quantum Protected';
-        desc.textContent = `Audit completed. No classical Shor-vulnerable or Grover-weakened keys detected.`;
+        desc.textContent = `Audit completed. No classical Shor-vulnerable or Grover-weakened keys detected.${notCounted}`;
 
         const banner = document.getElementById('threat-banner');
         banner.className = 'threat-banner secure';
         banner.style.display = 'flex';
         document.getElementById('threat-icon').textContent = '🛡️';
         document.getElementById('threat-title').textContent = 'Cryptographically Sound';
-        document.getElementById('threat-desc').textContent = 'All inspected keys and protocols utilize post-quantum or hybrid security architectures.';
+        document.getElementById('threat-desc').textContent = 'All assessed keys and protocols utilize post-quantum or hybrid security architectures.';
       }
 
       // Metrics Grid (Threat & Compliance Cards)
@@ -2680,7 +2670,7 @@
           let agilityHtml = '';
           if (!item.isVulnerable) {
             agilityHtml = `
-              <span class="badge badge-secure" style="display: block; text-align: center; margin-bottom: 0.3rem; font-size: 0.74rem;">Not flagged</span>
+              <span class="badge badge-type" style="display: block; text-align: center; margin-bottom: 0.3rem; font-size: 0.74rem;">Not flagged</span>
               <div style="font-size: 0.7rem; color: #94a3b8; font-family: monospace; text-align: center; word-break: break-word;">${escapeHtml(item.quantumThreat || item.algorithm || 'PQC support not verified')}</div>
             `;
           } else {
@@ -2752,11 +2742,18 @@
           let threatBadge = '';
           const threatLower = (item.quantumThreat || '').toLowerCase();
           const algoLower = (item.algorithm || '').toLowerCase();
-          const typeLower = (item.type || '').toLowerCase();
 
-          if (!item.isVulnerable) {
+          const itemPosture = posture(item);
+
+          if (itemPosture === 'safe') {
             threatBadge = `<span class="badge badge-secure" style="display: block; text-align: center;">🛡️ Quantum Safe</span>`;
-          } else if (typeLower === 'package' || typeLower === 'sbom' || typeLower === 'library' || typeLower === 'dependency') {
+          } else if (itemPosture === 'review') {
+            threatBadge = `<span class="badge badge-high" style="display: block; text-align: center;" title="${escapeHtml(item.status || 'Not assessed')}">Needs review</span>`;
+          } else if (itemPosture === 'info') {
+            threatBadge = `<span class="badge badge-type" style="display: block; text-align: center;" title="${escapeHtml(item.status || '')}">ℹ️ Informational</span>`;
+          } else if (itemPosture === 'unflagged') {
+            threatBadge = `<span class="badge badge-type" style="display: block; text-align: center;" title="No built-in version rule matched. Post-quantum support was not verified.">No known issue</span>`;
+          } else if (isPackage(item)) {
             threatBadge = `<span class="badge" style="background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); display: block; text-align: center;" title="${escapeHtml(item.quantumThreat || 'SBOM Vulnerability')}">📦 SBOM / CVE</span>`;
           } else if (threatLower.includes('grover') || algoLower.includes('aes-128') || algoLower.includes('aes128') || algoLower.includes('3des')) {
             threatBadge = `<span class="badge" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); display: block; text-align: center;" title="Halved symmetric security to 64-bit under Grover search">⚡ Grover's 64-bit</span>`;
@@ -2890,30 +2887,53 @@
       filterFindings();
     }
 
+    function isPackage(f) {
+      return ['package', 'sbom', 'library', 'dependency'].includes((f.type || '').toLowerCase());
+    }
+
+    // posture sorts a finding by what is known about it. isVulnerable alone cannot tell
+    // "safe" from "not assessed". Same rules as isPostQuantum, needsReview and
+    // countsAsVulnerable in auditor.go.
+    //   safe: positively post-quantum; review: could not be assessed;
+    //   info: a CA or remote host key this computer trusts but does not own;
+    //   unflagged: a package no version rule matched; vulnerable: everything else flagged
+    function posture(f) {
+      const status = (f.status || '').toLowerCase();
+      if (status.startsWith('needs review')) return 'review';
+      if (isPackage(f)) return f.isVulnerable ? 'vulnerable' : 'unflagged';
+      if (!f.isVulnerable && (f.riskLevel === 'secure' || status.startsWith('post-quantum'))) return 'safe';
+      if (status.startsWith('trust anchor') || f.type === 'remote_host_key') return 'info';
+      return f.isVulnerable ? 'vulnerable' : 'review';
+    }
+
     // tabMatches decides which rows a filter tab shows. The tab badges count with the
     // same function over the same list, so a badge always equals its tab's row count.
+    // The threat tabs hold vulnerable findings only. Packages are matched on the stated
+    // threat alone: their names and algorithm lists mention TLS, RSA and so on.
     function tabMatches(f, tab) {
       const type = (f.type || '').toLowerCase();
       const algo = (f.algorithm || '').toLowerCase();
       const threat = (f.quantumThreat || '').toLowerCase();
       const name = (f.name || '').toLowerCase();
       const desc = (f.description || '').toLowerCase();
-      const expl = (f.explainer || '').toLowerCase();
+      const vulnerable = posture(f) === 'vulnerable';
+      const isCertOrKey = !!f.certificate || ['certificate', 'certificate_request', 'ca_root', 'key', 'private_key', 'public_key', 'ssh_key', 'remote_host_key', 'keystore'].includes(type);
 
       if (tab === 'certs') {
-        return type === 'certificate' || type === 'key' || type === 'ssh_key' || /rsa|ecdsa|dsa|ed25519/i.test(algo);
+        return isCertOrKey;
       } else if (tab === 'shor') {
-        return !!f.isVulnerable && (type === 'certificate' || type === 'key' || type === 'ssh_key' || threat.includes('shor') || /rsa|ecdsa|dsa|ed25519|ecc|elliptic/i.test(algo));
+        return vulnerable && (isCertOrKey || threat.includes('shor'));
       } else if (tab === 'config') {
-        return type === 'config' || name.includes('schannel') || name.includes('line ') || algo.includes('config') || algo.includes('protocol');
+        return type === 'config';
       } else if (tab === 'hndl') {
-        return threat.includes('hndl') || threat.includes('harvest') || name.includes('schannel') || name.includes('tls') || name.includes('kex') || algo.includes('protocol') || desc.includes('harvest');
+        return vulnerable && (threat.includes('hndl') || threat.includes('harvest') || (type === 'config' && (name.includes('schannel') || desc.includes('harvest'))));
       } else if (tab === 'grover') {
-        return threat.includes('grover') || algo.includes('aes-128') || algo.includes('aes128') || algo.includes('3des') || algo.includes('rc4') || desc.includes('grover') || desc.includes('aes-128') || expl.includes('grover');
+        return vulnerable && (threat.includes('grover') || (!isPackage(f) && (/aes-?128|3des|rc4/.test(algo) || desc.includes('grover') || desc.includes('aes-128'))));
       } else if (tab === 'secure') {
-        return !f.isVulnerable;
+        // In a software inventory this tab is labelled "No Rule Match".
+        return posture(f) === (currentScanMode === 'sbom' ? 'unflagged' : 'safe');
       } else if (tab === 'sbom') {
-        return type === 'package' || type === 'sbom' || type === 'library' || type === 'dependency';
+        return isPackage(f);
       }
       return true;
     }
@@ -2945,7 +2965,7 @@
           } else if (sbomSubFilter === 'hndl') {
             if (!(threat.includes('hndl') || threat.includes('harvest') || threat.includes('shor'))) return false;
           } else if (sbomSubFilter === 'secure') {
-            if (f.isVulnerable) return false;
+            if (posture(f) !== 'unflagged') return false;
           } else if (sbomSubFilter === 'remediation') {
             if (!f.codeSnippet && (!f.remediationSteps || f.remediationSteps.length === 0)) return false;
           }
@@ -3031,8 +3051,10 @@
           valA = (a.algorithm || '').toLowerCase();
           valB = (b.algorithm || '').toLowerCase();
         } else if (sortColumn === 'threat') {
-          valA = (!a.isVulnerable ? 'aaa_safe' : (a.quantumThreat || 'vulnerable')).toLowerCase();
-          valB = (!b.isVulnerable ? 'aaa_safe' : (b.quantumThreat || 'vulnerable')).toLowerCase();
+          // Vulnerable rows sort last, by threat; the others by what their badge says.
+          const threatKey = (f) => posture(f) === 'vulnerable' ? 'z ' + (f.quantumThreat || '') : 'a ' + posture(f);
+          valA = threatKey(a).toLowerCase();
+          valB = threatKey(b).toLowerCase();
         } else if (sortColumn === 'recommendation') {
           valA = (a.recommendation || '').toLowerCase();
           valB = (b.recommendation || '').toLowerCase();
@@ -3279,7 +3301,7 @@
               <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.25rem;">
                 <span style="font-weight: 600; color: #fff; font-size: 0.88rem;">${escapeHtml(timeFormatted)}</span>
                 <span style="font-size: 0.72rem; padding: 2px 7px; border-radius: 10px; font-weight: 600; background: ${isClean ? 'rgba(52, 211, 153, 0.15)' : 'rgba(239, 68, 68, 0.15)'}; color: ${isClean ? '#34d399' : '#f87171'}; border: 1px solid ${isClean ? 'rgba(52, 211, 153, 0.3)' : 'rgba(239, 68, 68, 0.3)'};">
-                  ${isClean ? '🛡️ Quantum Safe' : `🚨 ${vulnCount} Vulnerable`}
+                  ${isClean ? 'None vulnerable' : `🚨 ${vulnCount} Vulnerable`}
                 </span>
                 <span style="font-size: 0.72rem; color: var(--text-dim); background: rgba(255,255,255,0.05); padding: 2px 6px; border-radius: 4px; text-transform: uppercase;">
                   ${escapeHtml(s.scanType || 'audit')}

@@ -127,6 +127,41 @@ func TestRemediation_fromAuditors(t *testing.T) {
 	assertPlan(t, r.Recommendation+r.CodeSnippet, []string{"ssh-keygen -l -f", "Ed25519"}, []string{"openssl", "RSA/ECDSA", "certificate"})
 }
 
+// A passphrase-protected key must not be called plaintext or told to get a passphrase.
+func TestRemediation_encryptedPrivateKeys(t *testing.T) {
+	const weak = "Quantum-vulnerable RSA-1024 openssh private key (encrypted)."
+	cases := []struct {
+		label, algorithm string
+		keySize          int
+		name, desc       string
+		encrypted, ssh   bool
+	}{
+		{"OpenSSH encrypted", "Ed25519", 256, "id_ed25519", "Quantum-vulnerable Ed25519 openssh private key (encrypted).", true, true},
+		{"OpenSSH encrypted weak RSA", "RSA", 1024, "deploy", weak, true, true},
+		{"OpenSSH plain", "Ed25519", 256, "id_ed25519", "Quantum-vulnerable Ed25519 openssh private key.", false, true},
+		{"PEM Proc-Type encrypted", "RSA", 0, "server.key", "Quantum-vulnerable RSA private key (encrypted — size not determinable).", true, false},
+		{"PKCS#8 encrypted", unknownEncryptedAlgo, 0, "server.key", "Encrypted private key — algorithm and size not determinable without the passphrase.", true, false},
+		{"PEM plain", "RSA", 2048, "server.key", "Quantum-vulnerable RSA-2048 private key.", false, false},
+		{"PEM plain, encrypted in the file name", "RSA", 2048, "encrypted private key (encrypted).pem", "Quantum-vulnerable RSA-2048 private key.", false, false},
+	}
+	for _, c := range cases {
+		t.Run(c.label, func(t *testing.T) {
+			p := GenerateRemediation("private_key", c.algorithm, c.keySize, c.name, c.desc, "/x/"+c.name)
+			text := p.Recommendation + "\n" + strings.Join(p.Steps, "\n") + "\n" + p.CodeSnippet
+			protect := []string{"plaintext", "Remove unencrypted"}
+			if c.ssh {
+				protect = []string{"protect it with a passphrase", "Add a passphrase"}
+			}
+			if c.encrypted {
+				assertPlan(t, text, []string{"already protected by a passphrase", privateKeyStorage()},
+					[]string{"plaintext", "unencrypted", "Add a passphrase", "protect it with a passphrase"})
+			} else {
+				assertPlan(t, text, protect, []string{"already protected by a passphrase"})
+			}
+		})
+	}
+}
+
 func assertPlan(t *testing.T, text string, want, notWant []string) {
 	t.Helper()
 	for _, s := range want {
