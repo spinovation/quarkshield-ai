@@ -259,7 +259,7 @@ func processCertBytes(certBytes []byte, storePath string, seen map[string]bool) 
 		ID:                   fmt.Sprintf("lin-cert-%s", shortID),
 		Type:                 "certificate",
 		Name:                 fmt.Sprintf("Linux Trust Store: %s", subjectName),
-		Path:                 fmt.Sprintf("%s — SHA-256 FP: %s", storePath, fp),
+		Path:                 storePath + storeFPMark + fp,
 		Algorithm:            fmt.Sprintf("%s-%d", algo, keySize),
 		KeySize:              keySize,
 		QuantumThreat:        quantumThreat,
