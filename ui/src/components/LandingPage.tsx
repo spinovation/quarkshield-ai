@@ -65,7 +65,7 @@ import { CryptographicPostureCard, calculatePostureMetrics, PostureMetrics } fro
 // (CURRENT_AGENT_VERSION). A second version is published side by side in its own
 // folder and listed as an extra link; set NEWER_AGENT to null to hide it.
 const CURRENT_AGENT_VERSION = '2.3.2';
-const NEWER_AGENT = { version: '2.3.3', base: '/downloads/v2.3.3' };
+const NEWER_AGENT = { version: '2.3.4', base: '/downloads/v2.3.4' };
 
 
 interface LandingPageProps {
