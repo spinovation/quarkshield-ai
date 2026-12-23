@@ -42,8 +42,12 @@ func GenerateRemediationWithUsage(assetType string, algorithm string, keySize in
 			return buildSSHRemediation(algorithm, algoText, keySize, path, true)
 		}
 		return buildPrivateKeyRemediation(algorithm, keySize, path)
+	case "public_key":
+		return buildPublicMaterialRemediation("public key", "openssl pkey -pubin -in", algoText, path, isPQC)
+	case "certificate_request":
+		return buildPublicMaterialRemediation("certificate signing request", "openssl req -in", algoText, path, isPQC)
 	case "certificate":
-		// PEM public keys and signing requests are reported as certificates.
+		// Older callers report PEM public keys and signing requests as certificates.
 		if strings.Contains(lowerDesc, " public key file") {
 			return buildPublicMaterialRemediation("public key", "openssl pkey -pubin -in", algoText, path, isPQC)
 		}

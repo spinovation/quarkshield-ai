@@ -27,13 +27,13 @@ func TestProbeEndpoint_surfacesCertificateProblems(t *testing.T) {
 		want, notWant       []string
 	}{
 		{"expired", now.Add(-60 * day), now.Add(-10 * day), "127.0.0.1",
-			[]string{"EXPIRED on " + date(now.Add(-10*day)), "did not verify", "self-signed"}, []string{"expires in"}},
+			[]string{"EXPIRED on " + date(now.Add(-10*day)), "did not verify", "self-signed"}, []string{"expires soon"}},
 		{"near expiry", now.Add(-day), now.Add(5 * day), "127.0.0.1",
-			[]string{"expires in 5 days (" + date(now.Add(5*day)) + ")", "self-signed"}, []string{"EXPIRED"}},
+			[]string{"expires soon, on " + date(now.Add(5*day)), "self-signed"}, []string{"EXPIRED"}},
 		{"valid self-signed", now.Add(-day), now.Add(200 * day), "127.0.0.1",
-			[]string{"did not verify", "self-signed"}, []string{"EXPIRED", "expires in", "not yet valid", "hostname mismatch"}},
+			[]string{"did not verify", "self-signed"}, []string{"EXPIRED", "expires soon", "not valid until", "hostname mismatch"}},
 		{"not yet valid", now.Add(10 * day), now.Add(200 * day), "127.0.0.1",
-			[]string{"not yet valid until " + date(now.Add(10*day))}, []string{"EXPIRED on", "expires in"}},
+			[]string{"not valid until " + date(now.Add(10*day))}, []string{"EXPIRED on", "expires soon"}},
 		{"wrong host", now.Add(-day), now.Add(200 * day), "192.0.2.1",
 			[]string{"hostname mismatch", "self-signed"}, []string{"EXPIRED"}},
 	}
@@ -84,11 +84,11 @@ func TestProbeEndpoint_surfacesCertificateProblems(t *testing.T) {
 func TestCertNotes_trustedCurrentCertificateHasNone(t *testing.T) {
 	now := time.Now()
 	cert := &x509.Certificate{NotBefore: now.Add(-time.Hour), NotAfter: now.Add(90 * 24 * time.Hour)}
-	if got := certNotes(cert, nil, "example.com", now); got != "" {
+	if got := probeCertNotes(cert, nil, "example.com", now); got != "" {
 		t.Errorf("got %q", got)
 	}
 	cert.NotAfter = now.Add(30*24*time.Hour + time.Hour)
-	if got := certNotes(cert, nil, "example.com", now); strings.Contains(got, "expires in") {
+	if got := probeCertNotes(cert, nil, "example.com", now); strings.Contains(got, "expires soon") {
 		t.Errorf("over 30 days: got %q", got)
 	}
 }

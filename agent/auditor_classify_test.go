@@ -383,8 +383,8 @@ func TestAuditCertificate_expiryNote(t *testing.T) {
 		note     string
 	}{
 		"expired":       {now.Add(-60 * day), now.Add(-5 * day), "EXPIRED on " + now.Add(-5*day).UTC().Format("2006-01-02")},
-		"3 days":        {now.Add(-day), now.Add(3*day - time.Hour), "expires in 3 days (" + now.Add(3*day-time.Hour).UTC().Format("2006-01-02") + ")"},
-		"1 day":         {now.Add(-day), now.Add(time.Hour), "expires in 1 day ("},
+		"3 days":        {now.Add(-day), now.Add(3*day - time.Hour), "expires soon, on " + now.Add(3*day-time.Hour).UTC().Format("2006-01-02")},
+		"1 day":         {now.Add(-day), now.Add(time.Hour), "expires soon, on "},
 		"not yet valid": {now.Add(5 * day), now.Add(400 * day), "not valid until " + now.Add(5*day).UTC().Format("2006-01-02")},
 		"healthy":       {now.Add(-day), now.Add(200 * day), ""},
 	} {

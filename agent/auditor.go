@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
-	"math"
 	"math/rand"
 	"strings"
 	"time"
@@ -164,20 +163,23 @@ func certNotes(cert *x509.Certificate, algorithm string, now time.Time) string {
 	if !algoIsQuantumVulnerable(algorithm) && algoIsQuantumVulnerable(publicKeyOIDNames[signatureOID(cert.Raw)]) {
 		notes += " NOTE: the public key is post-quantum, but the certificate is signed with a classical algorithm."
 	}
-	left := cert.NotAfter.Sub(now)
-	switch {
-	case left < 0:
-		notes += fmt.Sprintf(" NOTE: EXPIRED on %s.", cert.NotAfter.Format("2006-01-02"))
-	case now.Before(cert.NotBefore):
-		notes += fmt.Sprintf(" NOTE: not valid until %s.", cert.NotBefore.Format("2006-01-02"))
-	case left <= 30*24*time.Hour:
-		days, unit := int(math.Ceil(left.Hours()/24)), "days"
-		if days <= 1 {
-			days, unit = 1, "day"
-		}
-		notes += fmt.Sprintf(" NOTE: expires in %d %s (%s).", days, unit, cert.NotAfter.Format("2006-01-02"))
-	}
+	notes += validityNote(cert, now)
 	return notes
+}
+
+// validityNote says when a certificate is expired, not yet valid, or within 30 days of
+// expiry. It gives the date and no day count: the server derives asset ids from the
+// description, so text that changed daily would give the same certificate a new id each day.
+func validityNote(cert *x509.Certificate, now time.Time) string {
+	switch left := cert.NotAfter.Sub(now); {
+	case left < 0:
+		return fmt.Sprintf(" NOTE: EXPIRED on %s.", cert.NotAfter.Format("2006-01-02"))
+	case now.Before(cert.NotBefore):
+		return fmt.Sprintf(" NOTE: not valid until %s.", cert.NotBefore.Format("2006-01-02"))
+	case left <= 30*24*time.Hour:
+		return fmt.Sprintf(" NOTE: expires soon, on %s.", cert.NotAfter.Format("2006-01-02"))
+	}
+	return ""
 }
 
 // postQuantumRecommendation replaces the migration plan for keys that need none.

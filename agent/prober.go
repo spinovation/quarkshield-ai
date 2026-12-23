@@ -7,7 +7,6 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
-	"math"
 	"net"
 	"strings"
 	"time"
@@ -44,20 +43,11 @@ func describeGroup(id tls.CurveID) (name string, quantumSafe bool, size int) {
 	return fmt.Sprintf("Curve 0x%04x", uint16(id)), false, 256
 }
 
-// certNotes describes what is wrong with a served certificate beyond its
+// probeCertNotes describes what is wrong with a served certificate beyond its
 // algorithm: its validity dates and why its chain did not verify. It does not
 // change the quantum risk level. Returns "" when there is nothing to report.
-func certNotes(leaf *x509.Certificate, verifyErr error, host string, now time.Time) string {
-	var notes string
-	expiry := leaf.NotAfter.Format("2006-01-02")
-	switch left := leaf.NotAfter.Sub(now); {
-	case left < 0:
-		notes += fmt.Sprintf(" NOTE: EXPIRED on %s.", expiry)
-	case now.Before(leaf.NotBefore):
-		notes += fmt.Sprintf(" NOTE: not yet valid until %s.", leaf.NotBefore.Format("2006-01-02"))
-	case left <= 30*24*time.Hour:
-		notes += fmt.Sprintf(" NOTE: expires in %d days (%s).", int(math.Ceil(left.Hours()/24)), expiry)
-	}
+func probeCertNotes(leaf *x509.Certificate, verifyErr error, host string, now time.Time) string {
+	notes := validityNote(leaf, now)
 	if verifyErr == nil {
 		return notes
 	}
@@ -225,7 +215,7 @@ byte[] sharedSecret = session.getDerivedKey(); // HKDF(ECDHE-P384 || Kyber-768)`
 		desc := fmt.Sprintf("X.509 Certificate in peer chain. Subject: %s. Signature: %s. Expiry: %s.",
 			cert.Subject.CommonName, cert.SignatureAlgorithm.String(), cert.NotAfter.Format("2006-01-02"))
 		if i == 0 {
-			desc += certNotes(cert, verifyErr, host, time.Now())
+			desc += probeCertNotes(cert, verifyErr, host, time.Now())
 		}
 
 		findings = append(findings, AuditResult{
