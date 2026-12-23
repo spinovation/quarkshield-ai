@@ -17,6 +17,7 @@ import (
 	"encoding/asn1"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/pem"
 	"math/big"
 	"path/filepath"
 	"strings"
@@ -254,6 +255,44 @@ func pkcs8Facts(der []byte) (string, int, bool) {
 	}
 	algo, bits := keyFacts(k.Algorithm, k.PrivateKey)
 	return algo, bits, true
+}
+
+// derPrivateKey recognises a private key stored as bare DER (PKCS#8, PKCS#1 RSA or SEC1
+// EC) and returns it as the PEM block it would be. Returns nil for anything else.
+func derPrivateKey(der []byte) *pem.Block {
+	parses := func(v any) bool {
+		rest, err := asn1.Unmarshal(der, v)
+		return err == nil && len(rest) == 0
+	}
+	var pkcs8 struct {
+		Version    int
+		Algorithm  pkix.AlgorithmIdentifier
+		PrivateKey []byte
+	}
+	var encrypted struct {
+		Algorithm pkix.AlgorithmIdentifier
+		Data      []byte
+	}
+	var pkcs1 struct {
+		Version                   int
+		N, E, D, P, Q, Dp, Dq, Qi *big.Int
+	}
+	var sec1 struct {
+		Version    int
+		PrivateKey []byte
+		Curve      asn1.RawValue `asn1:"explicit,tag:0"`
+	}
+	switch {
+	case parses(&pkcs8):
+		return &pem.Block{Type: "PRIVATE KEY", Bytes: der}
+	case parses(&encrypted) && strings.HasPrefix(encrypted.Algorithm.Algorithm.String(), "1.2.840.113549.1.5."): // PKCS#5
+		return &pem.Block{Type: "ENCRYPTED PRIVATE KEY", Bytes: der}
+	case parses(&pkcs1):
+		return &pem.Block{Type: "RSA PRIVATE KEY", Bytes: der}
+	case parses(&sec1) && sec1.Version == 1:
+		return &pem.Block{Type: "EC PRIVATE KEY", Bytes: der}
+	}
+	return nil
 }
 
 func keyFacts(alg pkix.AlgorithmIdentifier, key []byte) (string, int) {

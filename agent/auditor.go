@@ -159,12 +159,29 @@ func classicalRisk(algorithm string, keySize int) string {
 // certNotes returns what an operator should know about a certificate beyond its quantum
 // risk: its validity, and a classical signature over a post-quantum key.
 func certNotes(cert *x509.Certificate, algorithm string, now time.Time) string {
-	notes := ""
+	return classicalSignatureNote(cert, algorithm) + validityNote(cert, now)
+}
+
+func classicalSignatureNote(cert *x509.Certificate, algorithm string) string {
 	if !algoIsQuantumVulnerable(algorithm) && algoIsQuantumVulnerable(publicKeyOIDNames[signatureOID(cert.Raw)]) {
-		notes += " NOTE: the public key is post-quantum, but the certificate is signed with a classical algorithm."
+		return " NOTE: the public key is post-quantum, but the certificate is signed with a classical algorithm."
 	}
-	notes += validityNote(cert, now)
-	return notes
+	return ""
+}
+
+// storeKeyFacts classifies the key of an operating system trust store certificate the
+// way file scans do.
+func storeKeyFacts(cert *x509.Certificate) (algorithm string, keySize int, riskLevel, explainer string) {
+	algorithm, keySize = publicKeyFacts(cert)
+	switch {
+	case !algoIsQuantumVulnerable(algorithm):
+		return algorithm, keySize, "secure", postQuantumExplainer
+	case algorithm == "RSA":
+		explainer = "RSA prime factorization is solved in polynomial time by Shor's Algorithm."
+	default:
+		explainer = "Elliptic curve discrete logarithm is solved in polynomial time by Shor's Algorithm."
+	}
+	return algorithm, keySize, classicalRisk(algorithm, keySize), explainer
 }
 
 // validityNote says when a certificate is expired, not yet valid, or within 30 days of
@@ -184,6 +201,8 @@ func validityNote(cert *x509.Certificate, now time.Time) string {
 
 // postQuantumRecommendation replaces the migration plan for keys that need none.
 const postQuantumRecommendation = "No migration needed: this key already uses a NIST post-quantum algorithm. Keep it monitored, and keep private keys in protected storage."
+
+const postQuantumExplainer = "Post-quantum algorithm (NIST FIPS 203/204/205) — resistant to Shor's and Grover's algorithms."
 
 // unparseablePEM reports a PEM file or block that could not be read. It states no
 // algorithm and is not counted as vulnerable, but is listed so it is not silently missed.
@@ -274,7 +293,7 @@ func AuditSSHKey(keyString string, label string, path string) AuditResult {
 		complianceViolations = []string{"NIST SP 800-131A", "CNSA 2.0", "EO 14028"}
 		quantumThreat = "Shor's Algorithm (Classically Broken)"
 
-	case "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521":
+	case "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521", "sk-ecdsa-sha2-nistp256@openssh.com":
 		algorithm = "ECDSA"
 		if strings.Contains(keyType, "nistp256") {
 			keySize = 256
@@ -290,7 +309,7 @@ func AuditSSHKey(keyString string, label string, path string) AuditResult {
 		complianceViolations = []string{"CNSA 2.0", "NIST FIPS 204 (ML-DSA)", "EO 14028"}
 		quantumThreat = "Shor's Algorithm (Discrete Log)"
 
-	case "ssh-ed25519":
+	case "ssh-ed25519", "sk-ssh-ed25519@openssh.com":
 		algorithm = "Ed25519"
 		keySize = 256
 		isVulnerable = true
@@ -362,6 +381,98 @@ func AuditSSHKey(keyString string, label string, path string) AuditResult {
 		Explainer:            explainer,
 		ComplianceViolations: complianceViolations,
 	}
+}
+
+// isSSHKeyType reports whether s starts with an SSH public key type, including the
+// "sk-" types of keys held on a security token.
+func isSSHKeyType(s string) bool {
+	s = strings.TrimPrefix(s, "sk-")
+	return strings.HasPrefix(s, "ssh-") || strings.HasPrefix(s, "ecdsa-")
+}
+
+// authorizedKey returns the "<type> <base64> [comment]" part of an authorized_keys
+// line, without the options that may precede it. Returns "" when there is no key.
+func authorizedKey(line string) string {
+	line = strings.TrimSpace(line)
+	if line == "" || line[0] == '#' {
+		return ""
+	}
+	if !isSSHKeyType(line) {
+		// Options end at the first space outside double quotes; \" is a literal quote.
+		quoted, end := false, -1
+		for i := 0; i < len(line) && end < 0; i++ {
+			switch c := line[i]; {
+			case c == '\\' && i+1 < len(line) && line[i+1] == '"':
+				i++
+			case c == '"':
+				quoted = !quoted
+			case (c == ' ' || c == '\t') && !quoted:
+				end = i
+			}
+		}
+		if end < 0 {
+			return ""
+		}
+		line = strings.TrimSpace(line[end:])
+	}
+	if !isSSHKeyType(line) || len(strings.Fields(line)) < 2 {
+		return ""
+	}
+	return line
+}
+
+// AuditSSHPublicKeys audits every key in a public key or authorized_keys file. Keys in
+// a list are named by line. Options are never reported: they can hold commands.
+func AuditSSHPublicKeys(content string, fileName string, path string) []AuditResult {
+	var results []AuditResult
+	for i, line := range strings.Split(content, "\n") {
+		key := authorizedKey(line)
+		if key == "" {
+			continue
+		}
+		label := fmt.Sprintf("%s:Line %d", fileName, i+1)
+		r := AuditSSHKey(key, label, path)
+		if r.Name != label {
+			r.Name = fmt.Sprintf("%s (%s)", label, r.Name)
+		}
+		results = append(results, r)
+	}
+	isList := strings.Contains(strings.ToLower(fileName), "authorized_keys")
+	if !isList && len(results) < 2 {
+		return []AuditResult{AuditSSHKey(content, fileName, path)}
+	}
+	return results
+}
+
+// AuditKnownHosts lists the server keys this computer trusts. They belong to other
+// machines, so they are informational, like the CAs in a trust store. Host names are
+// not reported: OpenSSH hashes them so that the file does not reveal them.
+//
+// They have their own type because the server grades "ssh_key" and "public_key" as this
+// computer's keys; for other types it keeps the risk level sent here.
+func AuditKnownHosts(content string, fileName string, path string) []AuditResult {
+	var results []AuditResult
+	for i, line := range strings.Split(content, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) > 0 && strings.HasPrefix(fields[0], "@") {
+			fields = fields[1:] // @cert-authority or @revoked
+		}
+		if len(fields) < 3 || strings.HasPrefix(fields[0], "#") || !isSSHKeyType(fields[1]) {
+			continue
+		}
+		r := AuditSSHKey(fields[1]+" "+fields[2], fmt.Sprintf("%s:Line %d (remote host key)", fileName, i+1), path)
+		r.Type = "remote_host_key"
+		r.Description = fmt.Sprintf("SSH host key of a remote server (%s), trusted by this computer.", keyLabel(r.Algorithm, r.KeySize))
+		if r.IsVulnerable {
+			r.RiskLevel = "low"
+			r.Status = "Remote Host Key (informational)"
+			r.Recommendation = "Inventory/awareness only — this public key belongs to a remote SSH server. Its operator replaces it; there is no key on this computer to change. Remove the line only if you no longer connect to that server."
+			r.Explainer = "A future quantum computer could forge this server's identity, but the key is managed by the server's operator — not an operator-owned key requiring re-key here."
+		}
+		r.RemediationSteps, r.CodeSnippet = nil, ""
+		results = append(results, r)
+	}
+	return results
 }
 
 // AuditPEMCertificate audits raw PEM file blocks (certificates and keys)
@@ -498,7 +609,7 @@ func AuditPEMCertificate(pemString string, label string, path string) AuditResul
 		quantumThreat = "Post-Quantum Secure"
 		riskLevel = "secure"
 		status = "Post-Quantum Secure"
-		explainer = "Post-quantum algorithm (NIST FIPS 203/204/205) — resistant to Shor's and Grover's algorithms."
+		explainer = postQuantumExplainer
 		complianceViolations = nil
 	}
 	if algorithm == unknownEncryptedAlgo {
@@ -794,7 +905,7 @@ func cdxAssetType(t string) string {
 	switch strings.ToLower(t) {
 	case "certificate", "ca_root":
 		return "certificate"
-	case "private_key", "public_key", "ssh_key", "key", "certificate_request":
+	case "private_key", "public_key", "ssh_key", "remote_host_key", "key", "certificate_request":
 		return "related-crypto-material"
 	case "network_probe", "protocol", "config":
 		return "protocol"
@@ -962,7 +1073,7 @@ func AuditDERCertificate(cert *x509.Certificate, fileName string, path string) A
 	if !isVulnerable {
 		quantumThreat = "Post-Quantum Secure"
 		riskLevel = "secure"
-		explainer = "Post-quantum algorithm (NIST FIPS 203/204/205) — resistant to Shor's and Grover's algorithms."
+		explainer = postQuantumExplainer
 		complianceViolations = nil
 	}
 

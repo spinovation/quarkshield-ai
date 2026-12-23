@@ -19,6 +19,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 )
@@ -139,6 +140,24 @@ func checkScanPath(path string) error {
 		}
 	}
 	return nil
+}
+
+// scanRoot returns the directory to walk for a scan target. WalkDir does not enter a
+// root that is a symlink, so that one link is resolved; links inside the tree are still
+// not followed.
+func scanRoot(target string) string {
+	link, err := os.Lstat(target)
+	if err != nil || link.Mode()&os.ModeSymlink == 0 {
+		return target
+	}
+	real, err := filepath.EvalSymlinks(target)
+	if err != nil {
+		return target
+	}
+	if info, err := os.Stat(real); err != nil || !info.IsDir() {
+		return target // a link to a file is read through the link
+	}
+	return real
 }
 
 // pemCertificates parses each PEM block of a file, in the order AuditPEMBundle
@@ -307,12 +326,21 @@ func RunScanWithProgress(ctx context.Context, quick bool, customPath string, onP
 			continue // Skip non-existent directories in quick mode
 		}
 
-		_ = filepath.WalkDir(targetPath, func(path string, d fs.DirEntry, err error) error {
+		walkRoot := scanRoot(targetPath)
+		if walkRoot != targetPath && slices.Contains(targetPaths, walkRoot) {
+			continue // scanned under its own name
+		}
+
+		_ = filepath.WalkDir(walkRoot, func(path string, d fs.DirEntry, err error) error {
 			if ctx != nil && ctx.Err() != nil {
 				return ctx.Err()
 			}
 			if err != nil {
 				return nil
+			}
+			isRoot := path == walkRoot
+			if walkRoot != targetPath {
+				path = filepath.Join(targetPath, strings.TrimPrefix(path, walkRoot)) // report the path that was asked for
 			}
 
 			// Throttle live UI progress updates (every 80ms)
@@ -352,7 +380,8 @@ func RunScanWithProgress(ctx context.Context, quick bool, customPath string, onP
 
 				// Skip build caches, node_modules, and pure OS update/manifest caches
 				// (Note: $Recycle.Bin and C:\Windows legitimate directories are audited for residual crypto)
-				if (strings.HasPrefix(name, ".") && name != ".ssh" && name != ".kube" && name != ".gnupg" && name != ".aws" && name != ".azure") ||
+				// The scan target itself was asked for, whatever it is called.
+				if !isRoot && ((strings.HasPrefix(name, ".") && name != ".ssh" && name != ".kube" && name != ".gnupg" && name != ".aws" && name != ".azure") ||
 					lowerName == "node_modules" || lowerName == "dist" || lowerName == "vendor" || lowerName == "build" ||
 					lowerName == "temp" || lowerName == "tmp" ||
 					lowerName == "system volume information" || lowerName == "cache" ||
@@ -362,7 +391,7 @@ func RunScanWithProgress(ctx context.Context, quick bool, customPath string, onP
 					lowerName == "catroot2" || lowerName == "prefetch" || lowerName == "microsoft.net" ||
 					lowerName == "systemapps" || lowerName == "recovery" || lowerName == "msocache" ||
 					lowerName == "syswow64" || lowerName == "wbem" || lowerName == "spool" ||
-					lowerName == "logfiles" || lowerName == "dism" || lowerName == "winevt" {
+					lowerName == "logfiles" || lowerName == "dism" || lowerName == "winevt") {
 					return filepath.SkipDir
 				}
 
@@ -406,10 +435,13 @@ func RunScanWithProgress(ctx context.Context, quick bool, customPath string, onP
 				audit := AuditDERCertificate(cert, fileName, path)
 				walkCerts[len(assets)] = cert
 				assets = append(assets, audit)
-			} else if strings.HasPrefix(trimmed, "ssh-") || strings.HasPrefix(trimmed, "ecdsa-") {
-				// SSH Public Key
-				audit := AuditSSHKey(content, fileName, path)
-				assets = append(assets, audit)
+			} else if block := derPrivateKey(contentBytes); block != nil {
+				assets = append(assets, AuditPEMCertificate(string(pem.EncodeToMemory(block)), fileName, path))
+			} else if strings.Contains(strings.ToLower(fileName), "known_hosts") {
+				assets = append(assets, AuditKnownHosts(content, fileName, path)...)
+			} else if isSSHKeyType(trimmed) || strings.Contains(strings.ToLower(fileName), "authorized_keys") {
+				// SSH public key, or a list of them
+				assets = append(assets, AuditSSHPublicKeys(content, fileName, path)...)
 			} else if strings.HasSuffix(fileName, ".conf") || strings.HasSuffix(fileName, ".config") ||
 				strings.Contains(fileName, "sshd_config") || strings.Contains(fileName, "nginx.conf") ||
 				strings.HasSuffix(fileName, ".ovpn") || strings.HasSuffix(fileName, ".cfg") ||
@@ -501,9 +533,9 @@ func guiExit(err error) (string, int) {
 	return fmt.Sprintf("❌ Failed to start Post-Quantum Guard GUI: %v", err), 1
 }
 
-// linuxUninstall removes what install-linux.sh and the GUI put on a Linux host.
-// Only the fixed paths below are ever deleted. Scan history and enrollment state
-// are the user's data and are kept, as on macOS and Windows.
+// linuxUninstall removes what install-linux.sh, the service and the GUI put on a Linux
+// host, like uninstall-linux.sh. Only the fixed paths below are ever deleted. Each
+// user's own scan history and enrollment (~/.quarkshield) are kept.
 type linuxUninstall struct {
 	root    string   // "/" (a temp directory in tests)
 	homes   []string // home directories that may hold shortcuts or a per-user install
@@ -566,7 +598,8 @@ func (u *linuxUninstall) run() {
 	} else {
 		u.remove(unit, true)
 	}
-	u.remove(sys("etc/quarkshield"), true) // holds the enrollment token
+	u.remove(sys("etc/quarkshield"), true)     // holds the enrollment token
+	u.remove(sys("var/lib/quarkshield"), true) // the service's own state, enrollment included
 
 	// The command: a link to /opt/quarkshield, or the binary itself from older
 	// installers. A link to anywhere else was not made by the installer.
@@ -592,9 +625,6 @@ func (u *linuxUninstall) run() {
 		if data := filepath.Join(home, ".quarkshield"); exists(data) {
 			u.kept = append(u.kept, data+" (scan history and enrollment)")
 		}
-	}
-	if data := sys("var/lib/quarkshield"); exists(data) {
-		u.kept = append(u.kept, data+" (the service's scan history and enrollment)")
 	}
 }
 

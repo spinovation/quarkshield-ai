@@ -3376,17 +3376,38 @@
       const os = hostInfo.os || (navigator.userAgent.toLowerCase().includes('mac') ? 'darwin' : 'windows');
       const osLabel = os === 'darwin' ? 'for Mac' : (os === 'windows' ? 'for Windows' : 'for Linux');
       const extraMsg = os === 'windows' ? ', delete Windows registrations,' : '';
-      if (confirm(`Uninstall QuarkShield Post-Quantum Guard ${osLabel} from this workstation?\n\nThis will terminate the background service${extraMsg} and remove local application files.`)) {
+      const effect = os === 'linux'
+        ? 'This will remove the application, its shortcuts and the system service. Removing system files needs root. Your scan history (~/.quarkshield) is kept.'
+        : `This will terminate the background service${extraMsg} and remove local application files.`;
+      if (confirm(`Uninstall QuarkShield Post-Quantum Guard ${osLabel} from this workstation?\n\n${effect}`)) {
+        let result;
         try {
-          await fetch('/api/uninstall', { method: 'POST' });
-        } catch (e) {}
+          const res = await fetch('/api/uninstall', { method: 'POST' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          result = await res.json();
+        } catch (e) {
+          alert(`Uninstall failed: ${e.message}`);
+          return;
+        }
+        const outcome = {
+          incomplete: ['Uninstall Incomplete', 'Some items could not be removed. To finish, run this in a terminal: sudo quarkshield-scanner --uninstall'],
+          nothing_found: ['Nothing to Uninstall', 'No installed service, command or shortcut was found on this workstation.'],
+        }[result.status] || ['Uninstalled', os === 'linux'
+          ? 'The items below were removed from this workstation.'
+          : 'The background scanner service and local application files have been completely uninstalled from this workstation.'];
+        const list = (title, items) => (items && items.length)
+          ? `<div style="max-width: 640px; margin-top: 1rem; text-align: left; font-size: 0.85rem; overflow-wrap: anywhere;"><strong style="color: #fff;">${title}</strong><ul style="margin: 0.25rem 0 0; padding-left: 1.25rem;">${items.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul></div>`
+          : '';
         document.body.innerHTML = `
-          <div style="height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: sans-serif; color: #94a3b8; background: #07090e; text-align: center; padding: 2rem;">
+          <div style="min-height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: sans-serif; color: #94a3b8; background: #07090e; text-align: center; padding: 2rem;">
             <div style="font-size: 3.5rem; margin-bottom: 1rem;">🛡️</div>
-            <h2 style="color: #fff; margin-bottom: 0.75rem; font-size: 1.6rem;">QuarkShield Post-Quantum Guard ${osLabel} Uninstalled</h2>
+            <h2 style="color: #fff; margin-bottom: 0.75rem; font-size: 1.6rem;">QuarkShield Post-Quantum Guard ${osLabel}: ${outcome[0]}</h2>
             <p style="max-width: 480px; line-height: 1.6; color: #94a3b8; font-size: 0.95rem;">
-              The background scanner service and local application files have been completely uninstalled from this workstation.
+              ${outcome[1]}
             </p>
+            ${list('Removed', result.removed)}
+            ${list('Could not be removed', result.failed)}
+            ${list('Left in place', result.kept)}
             <p style="margin-top: 1.5rem; color: #64748b; font-size: 0.85rem;">You may now safely close this browser tab.</p>
           </div>
         `;
@@ -3396,7 +3417,7 @@
     async function exitApp() {
       const os = hostInfo.os || (navigator.userAgent.toLowerCase().includes('mac') ? 'darwin' : 'windows');
       const osLabel = os === 'darwin' ? 'for Mac' : (os === 'windows' ? 'for Windows' : 'for Linux');
-      if (confirm(`Close QuarkShield Post-Quantum Guard ${osLabel} and terminate local scanner background service?`)) {
+      if (confirm(`Close QuarkShield Post-Quantum Guard ${osLabel}?\n\nThis stops this app only. If the background sync service is installed, it keeps running.`)) {
         try {
           const res = await fetch('/api/exit', { method: 'POST' });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);

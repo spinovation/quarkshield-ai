@@ -1,8 +1,6 @@
 package main
 
 import (
-	"crypto/ecdsa"
-	"crypto/rsa"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -75,6 +73,21 @@ func probeCertNotes(leaf *x509.Certificate, verifyErr error, host string, now ti
 		reasons = append(reasons, verifyErr.Error())
 	}
 	return notes + fmt.Sprintf(" NOTE: certificate chain did not verify (%s).", strings.Join(reasons, ", "))
+}
+
+// probeCertLabel names a served certificate by its place in the chain. Matching subject
+// and issuer names are not enough for a root: the certificate must have signed itself
+// and be allowed to act as a CA.
+func probeCertLabel(d *CertDetail, position int) string {
+	switch {
+	case d.SelfSigned && d.IsCA:
+		return fmt.Sprintf("%s (Root Trust Anchor)", d.SubjectCN)
+	case d.SelfSigned:
+		return fmt.Sprintf("%s (Self-signed Leaf)", d.SubjectCN)
+	case position > 0:
+		return fmt.Sprintf("%s (Intermediate CA %d)", d.SubjectCN, position)
+	}
+	return fmt.Sprintf("%s (Leaf Cert)", d.SubjectCN)
 }
 
 // ProbeEndpoint performs an active outbound TCP/TLS socket handshake against a target host:port
@@ -186,31 +199,8 @@ byte[] sharedSecret = session.getDerivedKey(); // HKDF(ECDHE-P384 || Kyber-768)`
 
 	// 2. Peer Certificates (Leaf, Intermediates, Root - Shor's Algorithm Assessment)
 	for i, cert := range cs.PeerCertificates {
-		certAlgo := "RSA"
-		keySize := 2048
-		switch cert.PublicKeyAlgorithm {
-		case x509.RSA:
-			certAlgo = "RSA"
-			if rsaKey, ok := cert.PublicKey.(*rsa.PublicKey); ok && rsaKey != nil && rsaKey.N != nil {
-				keySize = rsaKey.N.BitLen()
-			}
-		case x509.ECDSA:
-			certAlgo = "ECDSA"
-			keySize = 256
-			if ecdsaKey, ok := cert.PublicKey.(*ecdsa.PublicKey); ok && ecdsaKey != nil && ecdsaKey.Params() != nil {
-				keySize = ecdsaKey.Params().BitSize
-			}
-		default:
-			certAlgo = cert.PublicKeyAlgorithm.String()
-		}
-
-		label := fmt.Sprintf("%s (Leaf Cert)", cert.Subject.CommonName)
-		if i > 0 {
-			label = fmt.Sprintf("%s (Intermediate CA %d)", cert.Subject.CommonName, i)
-		}
-		if cert.Subject.CommonName == cert.Issuer.CommonName {
-			label = fmt.Sprintf("%s (Root Trust Anchor)", cert.Subject.CommonName)
-		}
+		certAlgo, keySize := publicKeyFacts(cert)
+		detail := newCertDetail(cert, "")
 
 		desc := fmt.Sprintf("X.509 Certificate in peer chain. Subject: %s. Signature: %s. Expiry: %s.",
 			cert.Subject.CommonName, cert.SignatureAlgorithm.String(), cert.NotAfter.Format("2006-01-02"))
@@ -218,16 +208,16 @@ byte[] sharedSecret = session.getDerivedKey(); // HKDF(ECDHE-P384 || Kyber-768)`
 			desc += probeCertNotes(cert, verifyErr, host, time.Now())
 		}
 
-		findings = append(findings, AuditResult{
+		finding := AuditResult{
 			ID:             generateID(),
 			Type:           "network_probe",
-			Name:           label,
+			Name:           probeCertLabel(detail, i),
 			Path:           target,
-			Algorithm:      fmt.Sprintf("%s-%d", certAlgo, keySize),
+			Algorithm:      keyLabel(certAlgo, keySize),
 			KeySize:        keySize,
 			QuantumThreat:  "Shor's Algorithm (Asymmetric Factorization/DLP)",
 			IsVulnerable:   algoIsQuantumVulnerable(certAlgo),
-			RiskLevel:      "high",
+			RiskLevel:      classicalRisk(certAlgo, keySize),
 			Status:         certStatus(algoIsQuantumVulnerable(certAlgo)),
 			Description:    desc,
 			Recommendation: fmt.Sprintf("⚠️ SHOR'S FORGERY RISK: Upgrade certificate chain to support NIST FIPS 204 (ML-DSA) composite signatures prior to CRQC realization."),
@@ -240,8 +230,15 @@ byte[] sharedSecret = session.getDerivedKey(); // HKDF(ECDHE-P384 || Kyber-768)`
 openssl s_client -connect ` + target + ` -servername ` + host + ` -showcerts`,
 			Explainer:            "RSA and ECDSA signatures can be forged by Shor's algorithm, allowing adversaries to impersonate servers.",
 			ComplianceViolations: []string{"NIST FIPS 204", "CNSA 2.0"},
-			Certificate:          newCertDetail(cert, ""),
-		})
+			Certificate:          detail,
+		}
+		if !finding.IsVulnerable {
+			finding.QuantumThreat, finding.RiskLevel = "Post-Quantum Secure", "secure"
+			finding.Description += classicalSignatureNote(cert, certAlgo)
+			finding.Recommendation, finding.RemediationSteps = postQuantumRecommendation, nil
+			finding.Explainer, finding.ComplianceViolations = postQuantumExplainer, nil
+		}
+		findings = append(findings, finding)
 	}
 
 	// 3. Negotiated Symmetric Cipher Suite (Grover's Algorithm Assessment)

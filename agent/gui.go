@@ -302,6 +302,69 @@ func exitHandler(shutdown func()) http.HandlerFunc {
 	}
 }
 
+// uninstallResult tells the page what an uninstall did. The lists are only filled in on
+// Linux; on the other systems the app removes itself after the reply.
+type uninstallResult struct {
+	Status  string   `json:"status"` // "uninstalled", "incomplete" or "nothing_found"
+	Removed []string `json:"removed"`
+	Failed  []string `json:"failed"`
+	Kept    []string `json:"kept"`
+}
+
+func (u *linuxUninstall) result() uninstallResult {
+	r := uninstallResult{Status: "uninstalled", Removed: u.removed, Failed: u.failed, Kept: u.kept}
+	if len(u.failed) > 0 {
+		r.Status = "incomplete"
+	} else if len(u.removed) == 0 {
+		r.Status = "nothing_found"
+	}
+	return r
+}
+
+func uninstallFromGUI() uninstallResult {
+	if runtime.GOOS == "linux" {
+		u := newLinuxUninstall()
+		u.run()
+		return u.result()
+	}
+	unregisterWindowsUninstall()
+	return uninstallResult{Status: "uninstalled"}
+}
+
+// deleteRunningApp removes the app itself on Windows and macOS.
+func deleteRunningApp() {
+	if runtime.GOOS != "windows" && runtime.GOOS != "darwin" {
+		return
+	}
+	target, err := os.Executable()
+	if err != nil {
+		return
+	}
+	if app, _, ok := strings.Cut(target, ".app/Contents/MacOS"); ok && runtime.GOOS == "darwin" {
+		target = app + ".app"
+	}
+	scheduleSelfDelete(target)
+}
+
+// uninstallHandler runs the uninstall and answers with its result. deleteApp has to
+// finish before stop: closing the server makes main return, which ends the process.
+func uninstallHandler(uninstall func() uninstallResult, deleteApp, stop func()) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		result := uninstall()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(result)
+		go func() {
+			time.Sleep(600 * time.Millisecond)
+			deleteApp()
+			stop()
+		}()
+	}
+}
+
 // resolveScanPath expands a leading "~" (the page offers paths like ~/.ssh) and
 // requires the result to be an existing directory or regular file.
 func resolveScanPath(p string) (string, error) {
@@ -1003,38 +1066,12 @@ func StartGUI(preferredPort int, defaultServer string, defaultToken string) erro
 	}))
 
 	// 7. Complete Uninstall API
-	mux.HandleFunc("/api/uninstall", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-			return
+	mux.HandleFunc("/api/uninstall", uninstallHandler(uninstallFromGUI, deleteRunningApp, func() {
+		if server != nil {
+			_ = server.Close()
 		}
-		unregisterWindowsUninstall()
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"status": "uninstalled"})
-		go func() {
-			time.Sleep(600 * time.Millisecond)
-			if server != nil {
-				_ = server.Close()
-			}
-			if runtime.GOOS == "windows" {
-				exePath, err := os.Executable()
-				if err == nil {
-					scheduleSelfDelete(exePath)
-				}
-			} else if runtime.GOOS == "darwin" {
-				exePath, err := os.Executable()
-				if err == nil {
-					targetToRemove := exePath
-					if strings.Contains(exePath, ".app/Contents/MacOS") {
-						parts := strings.Split(exePath, ".app/Contents/MacOS")
-						targetToRemove = parts[0] + ".app"
-					}
-					scheduleSelfDelete(targetToRemove)
-				}
-			}
-			os.Exit(0)
-		}()
-	})
+		os.Exit(0)
+	}))
 
 	// 8. Native Folder Picker API
 	mux.HandleFunc("/api/browse", browseHandler(folderDialogAvailable, pickFolderOS))
