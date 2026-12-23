@@ -5,7 +5,9 @@ import (
 	"crypto/rsa"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
+	"math"
 	"net"
 	"strings"
 	"time"
@@ -40,6 +42,49 @@ func describeGroup(id tls.CurveID) (name string, quantumSafe bool, size int) {
 		return "secp521r1 / P-521 (Classical ECDH)", false, 521
 	}
 	return fmt.Sprintf("Curve 0x%04x", uint16(id)), false, 256
+}
+
+// certNotes describes what is wrong with a served certificate beyond its
+// algorithm: its validity dates and why its chain did not verify. It does not
+// change the quantum risk level. Returns "" when there is nothing to report.
+func certNotes(leaf *x509.Certificate, verifyErr error, host string, now time.Time) string {
+	var notes string
+	expiry := leaf.NotAfter.Format("2006-01-02")
+	switch left := leaf.NotAfter.Sub(now); {
+	case left < 0:
+		notes += fmt.Sprintf(" NOTE: EXPIRED on %s.", expiry)
+	case now.Before(leaf.NotBefore):
+		notes += fmt.Sprintf(" NOTE: not yet valid until %s.", leaf.NotBefore.Format("2006-01-02"))
+	case left <= 30*24*time.Hour:
+		notes += fmt.Sprintf(" NOTE: expires in %d days (%s).", int(math.Ceil(left.Hours()/24)), expiry)
+	}
+	if verifyErr == nil {
+		return notes
+	}
+
+	// Verification stops at the first failure, so check self-signature and
+	// hostname separately rather than letting one hide the others.
+	var reasons []string
+	var invalid x509.CertificateInvalidError
+	var hostname x509.HostnameError
+	var unknown x509.UnknownAuthorityError
+	selfSigned := string(leaf.RawSubject) == string(leaf.RawIssuer) &&
+		leaf.CheckSignature(leaf.SignatureAlgorithm, leaf.RawTBSCertificate, leaf.Signature) == nil
+	if errors.As(verifyErr, &invalid) && invalid.Reason == x509.Expired {
+		reasons = append(reasons, "expired or not yet valid")
+	}
+	if selfSigned {
+		reasons = append(reasons, "self-signed")
+	} else if errors.As(verifyErr, &unknown) {
+		reasons = append(reasons, "unknown authority")
+	}
+	if errors.As(verifyErr, &hostname) || leaf.VerifyHostname(host) != nil {
+		reasons = append(reasons, "hostname mismatch")
+	}
+	if len(reasons) == 0 {
+		reasons = append(reasons, verifyErr.Error())
+	}
+	return notes + fmt.Sprintf(" NOTE: certificate chain did not verify (%s).", strings.Join(reasons, ", "))
 }
 
 // ProbeEndpoint performs an active outbound TCP/TLS socket handshake against a target host:port
@@ -77,8 +122,13 @@ func ProbeEndpoint(rawTarget string) ([]AuditResult, error) {
 		InsecureSkipVerify: false,
 	}
 
+	var verifyErr error // why the chain did not verify, reported on the leaf certificate
 	conn, err := tls.DialWithDialer(dialer, "tcp", target, tlsConfig)
 	if err != nil {
+		var certErr *tls.CertificateVerificationError
+		if errors.As(err, &certErr) {
+			verifyErr = certErr.Err
+		}
 		// If verification failed due to internal CA or self-signed cert, retry with InsecureSkipVerify
 		// to still inspect the cryptographic parameters and certificate chain
 		tlsConfig.InsecureSkipVerify = true
@@ -174,6 +224,9 @@ byte[] sharedSecret = session.getDerivedKey(); // HKDF(ECDHE-P384 || Kyber-768)`
 
 		desc := fmt.Sprintf("X.509 Certificate in peer chain. Subject: %s. Signature: %s. Expiry: %s.",
 			cert.Subject.CommonName, cert.SignatureAlgorithm.String(), cert.NotAfter.Format("2006-01-02"))
+		if i == 0 {
+			desc += certNotes(cert, verifyErr, host, time.Now())
+		}
 
 		findings = append(findings, AuditResult{
 			ID:             generateID(),
