@@ -6,6 +6,40 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+usage() {
+  echo "Usage: sudo ./install.sh [--token <TOKEN> | --token=<TOKEN> | <TOKEN>]"
+  echo "       The fleet enrollment token may also be given as the QS_TOKEN environment variable."
+}
+
+usage_error() {
+  echo "❌ Error: $1" >&2
+  usage >&2
+  exit 2
+}
+
+# Command line wins over $QS_TOKEN. A bare positional token is still accepted.
+CLI_TOKEN=""
+while [ "$#" -gt 0 ]; do
+  VALUE=""
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --token)
+      { [ "$#" -ge 2 ] && [ -n "$2" ] && [ "${2#-}" = "$2" ]; } || usage_error "--token requires a value"
+      VALUE="$2"; shift ;;
+    --token=*)
+      VALUE="${1#--token=}"
+      { [ -n "$VALUE" ] && [ "${VALUE#-}" = "$VALUE" ]; } || usage_error "--token requires a value" ;;
+    -*) usage_error "unknown option: $1" ;;
+    *) VALUE="$1" ;;
+  esac
+  if [ -n "$VALUE" ]; then
+    [ -z "$CLI_TOKEN" ] || usage_error "more than one token given"
+    CLI_TOKEN="$VALUE"
+  fi
+  shift
+done
+QS_TOKEN="${CLI_TOKEN:-${QS_TOKEN:-}}"
+
 echo "=================================================="
 echo " 🛡️ QuarkShield.ai Post-Quantum Guard (Linux)"
 echo "=================================================="
@@ -90,9 +124,13 @@ fi
 # ---------------------------------------------------------------------------
 # DEF-39: install the persistent daemon as a systemd service so admin "Pull
 # Telemetry" / bulk pulls and scheduled syncs run continuously (no GUI needed).
-# Token comes from $1 or $QS_TOKEN; without one, we skip and print how to enable.
+# The token is parsed at the top of this script. Without one (and no earlier
+# enrollment) the unit is installed but not started: the daemon would only exit
+# and be restarted by systemd in a loop.
 # ---------------------------------------------------------------------------
-QS_TOKEN="${1:-${QS_TOKEN:-}}"
+DAEMON_STATE="skipped"   # skipped | running | failed | no-token
+ENROLL_FAILED=0
+RERUN="sudo bash $SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}") --token <TOKEN>"
 if command -v systemctl >/dev/null 2>&1 && { [ "$(id -u)" -eq 0 ] || [ -n "${SUDO}" ]; }; then
   # The enrollment token is a bearer credential. Keep it OUT of the unit file and
   # the process argument list (both world-readable); the daemon reads QS_TOKEN
@@ -137,21 +175,81 @@ ReadWritePaths=$APP_DIR
 WantedBy=multi-user.target
 EOF
   $SUDO systemctl daemon-reload
-  $SUDO systemctl enable --now quarkshield.service 2>/dev/null && \
-    echo "✓ Daemon enabled & started (journalctl -u quarkshield -f to watch)." || \
-    echo "⚠️ Service installed but not started — enroll first, then: $SUDO systemctl restart quarkshield"
-  if [ -z "$QS_TOKEN" ]; then
-    echo "   ℹ️  No token provided. Add it later with:"
-    echo "      echo 'QS_TOKEN=<TOKEN>' | $SUDO tee /etc/quarkshield/env >/dev/null && $SUDO systemctl restart quarkshield"
+
+  # A value starting with "-" is what older installers stored for "--token X".
+  if $SUDO grep -q '^QS_TOKEN=-' /etc/quarkshield/env; then
+    : | $SUDO tee /etc/quarkshield/env >/dev/null
+  fi
+  HAS_ENV_TOKEN=0
+  if $SUDO grep -q '^QS_TOKEN=.' /etc/quarkshield/env; then HAS_ENV_TOKEN=1; fi
+  HAS_ENROLLMENT=0
+  if $SUDO grep -q '"token": *"[^"]' /var/lib/quarkshield/.quarkshield/enrollment.json 2>/dev/null; then
+    HAS_ENROLLMENT=1
+  fi
+
+  # The daemon does not enroll a new host by itself, so do it here, as the
+  # server's one-line installer does. HOME is the daemon's state directory so
+  # both share one enrollment record; the token is read from the env file to keep
+  # it out of the process argument list.
+  if [ "$HAS_ENV_TOKEN" -eq 1 ]; then
+    echo "📡 Enrolling this host into the fleet (initial quick scan)..."
+    $SUDO mkdir -p /var/lib/quarkshield
+    $SUDO chmod 700 /var/lib/quarkshield
+    # shellcheck disable=SC2016  # expanded by the inner shell, not this one
+    if ! $SUDO sh -c 'QS_TOKEN="$(sed -n "s/^QS_TOKEN=//p" /etc/quarkshield/env | tail -n 1)"
+      HOME=/var/lib/quarkshield
+      export QS_TOKEN HOME
+      exec "$1" --server https://quarkshield.ai --register --quick' sh "$INSTALL_DIR/quarkshield-scanner"; then
+      ENROLL_FAILED=1
+      echo "❌ Enrollment failed (see the message above)."
+    fi
+  fi
+
+  if [ "$HAS_ENV_TOKEN" -eq 1 ] || [ "$HAS_ENROLLMENT" -eq 1 ]; then
+    # restart (not "enable --now") so a re-install applies the new token and binary.
+    $SUDO systemctl enable quarkshield.service >/dev/null 2>&1 || true
+    $SUDO systemctl restart quarkshield.service || true
+    sleep 5
+    if $SUDO systemctl is-active --quiet quarkshield.service; then
+      DAEMON_STATE="running"
+      echo "✓ Daemon enabled & running (journalctl -u quarkshield -f to watch)."
+    else
+      DAEMON_STATE="failed"
+      echo "❌ The quarkshield service is not running. Last log lines:"
+      $SUDO journalctl -u quarkshield -n 20 --no-pager || true
+    fi
+  else
+    # Also stops a service left restart-looping by an earlier install.
+    $SUDO systemctl disable --now quarkshield.service >/dev/null 2>&1 || true
+    DAEMON_STATE="no-token"
   fi
 else
   echo "ℹ️  systemd not available or not root — skipping persistent-daemon install."
+  echo "    To enroll this host: quarkshield-scanner --token <TOKEN> --register --quick"
   echo "    To run the daemon manually: quarkshield-scanner --daemon --token <TOKEN>"
 fi
 
 echo "=================================================="
+if [ "$ENROLL_FAILED" -eq 1 ] || [ "$DAEMON_STATE" = "failed" ]; then
+  echo "⚠️ QuarkShield was installed, but setup did NOT complete."
+  if [ "$ENROLL_FAILED" -eq 1 ]; then
+    echo "   • This host was not enrolled. Check the token and network access."
+  fi
+  if [ "$DAEMON_STATE" = "failed" ]; then
+    echo "   • The background service is not running."
+  fi
+  echo "   Then re-run: $RERUN"
+  echo "=================================================="
+  exit 1
+fi
 echo "✅ QuarkShield Linux Agent successfully installed!"
 echo "   Command: quarkshield-scanner"
+if [ "$DAEMON_STATE" = "no-token" ]; then
+  echo ""
+  echo "⚠️ The background service is NOT running: no fleet enrollment token was given."
+  echo "   To enroll this host and start the service:"
+  echo "   $RERUN"
+fi
 echo ""
 echo "🚀 Quick Start:"
 echo "   • Launch interactive Web GUI: quarkshield-scanner --gui"

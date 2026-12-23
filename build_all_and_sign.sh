@@ -283,8 +283,9 @@ cp -f quarkshield.service "$LINUX_STAGE/"
 cp -f web/app_icon.png "$LINUX_STAGE/app_icon.png" 2>/dev/null || true
 cp -f README-linux.txt "$LINUX_STAGE/README.txt"
 chmod +x "$LINUX_STAGE/install.sh" "$LINUX_STAGE/uninstall.sh" "$LINUX_STAGE/quarkshield-scanner-linux-amd64" "$LINUX_STAGE/quarkshield-scanner-linux-arm64"
-tar -czf "$AGENT_DIR/quarkshield-scanner-linux.tar.gz" -C "$LINUX_STAGE" .
-(cd "$LINUX_STAGE" && zip -9 -r "$AGENT_DIR/quarkshield-scanner-linux.zip" .)
+# COPYFILE_DISABLE stops macOS tar adding AppleDouble "._*" files.
+COPYFILE_DISABLE=1 tar --exclude='._*' --exclude='.DS_Store' -czf "$AGENT_DIR/quarkshield-scanner-linux.tar.gz" -C "$LINUX_STAGE" .
+(cd "$LINUX_STAGE" && zip -9 -r "$AGENT_DIR/quarkshield-scanner-linux.zip" . -x '._*' '*/._*' '.DS_Store' '*/.DS_Store')
 rm -rf "$LINUX_STAGE"
 
 # ------------------------------------------------------------------------------

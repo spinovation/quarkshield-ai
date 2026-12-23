@@ -14,9 +14,10 @@ Cryptographic Auditor and Software Bill of Materials (SBOM) engine.
    Option A — Instant 1-Click Online Installer:
      curl -fsSL https://quarkshield.ai/api/scan/agent/install.sh | sudo bash -s -- --token YOUR_FLEET_TOKEN
 
-   Option B — Local Package Installer:
-     sudo chmod +x install-linux.sh
-     sudo ./install-linux.sh
+   Option B — Local Package Installer (from the extracted package folder):
+     sudo ./install.sh --token YOUR_FLEET_TOKEN
+     (Without a token the program is installed, but the background service
+     is not started.)
 
    Option C — Manual Binary Execution:
      chmod +x quarkshield-scanner-linux-amd64
@@ -43,14 +44,17 @@ Cryptographic Auditor and Software Bill of Materials (SBOM) engine.
    • Fleet Registration & Continuous Sync:
      quarkshield-scanner --server https://quarkshield.ai --token <YOUR_TOKEN> --register --quick
 
-4. BACKGROUND SYSTEMD SERVICE (OPTIONAL):
-   To run QuarkShield continuously as a managed systemd background service:
-     sudo cp quarkshield.service /etc/systemd/system/
-     sudo systemctl daemon-reload
-     sudo systemctl enable --now quarkshield
+4. BACKGROUND SYSTEMD SERVICE:
+   install.sh sets up the "quarkshield" systemd service for you. Run it with
+   your token to enroll the host and start the service:
+     sudo ./install.sh --token YOUR_FLEET_TOKEN
+     sudo systemctl status quarkshield
+     sudo journalctl -u quarkshield -f
 
 5. UNINSTALLATION:
-   sudo ./uninstall-linux.sh
+     sudo ./uninstall.sh
+   Per-user scan records (~/.quarkshield) are kept. To delete them as well:
+     sudo ./uninstall.sh --purge
 
 ======================================================================
 Copyright (c) 2026 FedMitigate LLC. All rights reserved.
