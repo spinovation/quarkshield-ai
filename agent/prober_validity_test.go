@@ -84,11 +84,11 @@ func TestProbeEndpoint_surfacesCertificateProblems(t *testing.T) {
 func TestCertNotes_trustedCurrentCertificateHasNone(t *testing.T) {
 	now := time.Now()
 	cert := &x509.Certificate{NotBefore: now.Add(-time.Hour), NotAfter: now.Add(90 * 24 * time.Hour)}
-	if got := probeCertNotes(cert, nil, "example.com", now); got != "" {
+	if got := validityNote(cert, now) + probeChainNote(cert, nil, "example.com"); got != "" {
 		t.Errorf("got %q", got)
 	}
 	cert.NotAfter = now.Add(30*24*time.Hour + time.Hour)
-	if got := probeCertNotes(cert, nil, "example.com", now); strings.Contains(got, "expires soon") {
+	if got := validityNote(cert, now); strings.Contains(got, "expires soon") {
 		t.Errorf("over 30 days: got %q", got)
 	}
 }

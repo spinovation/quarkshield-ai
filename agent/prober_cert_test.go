@@ -9,7 +9,9 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 )
 
 // probeChain serves the given certificates, leaf first, and returns the probe's
@@ -66,4 +68,24 @@ func TestProbeEndpoint_ed25519Leaf(t *testing.T) {
 	}
 	f := probeChain(t, makeCert(t, "ed.test", key, nil, forLoopback))[0]
 	checkFinding(t, f, want{"network_probe", "Ed25519", 256, "high", true})
+}
+
+// Validity is reported for every served certificate, chain verification on the leaf only.
+func TestProbeEndpoint_expiredIntermediate(t *testing.T) {
+	root := makeCert(t, "Root", ecKey(t, elliptic.P256()), nil, asCA)
+	expired := makeCert(t, "Old CA", ecKey(t, elliptic.P256()), &root, func(c *x509.Certificate) {
+		asCA(c)
+		c.NotBefore, c.NotAfter = time.Now().AddDate(-2, 0, 0), time.Now().AddDate(-1, 0, 0)
+	})
+	leaf := makeCert(t, "app.test", ecKey(t, elliptic.P256()), &expired, func(c *x509.Certificate) {
+		forLoopback(c)
+		c.NotAfter = time.Now().AddDate(1, 0, 0)
+	})
+	got := probeChain(t, leaf, expired)
+	if d := got[0].Description; strings.Contains(d, "EXPIRED on") || !strings.Contains(d, "did not verify") {
+		t.Errorf("leaf: %s", d)
+	}
+	if d := got[1].Description; !strings.Contains(d, "EXPIRED on "+expired.cert.NotAfter.Format("2006-01-02")) || strings.Contains(d, "did not verify") {
+		t.Errorf("intermediate: %s", d)
+	}
 }

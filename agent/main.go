@@ -183,8 +183,20 @@ func pemCertificates(content string) []*x509.Certificate {
 // store finding (processCertBytes).
 const storeFPMark = " — SHA-256 FP: "
 
+// walkCert is what mergeTrustStore needs to know about a certificate file. The parsed
+// certificates are not kept: a large tree holds thousands of them.
+type walkCert struct {
+	fingerprint string
+	isCA        bool
+}
+
+func newWalkCert(cert *x509.Certificate) walkCert {
+	sum := sha256.Sum256(cert.Raw)
+	return walkCert{hex.EncodeToString(sum[:]), certIsCA(cert)}
+}
+
 // mergeTrustStore joins the file-walk findings with the Linux trust store audit so
-// that a certificate both of them read is listed once. walkCerts holds the parsed
+// that a certificate both of them read is listed once. walkCerts describes the
 // certificate behind walked[i].
 //
 //   - A public CA in a trust store location keeps its trust store entry. The bundle
@@ -194,7 +206,7 @@ const storeFPMark = " — SHA-256 FP: "
 //     same file goes.
 //
 // Copies in other locations are kept: each one has to be replaced separately.
-func mergeTrustStore(walked []AuditResult, walkCerts map[int]*x509.Certificate, store []AuditResult) []AuditResult {
+func mergeTrustStore(walked []AuditResult, walkCerts map[int]walkCert, store []AuditResult) []AuditResult {
 	inStore := map[string]bool{}
 	for _, s := range store {
 		if _, fp, ok := strings.Cut(s.Path, storeFPMark); ok {
@@ -205,10 +217,9 @@ func mergeTrustStore(walked []AuditResult, walkCerts map[int]*x509.Certificate, 
 	ownFiles := map[string]bool{}
 	seenCA := map[string]bool{}
 	for i, w := range walked {
-		if cert := walkCerts[i]; cert != nil {
-			sum := sha256.Sum256(cert.Raw)
-			fp := hex.EncodeToString(sum[:])
-			if certIsCA(cert) && isPublicTrustStore(w.Path) {
+		if cert, ok := walkCerts[i]; ok {
+			fp := cert.fingerprint
+			if cert.isCA && isPublicTrustStore(w.Path) {
 				if inStore[fp] || seenCA[fp] {
 					continue
 				}
@@ -317,7 +328,7 @@ func RunScanWithProgress(ctx context.Context, quick bool, customPath string, onP
 
 	assets := []AuditResult{}
 	configViolations := []AuditResult{}
-	walkCerts := map[int]*x509.Certificate{} // index in assets -> parsed certificate
+	walkCerts := map[int]walkCert{} // by index in assets
 	scannedFilesCount := 0
 	lastReportTime := time.Now()
 
@@ -426,14 +437,14 @@ func RunScanWithProgress(ctx context.Context, quick bool, customPath string, onP
 			} else if strings.Contains(content, "-----BEGIN ") {
 				for i, cert := range pemCertificates(content) {
 					if cert != nil {
-						walkCerts[len(assets)+i] = cert
+						walkCerts[len(assets)+i] = newWalkCert(cert)
 					}
 				}
 				assets = append(assets, AuditPEMBundle(content, fileName, path)...)
 			} else if cert, err := x509.ParseCertificate(contentBytes); err == nil {
 				// Binary DER certificate (.cer, .crt, .der)
 				audit := AuditDERCertificate(cert, fileName, path)
-				walkCerts[len(assets)] = cert
+				walkCerts[len(assets)] = newWalkCert(cert)
 				assets = append(assets, audit)
 			} else if block := derPrivateKey(contentBytes); block != nil {
 				assets = append(assets, AuditPEMCertificate(string(pem.EncodeToMemory(block)), fileName, path))

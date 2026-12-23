@@ -142,10 +142,10 @@ func TestMergeTrustStore(t *testing.T) {
 	}
 	const bundle = "/etc/ssl/certs/ca-certificates.crt"
 	var walked []AuditResult
-	certs := map[int]*x509.Certificate{}
+	certs := map[int]walkCert{}
 	add := func(path string, c *x509.Certificate) {
 		if c != nil {
-			certs[len(walked)] = c
+			certs[len(walked)] = newWalkCert(c)
 		}
 		walked = append(walked, AuditResult{Name: "file", Path: path})
 	}

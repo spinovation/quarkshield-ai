@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"math/big"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -237,6 +238,12 @@ func TestAuditPEM_privateKeys(t *testing.T) {
 			checkFinding(t, r, c.w)
 			if strings.HasPrefix(name, "encrypted") && !strings.Contains(r.Description, "size not determinable") {
 				t.Errorf("size not disclosed as unknown: %s", r.Description)
+			}
+			if strings.HasPrefix(name, "encrypted") {
+				assertPlan(t, r.Recommendation+strings.Join(r.RemediationSteps, ""), []string{"already protected by a passphrase"}, []string{"plaintext", "unencrypted"})
+			}
+			if d := strings.ToLower(r.Description); regexp.MustCompile(`(rsa|dsa|ec)[-0-9]* (rsa|dsa|ec) private key`).MatchString(d) {
+				t.Errorf("algorithm named twice: %s", r.Description)
 			}
 		})
 	}

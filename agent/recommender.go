@@ -33,15 +33,17 @@ func GenerateRemediationWithUsage(assetType string, algorithm string, keySize in
 		if isPQC {
 			return buildPQCRemediation(assetType, algoText, path)
 		}
-		return buildSSHRemediation(algorithm, algoText, keySize, path, false)
+		return buildSSHRemediation(algorithm, algoText, keySize, path, false, false)
 	case "private_key":
+		// The wording AuditPEMCertificate uses for a key with a passphrase.
+		encrypted := strings.Contains(lowerDesc, "(encrypted") || strings.HasPrefix(lowerDesc, "encrypted private key")
 		if isPQC {
 			return buildPQCRemediation(assetType, algoText, path)
 		}
 		if isSSHPrivateKey(lowerName, lowerDesc) {
-			return buildSSHRemediation(algorithm, algoText, keySize, path, true)
+			return buildSSHRemediation(algorithm, algoText, keySize, path, true, encrypted)
 		}
-		return buildPrivateKeyRemediation(algorithm, keySize, path)
+		return buildPrivateKeyRemediation(algorithm, keySize, path, encrypted)
 	case "public_key":
 		return buildPublicMaterialRemediation("public key", "openssl pkey -pubin -in", algoText, path, isPQC)
 	case "certificate_request":
@@ -276,16 +278,21 @@ func privateKeyStorage() string {
 	return "macOS Keychain / Secure Enclave, cloud KMS (AWS KMS / GCP KMS), or HashiCorp Vault"
 }
 
-func buildPrivateKeyRemediation(algorithm string, keySize int, path string) RemediationPlan {
+func buildPrivateKeyRemediation(algorithm string, keySize int, path string, encrypted bool) RemediationPlan {
 	storageDesc := privateKeyStorage()
 	rec := fmt.Sprintf("Migrate plaintext private key off disk into %s. Generate ML-DSA-65 / Kyber-768 replacement keypair.", storageDesc)
+	removeStep := "Remove unencrypted private key files from disk to prevent local credential harvesting."
+	if encrypted {
+		rec = fmt.Sprintf("This private key is already protected by a passphrase. Prefer keeping it in %s, and generate an ML-DSA-65 / Kyber-768 replacement keypair.", storageDesc)
+		removeStep = "Keep the passphrase out of scripts and configuration files, and remove copies of the key file that are no longer needed."
+	}
 	if strings.Contains(strings.ToUpper(algorithm), "RSA") && keySize > 0 && keySize <= 1024 {
 		rec = fmt.Sprintf(weakRSANote, keySize) + rec
 	}
 	return RemediationPlan{
 		Recommendation: rec,
 		Steps: []string{
-			"Remove unencrypted private key files from disk to prevent local credential harvesting.",
+			removeStep,
 			fmt.Sprintf("Store private keys in hardware-backed storage (%s).", storageDesc),
 			"Generate quantum-safe replacement keypair using OpenSSL 3.3+ with oqsprovider or QuarkShield PQC generator.",
 		},
@@ -298,7 +305,7 @@ openssl pkey -in mldsa65_private.pem -pubout -out mldsa65_public.pem`,
 }
 
 // buildSSHRemediation covers SSH public keys, authorized_keys and SSH private keys.
-func buildSSHRemediation(algorithm, algoText string, keySize int, path string, private bool) RemediationPlan {
+func buildSSHRemediation(algorithm, algoText string, keySize int, path string, private, encrypted bool) RemediationPlan {
 	rec := fmt.Sprintf("This SSH key (%s) uses a classical signature algorithm that Shor's algorithm could forge on a future CRQC. OpenSSH does not yet offer a post-quantum key type by default: keep an inventory of where this key is trusted so it can be replaced, and require hybrid post-quantum key exchange (mlkem768x25519-sha256 or sntrup761x25519-sha512) to protect recorded sessions.", algoText)
 	upper := strings.ToUpper(algorithm)
 	if strings.Contains(upper, "RSA") && keySize > 0 && keySize <= 1024 {
@@ -312,7 +319,10 @@ func buildSSHRemediation(algorithm, algoText string, keySize int, path string, p
 		"Require hybrid post-quantum key exchange on clients and servers (KexAlgorithms; OpenSSH 9.0 or later).",
 		"Replace the key with a post-quantum signature key once your OpenSSH release supports one.",
 	}
-	if private {
+	if encrypted {
+		rec += fmt.Sprintf(" This private key is already protected by a passphrase; hardware-backed storage is stronger still (%s).", privateKeyStorage())
+		steps = append(steps, "Consider moving the private key off disk into hardware-backed storage.")
+	} else if private {
 		rec += fmt.Sprintf(" Also move this private key off disk or protect it with a passphrase (%s).", privateKeyStorage())
 		steps = append(steps, "Add a passphrase (ssh-keygen -p -f <path>) or move the private key off disk into hardware-backed storage.")
 	}
