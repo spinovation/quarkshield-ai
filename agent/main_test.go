@@ -198,7 +198,7 @@ func installedTree(t *testing.T) (root, home string) {
 		"etc/systemd/system/quarkshield.service", "etc/systemd/system/other.service",
 		"etc/quarkshield/env", "etc/passwd",
 		"opt/quarkshield/quarkshield-scanner", "opt/other/file",
-		"usr/local/bin/other", "var/lib/quarkshield/state",
+		"usr/local/bin/other", "var/lib/quarkshield/.quarkshield/enrollment.json", "var/lib/other/state",
 		"home/u/.local/share/applications/quarkshield.desktop", "home/u/.local/share/applications/other.desktop",
 		"home/u/Desktop/quarkshield.desktop", "home/u/Desktop/notes", "home/u/.quarkshield/license.json",
 	} {
@@ -211,9 +211,9 @@ func installedTree(t *testing.T) (root, home string) {
 }
 
 var (
-	systemItems = []string{"etc/systemd/system/quarkshield.service", "etc/quarkshield", "usr/local/bin/quarkshield-scanner", "opt/quarkshield"}
+	systemItems = []string{"etc/systemd/system/quarkshield.service", "etc/quarkshield", "usr/local/bin/quarkshield-scanner", "opt/quarkshield", "var/lib/quarkshield"}
 	userItems   = []string{"home/u/.local/share/applications/quarkshield.desktop", "home/u/Desktop/quarkshield.desktop"}
-	survivors   = []string{"etc/systemd/system/other.service", "etc/passwd", "opt/other/file", "usr/local/bin/other", "var/lib/quarkshield/state",
+	survivors   = []string{"etc/systemd/system/other.service", "etc/passwd", "opt/other/file", "usr/local/bin/other", "var/lib/other/state",
 		"home/u/.local/share/applications/other.desktop", "home/u/Desktop/notes", "home/u/.quarkshield/license.json"}
 )
 
@@ -242,7 +242,8 @@ func TestLinuxUninstall_root(t *testing.T) {
 		t.Errorf("calls %q", calls)
 	}
 	var out bytes.Buffer
-	if code := u.report(&out); code != 0 || len(u.removed) != 6 || !strings.Contains(out.String(), "✓ Uninstalled") || !strings.Contains(out.String(), "var/lib/quarkshield") {
+	if code := u.report(&out); code != 0 || len(u.removed) != 7 || !strings.Contains(out.String(), "✓ Uninstalled") ||
+		len(u.kept) != 1 || !strings.HasPrefix(u.kept[0], filepath.Join(home, ".quarkshield")) {
 		t.Errorf("code %d, removed %q, output %s", code, u.removed, out.String())
 	}
 
@@ -302,5 +303,64 @@ func TestLinuxUninstall_reportsServiceFailure(t *testing.T) {
 	var out bytes.Buffer
 	if code := u.report(&out); code != 1 || !strings.Contains(out.String(), "systemctl stop") || strings.Contains(out.String(), "✓") {
 		t.Errorf("code %d, output %s", code, out.String())
+	}
+}
+
+func scanDir(t *testing.T, path string) (names, paths []string) {
+	t.Helper()
+	findings, _, err := RunScan(false, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range findings {
+		if strings.HasPrefix(f.Path, path+string(filepath.Separator)) {
+			names, paths = append(names, f.Name), append(paths, f.Path)
+		}
+	}
+	return names, paths
+}
+
+func TestRunScan_symlinkedRoot(t *testing.T) {
+	dir := t.TempDir()
+	real := filepath.Join(dir, "build") // a name that is skipped inside a tree
+	key := keyBlock(t, makeCert(t, "a", ecKey(t, elliptic.P256()), nil, nil))
+	writePEM(t, filepath.Join(real, "sub", "a.pem"), key)
+	writePEM(t, filepath.Join(real, "build", "skipped.pem"), key)
+	writePEM(t, filepath.Join(dir, "outside", "b.pem"), key)
+	link := filepath.Join(dir, "link")
+	for to, from := range map[string]string{
+		real: link, link: filepath.Join(dir, "link2"),
+		filepath.Join(dir, "outside"): filepath.Join(real, "inner"), real + "/.": filepath.Join(real, "loop"),
+	} {
+		if err := os.Symlink(to, from); err != nil {
+			t.Skip("symlinks unavailable:", err)
+		}
+	}
+	for _, root := range []string{real, link, filepath.Join(dir, "link2")} {
+		if _, got := scanDir(t, root); !reflect.DeepEqual(got, []string{filepath.Join(root, "sub", "a.pem")}) {
+			t.Errorf("%s: %q", root, got)
+		}
+	}
+	file := filepath.Join(real, "sub", "a.pem")
+	if got := scanRoot(file); got != file {
+		t.Errorf("file root changed to %s", got)
+	}
+}
+
+func TestRunScan_sshFilesAndDERKeys(t *testing.T) {
+	dir := t.TempDir()
+	ed := sshLine(sshEd)
+	write(t, filepath.Join(dir, "authorized_keys"), "# team\n\n"+ed+" alice\n")
+	write(t, filepath.Join(dir, "known_hosts"), "ssh-gw.example "+ed+"\n") // starts like a key type
+	write(t, filepath.Join(dir, "id.pub"), ed+" bob\n")
+	der, err := x509.MarshalPKCS8PrivateKey(ecKey(t, elliptic.P256()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "k.der"), string(der))
+	got, _ := scanDir(t, dir)
+	want := []string{"authorized_keys:Line 3 (alice)", "bob", "k.der", "known_hosts:Line 1 (remote host key)"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }

@@ -149,3 +149,60 @@ func TestExitHandler(t *testing.T) {
 		t.Fatal("POST did not shut the server down")
 	}
 }
+
+func TestUninstallHandler(t *testing.T) {
+	root, home := installedTree(t)
+	steps := make(chan string, 2)
+	runs := 0
+	h := uninstallHandler(func() uninstallResult {
+		runs++
+		u := &linuxUninstall{root: root, homes: []string{home}, command: func(string, ...string) error {
+			t.Error("systemctl must not run without root")
+			return nil
+		}}
+		u.run()
+		return u.result()
+	}, func() {
+		time.Sleep(20 * time.Millisecond)
+		steps <- "delete app"
+	}, func() { steps <- "stop" })
+
+	rec := httptest.NewRecorder()
+	h(rec, httptest.NewRequest(http.MethodGet, "/api/uninstall", nil))
+	if rec.Code != http.StatusMethodNotAllowed || runs != 0 {
+		t.Errorf("GET: status %d, %d uninstalls", rec.Code, runs)
+	}
+
+	rec = httptest.NewRecorder()
+	h(rec, httptest.NewRequest(http.MethodPost, "/api/uninstall", nil))
+	var got uninstallResult
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != "incomplete" || len(got.Removed) != len(userItems) || len(got.Failed) != len(systemItems) || len(got.Kept) != 1 {
+		t.Errorf("result %+v", got)
+	}
+	// Stopping first would end the process before the app is deleted.
+	for _, want := range []string{"delete app", "stop"} {
+		select {
+		case step := <-steps:
+			if step != want {
+				t.Errorf("got %q, want %q", step, want)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatalf("%q did not happen", want)
+		}
+	}
+}
+
+func TestLinuxUninstallResultStatus(t *testing.T) {
+	for want, u := range map[string]*linuxUninstall{
+		"uninstalled":   {removed: []string{"a"}},
+		"incomplete":    {removed: []string{"a"}, failed: []string{"b"}},
+		"nothing_found": {kept: []string{"c"}},
+	} {
+		if got := u.result().Status; got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+}
