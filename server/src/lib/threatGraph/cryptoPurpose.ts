@@ -11,7 +11,7 @@ import { CryptoPurpose } from './types';
 
 const PQ_MARKERS = /(ML-?KEM|MLKEM|KYBER|ML-?DSA|MLDSA|DILITHIUM|SLH-?DSA|SPHINCS|FALCON|FN-?DSA|XMSS|LMS|HYBRID)/i;
 const CLASSICAL_ASYM = /(RSA|ECDSA|ECDH|ECC|\bEC\b|\bDH\b|DHE|DIFFIE|\bDSA\b|ED25519|ED448|X25519|X448|P-?256|P-?384|P-?521|SECP|PRIME256|CURVE)/i;
-const WEAK = /(\bMD5\b|SHA-?1\b|\b3DES\b|\bDES\b|RC4|TLS ?1\.0|TLS ?1\.1|SSLV3|LEGACY|WEAK|DEPRECATED|\bDSA\b)/i;
+const WEAK = /(\bMD5\b|SHA-?1\b|\b3DES\b|\bDES\b|RC4|TLS ?1\.0|TLS ?1\.1|SSLV3|LEGACY|WEAK|DEPRECATED|(?<!(?:ML|SLH|FN)-)\bDSA\b)/i;
 
 export interface PurposeInput {
   type: string;

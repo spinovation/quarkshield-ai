@@ -10,6 +10,7 @@ import { geoLocateMachine } from '../lib/downloadTracker';
 import { validateProbeTargets, MAX_TARGETS_PER_COMMAND } from '../utils/probeTargets';
 import { classifyPurpose } from '../lib/threatGraph/cryptoPurpose';
 import { isProbeOnlyUpload, supersededBy, tallyMachineRisk } from '../lib/probeUpload';
+import { classifyKeyAsset, isKeyAssetType, resolveKeySize } from '../utils/assetClassification';
 import { canonicalizeAlgorithmLabel } from '../lib/algorithmLabel';
 import { loadAgentRelease, upgradeStateFor, cmpAgentVersion, AgentRelease } from '../lib/agentRelease';
 import { withUpgradeState, UPGRADE_IN_FLIGHT_MIN } from '../lib/agentUpgradeState';
@@ -864,71 +865,10 @@ export const ingestTelemetry = async (req: Request, res: Response) => {
       let explainer = '';
       let complianceViolations: string[] = [];
 
-      const algo = (rawAsset.algorithm || '').toUpperCase();
-      // Only default a key size for asymmetric families where a modulus/curve
-      // size is meaningful. NEVER stamp 2048 onto symmetric ciphers, hashes,
-      // protocols or configs — that produced bogus "Triple DES 2048-bit" and
-      // "ECDSA-2048" labels. Unknown/symmetric → null (UI shows N/A).
-      let size: number | null = rawAsset.key_size || rawAsset.keySize || null;
-      if (size == null) {
-        if (/RSA|DSA|DIFFIE|\bDH\b/.test(algo)) size = 2048;        // asymmetric modulus default
-        else if (/ECDSA|ECDH|\bECC\b|\bEC\b|CURVE|ED25519|X25519/.test(algo)) size = 256; // ECC curve default
-        // else leave null (symmetric / hash / protocol / config / unknown)
-      }
+      const size = resolveKeySize(rawAsset);
 
-      if (rawAsset.type === 'ssh_key') {
-        if (algo.includes('RSA')) {
-          isVulnerable = true;
-          riskLevel = (size ?? 2048) < 2048 ? 'critical' : 'high';
-          status = 'Quantum Vulnerable';
-          recommendation = 'Upgrade OpenSSH to 9.8+ and adopt hybrid mlkem768x25519-sha256 or ML-DSA.';
-          explainer = "RSA integer factorization is solved in polynomial time by Shor's algorithm.";
-          // SSH keys are authentication (signature) keys → FIPS 204 (ML-DSA). SP 800-208 is the
-          // LMS/XMSS hash-based-signature standard and does not apply. Sub-2048 RSA also fails SP 800-131A.
-          complianceViolations = ['CNSA 2.0', 'NIST FIPS 204 (ML-DSA)', 'EO 14028', ...((size ?? 2048) < 2048 ? ['NIST SP 800-131A'] : [])];
-        } else if (algo.includes('DSA')) {
-          isVulnerable = true;
-          riskLevel = 'critical';
-          status = 'Quantum Vulnerable';
-          recommendation = 'Delete legacy DSA key immediately. Replace with ML-DSA.';
-          explainer = 'DSA is classically and quantum insecure.';
-          complianceViolations = ['NIST SP 800-131A', 'CNSA 2.0'];
-        } else if (algo.includes('ECDSA') || algo.includes('ED25519')) {
-          isVulnerable = true;
-          riskLevel = 'high';
-          status = 'Quantum Vulnerable';
-          recommendation = 'Configure hybrid post-quantum key exchange in ~/.ssh/config.';
-          explainer = "Shor's algorithm breaks elliptic curve discrete logarithms.";
-          complianceViolations = ['CNSA 2.0', 'NIST FIPS 204 (ML-DSA)'];
-        } else if (algo.includes('ML-KEM') || algo.includes('ML-DSA') || algo.includes('SNTRUP761')) {
-          isVulnerable = false;
-          riskLevel = 'secure';
-          status = 'Post-Quantum Secure';
-          recommendation = 'Maintain deployment. Fully compliant with NIST PQC standards.';
-          explainer = 'Lattice-based cryptography is resilient against classical and quantum cryptanalysis.';
-        }
-      } else if (rawAsset.type === 'certificate' || rawAsset.type === 'private_key') {
-        if (algo.includes('RSA')) {
-          isVulnerable = true;
-          riskLevel = (size ?? 2048) < 2048 ? 'critical' : 'high';
-          status = 'Quantum Vulnerable';
-          recommendation = 'Deploy Composite X.509 certificates pairing classical signatures with ML-DSA.';
-          explainer = "Shor's algorithm breaks RSA key pairs of any length.";
-          complianceViolations = ['CNSA 2.0', 'EO 14028'];
-        } else if (algo.includes('ECDSA') || algo.includes('EC')) {
-          isVulnerable = true;
-          riskLevel = 'high';
-          status = 'Quantum Vulnerable';
-          recommendation = 'Transition to ML-DSA (FIPS 204) state-certified certificate authorities.';
-          explainer = "Elliptic curve discrete logs are cracked in polynomial time by Shor's algorithm.";
-          complianceViolations = ['CNSA 2.0'];
-        } else if (algo.includes('ML-DSA') || algo.includes('FALCON') || algo.includes('SLH-DSA')) {
-          isVulnerable = false;
-          riskLevel = 'secure';
-          status = 'Post-Quantum Secure';
-          recommendation = 'Compliant X.509 PQC certificate.';
-          explainer = 'Quantum-resistant digital signature.';
-        }
+      if (isKeyAssetType(rawAsset.type)) {
+        ({ isVulnerable, riskLevel, status, recommendation, explainer, complianceViolations } = classifyKeyAsset(rawAsset, size));
       } else if (rawAsset.type === 'config') {
         // Respect the agent's own finding instead of forcing every config vulnerable
         // (a config that already mandates PQC/AES-256 must not be flagged).
@@ -994,7 +934,7 @@ export const ingestTelemetry = async (req: Request, res: Response) => {
     {
       const COLLAPSE_MIN = 5; // only collapse real explosions, never a one-off private CA
       const bundleKey = (a: any): string | null => {
-        if (!/cert/i.test(String(a.type || ''))) return null;
+        if (!/cert/i.test(String(a.type || '')) || a.type === 'certificate_request') return null; // a request is never a trust anchor
         const n = String(a.name || ''); const p = String(a.path || '');
         if (/(ca-bundle|ca-certificates|tls-ca-bundle|objsign-ca-bundle|email-ca-bundle|-ca-bundle\.pem|\bcacert)/i.test(`${n} ${p}`)) {
           return `file:${(p || n).toLowerCase()}`;                 // collapse per bundle FILE
