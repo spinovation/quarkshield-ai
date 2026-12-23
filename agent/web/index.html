@@ -2657,6 +2657,16 @@
                 ${escapeHtml(item.cveDetails || item.explainer || 'Known CVE vulnerability detected.')}
               </div>
             `;
+          } else if ((item.status || '').toLowerCase().startsWith('needs review')) {
+            // A distro package in an affected upstream range: the fix may be backported.
+            cveHtml = `
+              <div style="display: flex; align-items: center; gap: 0.35rem;">
+                <span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); font-size: 0.74rem; font-weight: 600;">Needs review</span>
+              </div>
+              <div style="font-size: 0.73rem; color: #cbd5e1; margin-top: 0.3rem; line-height: 1.4;">
+                ${escapeHtml(item.cveDetails || item.explainer || item.status)}
+              </div>
+            `;
           } else {
             cveHtml = `
               <div style="display: flex; align-items: center; gap: 0.35rem;">
