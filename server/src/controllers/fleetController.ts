@@ -517,7 +517,8 @@ if [ -z "$TOKEN" ]; then
 fi
 
 # If interactive terminal and token is still missing, prompt user
-if [ -z "$TOKEN" ] && [ -r /dev/tty ] && [ -c /dev/tty ]; then
+# (/dev/tty can look readable with no controlling terminal, so try opening it.)
+if [ -z "$TOKEN" ] && (exec </dev/tty) 2>/dev/null; then
   echo "=================================================="
   echo " 🛡️ QuarkShield.ai Host PQC Discovery Setup"
   echo "=================================================="
@@ -577,15 +578,24 @@ echo "✓ Successfully installed scanner binary."
 
 if [ -n "$TOKEN" ]; then
   echo "🚀 Executing initial host cryptographic discovery scan and enrolling into fleet..."
-  "$INSTALL_DIR/quarkshield-scanner" --server "$SERVER_URL" --token "$TOKEN" --register --quick || true
-  echo "=================================================="
-  echo "🎉 Setup Complete! Device enrolled in QuarkShield PQC Scanner Fleet."
-  echo "=================================================="
+  if "$INSTALL_DIR/quarkshield-scanner" --server "$SERVER_URL" --token "$TOKEN" --register --quick; then
+    echo "=================================================="
+    echo "🎉 Setup Complete! Device enrolled in QuarkShield PQC Scanner Fleet."
+    echo "=================================================="
+  else
+    echo "=================================================="
+    echo "❌ Enrollment FAILED: this device was NOT added to your fleet (see the error above)."
+    echo "   The scanner is installed at $INSTALL_DIR/quarkshield-scanner. Check the token, then retry:"
+    echo "   sudo $INSTALL_DIR/quarkshield-scanner --server $SERVER_URL --token <YOUR_LICENSE_KEY_OR_TOKEN> --register --quick"
+    echo "=================================================="
+    exit 1
+  fi
 else
   echo ""
   echo "⚠️ No License Key or Fleet Enrollment Token provided."
   echo "🚀 Executing local standalone cryptographic audit..."
-  "$INSTALL_DIR/quarkshield-scanner" --quick || true
+  # -o keeps the full findings JSON (thousands of lines) off the terminal.
+  "$INSTALL_DIR/quarkshield-scanner" --quick -o /dev/null | grep -v 'Report saved to' || true
   echo "=================================================="
   echo "✅ Setup Complete! QuarkShield Scanner installed to: $INSTALL_DIR/quarkshield-scanner"
   echo ""
