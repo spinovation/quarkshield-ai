@@ -650,6 +650,14 @@
       font-size: 0.72rem; color: var(--text-muted, #94a3b8);
       font-family: monospace; letter-spacing: 0.3px; white-space: nowrap;
     }
+    /* Narrow windows: wrap the bars and let the findings table scroll on its own. */
+    @media (max-width: 720px) {
+      header { flex-wrap: wrap; gap: 0.5rem; padding: 0.65rem 0.75rem; position: static; }
+      header > div { flex-wrap: wrap; }
+      #findings-table-body, #findings-table-head { font-size: 0.8rem; }
+      .table-container table { min-width: 720px; }
+      #pagination-bar, footer { flex-wrap: wrap; gap: 0.5rem; }
+    }
   </style>
 </head>
 <body>
@@ -675,7 +683,7 @@
       <button class="btn btn-secondary" onclick="openSyncModal()" style="padding: 0.4rem 0.9rem; font-size: 0.8rem;">
         🌐 Connect to Fleet
       </button>
-      <!-- Help dropdown: consolidates User Guide, Support, Updates, About, Uninstall -->
+      <!-- Help dropdown: consolidates User Guide, Support, Updates, About, Exit, Uninstall -->
       <div style="position: relative;" id="help-menu-wrap">
         <button class="btn btn-secondary" onclick="toggleHelpMenu(event)" style="padding: 0.4rem 0.9rem; font-size: 0.8rem; color: var(--accent-cyan); border-color: rgba(56, 189, 248, 0.4); display: inline-flex; align-items: center; gap: 0.4rem;">
           ❔ Help
@@ -687,6 +695,7 @@
           <button class="help-item" onclick="closeHelpMenu(); checkForUpdates();">🔄 Check for Updates</button>
           <button class="help-item" onclick="closeHelpMenu(); openAboutModal();">ℹ️ About</button>
           <div style="height:1px; background: rgba(255,255,255,0.08); margin: 0.3rem 0.1rem;"></div>
+          <button class="help-item" onclick="closeHelpMenu(); exitApp();">⏻ Exit</button>
           <button class="help-item" onclick="closeHelpMenu(); uninstallApp();" style="color: #f87171;">🗑️ Uninstall</button>
         </div>
       </div>
@@ -864,6 +873,11 @@
                 </div>
               </div>
             </div>
+
+            <div id="probe-res-findings" style="display: none; margin-top: 1.25rem; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 1rem; font-size: 0.85rem; line-height: 1.5;">
+              <div style="font-size: 0.75rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em;">Certificates &amp; Cipher</div>
+              <div id="probe-res-findings-list"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -974,7 +988,7 @@
           <span id="cbom-title-text">📋 Cryptographic Bill of Materials (CBOM)</span>
           <span class="badge badge-type" id="cbom-badge-count">0 Items</span>
         </div>
-        <div style="display: flex; gap: 0.75rem; align-items: center;">
+        <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
           <input type="text" id="cbom-search" class="search-input" placeholder="Search keys, algorithms, paths..." oninput="filterFindings()">
           <button class="btn btn-secondary" id="btn-export-cyclonedx" onclick="exportCycloneDX()" style="padding: 0.5rem 0.85rem; font-size: 0.8rem;">
             Export CycloneDX 1.6
@@ -1682,6 +1696,8 @@
           ? 'Excellent setup. Target server supports modern PQ cipher exchanges natively.'
           : 'Upgrade server TLS configuration to negotiate NIST FIPS 203 ML-KEM hybrid key exchange.');
 
+        renderProbeFindings(lastProbeFindings, detailedEl.textContent);
+
         explEl.textContent = data.explainer || (data.isSecure
           ? 'The TLS handshake utilizes a lattice-based post-quantum key encapsulation algorithm (ML-KEM) combined with classical Curve25519. This protects historical logs from Store-Now, Decrypt-Later (SNDL) attacks.'
           : 'Classical ECDH key exchange is vulnerable to Shor\'s Algorithm, allowing quantum adversaries to decrypt recorded sessions.');
@@ -1695,6 +1711,32 @@
         btn.disabled = false;
         btn.innerHTML = origText;
       }
+    }
+
+    // expiryBadge is the compact "expires on" tag for a finding that has certificate
+    // facts, flagged when expired or within 30 days.
+    function expiryBadge(item) {
+      const notAfter = item.certificate && item.certificate.notAfter;
+      const end = notAfter ? Date.parse(notAfter) : NaN;
+      if (isNaN(end)) return '';
+      const left = end - Date.now();
+      const date = notAfter.slice(0, 10);
+      if (left < 0) return `<span class="badge badge-critical">Expired ${date}</span>`;
+      if (left <= 30 * 86400000) return `<span class="badge badge-high">Expires soon ${date}</span>`;
+      return `<span class="badge badge-type">Expires ${date}</span>`;
+    }
+
+    // renderProbeFindings lists what the handshake showed besides the key exchange
+    // already described in "Detailed Audit".
+    function renderProbeFindings(findings, shown) {
+      const rest = findings.filter(f => f.description && f.description !== shown);
+      document.getElementById('probe-res-findings').style.display = rest.length ? 'block' : 'none';
+      document.getElementById('probe-res-findings-list').innerHTML = rest.map(f => `
+        <div style="margin-top: 0.6rem; word-break: break-word;">
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; font-weight: 600; color: #f1f5f9;">${escapeHtml(f.name)} ${expiryBadge(f)}</div>
+          <div style="color: #cbd5e1;">${escapeHtml(f.description)}</div>
+        </div>
+      `).join('');
     }
 
     function updateAppBranding(osName) {
@@ -1790,7 +1832,12 @@
       const btn = document.getElementById('btn-browse-folder');
       const input = document.getElementById('custom-path-input');
       const hint = document.getElementById('browse-hint');
+      const hintText = document.getElementById('browse-hint-text');
       const origHtml = btn.innerHTML;
+      // Keep the OS-specific waiting text: a failure message overwrites it.
+      if (!hint.dataset.waiting) hint.dataset.waiting = hintText.innerHTML;
+      hintText.innerHTML = hint.dataset.waiting;
+      let failure = '';
       
       btn.disabled = true;
       btn.innerHTML = '⏳ Waiting for selection...';
@@ -1800,11 +1847,17 @@
       const timeoutId = setTimeout(() => controller.abort(), 120000);
 
       try {
-        const res = await fetch('/api/browse', { signal: controller.signal });
+        const res = await fetch('/api/browse', { method: 'POST', signal: controller.signal });
         clearTimeout(timeoutId);
-        if (res.ok) {
+        if (!res.ok) {
+          failure = `Folder dialog failed (HTTP ${res.status}). Type the path in the box instead.`;
+        } else {
           const data = await res.json();
-          if (data.path) {
+          if (data.available === false) {
+            failure = 'No folder dialog is available on this machine. Type the path in the box instead.';
+          } else if (!data.path) {
+            failure = 'No folder selected. You can type the path in the box instead.';
+          } else {
             input.value = data.path;
             input.focus();
             input.style.borderColor = 'var(--accent-cyan)';
@@ -1819,11 +1872,17 @@
         if (e.name !== 'AbortError') {
           console.error('Browse dialog error:', e);
         }
+        failure = 'Folder dialog failed. Type the path in the box instead.';
       } finally {
         clearTimeout(timeoutId);
         btn.disabled = false;
         btn.innerHTML = origHtml;
-        if (hint) hint.style.display = 'none';
+        if (failure) {
+          hintText.textContent = failure;
+          input.focus();
+        } else {
+          hint.style.display = 'none';
+        }
       }
     }
 
@@ -1934,7 +1993,8 @@
         });
 
         if (!startRes.ok) {
-          throw new Error(`Failed to start scan (HTTP ${startRes.status})`);
+          const body = await startRes.json().catch(() => ({}));
+          throw new Error(body.error || `Failed to start scan (HTTP ${startRes.status})`);
         }
 
         let progressPct = 15;
@@ -2012,7 +2072,10 @@
 
       } catch (err) {
         if (scanPollTimer) clearInterval(scanPollTimer);
-        ticker.textContent = `Scan error: ${err.message}`;
+        document.getElementById('scan-progress-box').style.display = 'none';
+        pulse.className = 'shield-pulse';
+        document.getElementById('scan-heading').textContent = 'Scan Not Started';
+        document.getElementById('scan-desc').textContent = err.message;
         alert(`Scan failed: ${err.message}`);
         resetScanUI();
       }
@@ -2097,7 +2160,6 @@
       let groverCount = 0;
       let hndlCount = 0;
       let configCount = 0;
-      let certsCount = 0;
       let sbomCount = 0;
       let cveCount = 0;
       let critHighCount = 0;
@@ -2113,11 +2175,6 @@
         const name = (f.name || '').toLowerCase();
         const type = (f.type || '').toLowerCase();
         const risk = (f.riskLevel || '').toLowerCase();
-
-        // 0. Certs & Keys count
-        if (type === 'certificate' || type === 'key' || type === 'ssh_key' || /rsa|ecdsa|dsa|ed25519/i.test(algo)) {
-          certsCount++;
-        }
 
         // 1. Config Violations
         if (type === 'config' || name.includes('schannel') || name.includes('line ') || algo.includes('config') || algo.includes('protocol')) {
@@ -2360,23 +2417,12 @@
         if (elS6) elS6.textContent = 'ML-KEM / ML-DSA / Hybrid';
       }
 
-      // Update One-Click Filter Tab Counts
-      const elTabAll = document.getElementById('tab-count-all');
-      const elTabCerts = document.getElementById('tab-count-certs');
-      const elTabShor = document.getElementById('tab-count-shor');
-      const elTabConfig = document.getElementById('tab-count-config');
-      const elTabHndl = document.getElementById('tab-count-hndl');
-      const elTabGrover = document.getElementById('tab-count-grover');
-      const elTabSecure = document.getElementById('tab-count-secure');
-      const elTabSbom = document.getElementById('tab-count-sbom');
-      if (elTabAll) elTabAll.textContent = findings.length;
-      if (elTabCerts) elTabCerts.textContent = certsCount;
-      if (elTabShor) elTabShor.textContent = shorCount;
-      if (elTabConfig) elTabConfig.textContent = configCount;
-      if (elTabHndl) elTabHndl.textContent = hndlCount;
-      if (elTabGrover) elTabGrover.textContent = groverCount;
-      if (elTabSecure) elTabSecure.textContent = secureCount;
-      if (elTabSbom) elTabSbom.textContent = sbomCount;
+      // Update One-Click Filter Tab Counts. These count the table rows (the raw scan),
+      // not the de-duplicated set behind the headline cards above.
+      ['all', 'certs', 'shor', 'config', 'hndl', 'grover', 'secure', 'sbom'].forEach(tab => {
+        const el = document.getElementById(`tab-count-${tab}`);
+        if (el) el.textContent = findings.filter(f => tabMatches(f, tab)).length;
+      });
 
       // CBOM / SBOM Section & Pagination
       document.getElementById('cbom-section').style.display = 'block';
@@ -2728,6 +2774,7 @@
               <div style="font-family: monospace; font-size: 0.72rem; color: var(--accent-cyan); word-break: break-all; margin-top: 0.3rem;">
                 📂 ${escapeHtml(item.path || item.name)}
               </div>
+              ${item.certificate ? `<div style="margin-top: 0.3rem;">${expiryBadge(item)}</div>` : ''}
               ${item.type === 'certificate' && item.description && item.description.includes('Subject:') ? 
                 `<div style="font-size: 0.70rem; color: var(--text-dim); margin-top: 0.25rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(item.description)}</div>` : ''}
             </td>
@@ -2833,6 +2880,34 @@
       filterFindings();
     }
 
+    // tabMatches decides which rows a filter tab shows. The tab badges count with the
+    // same function over the same list, so a badge always equals its tab's row count.
+    function tabMatches(f, tab) {
+      const type = (f.type || '').toLowerCase();
+      const algo = (f.algorithm || '').toLowerCase();
+      const threat = (f.quantumThreat || '').toLowerCase();
+      const name = (f.name || '').toLowerCase();
+      const desc = (f.description || '').toLowerCase();
+      const expl = (f.explainer || '').toLowerCase();
+
+      if (tab === 'certs') {
+        return type === 'certificate' || type === 'key' || type === 'ssh_key' || /rsa|ecdsa|dsa|ed25519/i.test(algo);
+      } else if (tab === 'shor') {
+        return !!f.isVulnerable && (type === 'certificate' || type === 'key' || type === 'ssh_key' || threat.includes('shor') || /rsa|ecdsa|dsa|ed25519|ecc|elliptic/i.test(algo));
+      } else if (tab === 'config') {
+        return type === 'config' || name.includes('schannel') || name.includes('line ') || algo.includes('config') || algo.includes('protocol');
+      } else if (tab === 'hndl') {
+        return threat.includes('hndl') || threat.includes('harvest') || name.includes('schannel') || name.includes('tls') || name.includes('kex') || algo.includes('protocol') || desc.includes('harvest');
+      } else if (tab === 'grover') {
+        return threat.includes('grover') || algo.includes('aes-128') || algo.includes('aes128') || algo.includes('3des') || algo.includes('rc4') || desc.includes('grover') || desc.includes('aes-128') || expl.includes('grover');
+      } else if (tab === 'secure') {
+        return !f.isVulnerable;
+      } else if (tab === 'sbom') {
+        return type === 'package' || type === 'sbom' || type === 'library' || type === 'dependency';
+      }
+      return true;
+    }
+
     function filterFindings() {
       const q = document.getElementById('cbom-search').value.toLowerCase();
       
@@ -2848,24 +2923,7 @@
         const eco = (f.ecosystem || '').toLowerCase();
 
         // 1. Filter Tab Match
-        let tabMatch = true;
-        if (currentFilterTab === 'certs') {
-          tabMatch = type === 'certificate' || type === 'key' || type === 'ssh_key' || /rsa|ecdsa|dsa|ed25519/i.test(algo);
-        } else if (currentFilterTab === 'shor') {
-          tabMatch = f.isVulnerable && (type === 'certificate' || type === 'key' || type === 'ssh_key' || threat.includes('shor') || /rsa|ecdsa|dsa|ed25519|ecc|elliptic/i.test(algo));
-        } else if (currentFilterTab === 'config') {
-          tabMatch = type === 'config' || name.includes('schannel') || name.includes('line ') || algo.includes('config') || algo.includes('protocol');
-        } else if (currentFilterTab === 'hndl') {
-          tabMatch = threat.includes('hndl') || threat.includes('harvest') || name.includes('schannel') || name.includes('tls') || name.includes('kex') || algo.includes('protocol') || desc.includes('harvest');
-        } else if (currentFilterTab === 'grover') {
-          tabMatch = threat.includes('grover') || algo.includes('aes-128') || algo.includes('aes128') || algo.includes('3des') || algo.includes('rc4') || desc.includes('grover') || desc.includes('aes-128') || expl.includes('grover');
-        } else if (currentFilterTab === 'secure') {
-          tabMatch = !f.isVulnerable;
-        } else if (currentFilterTab === 'sbom') {
-          tabMatch = type === 'package' || type === 'sbom' || type === 'library' || type === 'dependency';
-        }
-
-        if (!tabMatch) return false;
+        if (!tabMatches(f, currentFilterTab)) return false;
 
         // 1b. SBOM Sub-filter from metric cards
         if (currentScanMode === 'sbom' && sbomSubFilter !== 'all') {
@@ -3340,8 +3398,12 @@
       const osLabel = os === 'darwin' ? 'for Mac' : (os === 'windows' ? 'for Windows' : 'for Linux');
       if (confirm(`Close QuarkShield Post-Quantum Guard ${osLabel} and terminate local scanner background service?`)) {
         try {
-          await fetch('/api/exit', { method: 'POST' });
-        } catch (e) {}
+          const res = await fetch('/api/exit', { method: 'POST' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        } catch (e) {
+          alert(`Exit failed: ${e.message}`);
+          return;
+        }
         document.body.innerHTML = `
           <div style="height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: sans-serif; color: #94a3b8; background: #07090e;">
             <h2 style="color: #fff; margin-bottom: 0.5rem;">QuarkShield Scanner Stopped</h2>
@@ -3368,6 +3430,36 @@
       if (!str) return '';
       return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
+
+    // Escape, or a click on the backdrop, closes the top-most dialog. None of them is
+    // a lock screen: an expired trial only disables the scan buttons.
+    // Listed top-most first: About sits highest, then later elements paint over earlier.
+    const DIALOGS = [
+      ['about-modal', () => closeAboutModal()],
+      ['guide-modal', closeGuideModal],
+      ['remediation-modal', closeRemediationModal],
+      ['license-modal', closeLicenseModal],
+      ['sync-modal', closeSyncModal],
+      ['history-modal', closeHistoryModal]
+    ];
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      const menu = document.getElementById('help-menu');
+      if (menu.style.display === 'block') {
+        menu.style.display = 'none';
+        return;
+      }
+      const open = DIALOGS.find(([id]) => document.getElementById(id).style.display === 'flex');
+      if (open) open[1]();
+    });
+    // A drag that starts inside a dialog and ends outside it must not close it.
+    let pressedOn = null;
+    document.addEventListener('mousedown', e => { pressedOn = e.target; });
+    document.addEventListener('click', e => {
+      // About already closes itself from its own onclick.
+      const hit = DIALOGS.find(([id]) => id === e.target.id && id !== 'about-modal');
+      if (hit && pressedOn === e.target) hit[1]();
+    });
 
     // Auto-run on mount
     try {
