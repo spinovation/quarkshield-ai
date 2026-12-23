@@ -2,13 +2,14 @@ package main
 
 import (
 	"bufio"
-	"crypto/ecdsa"
-	"crypto/ed25519"
-	"crypto/rsa"
 	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/asn1"
+	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
+	"math"
 	"math/rand"
 	"strings"
 	"time"
@@ -74,51 +75,134 @@ func generateID() string {
 	return string(result)
 }
 
-// parsePrivateKeyDetails parses a PEM private-key block (PKCS#1, SEC1/EC, or
-// PKCS#8) and returns the true algorithm and key size. Returns ok=false for
-// encrypted or OpenSSH-format keys, which the caller then estimates.
+// parsePrivateKeyDetails reads the algorithm and key size of a PEM private-key block
+// (PKCS#1, SEC1/EC, DSA, PKCS#8 or OpenSSH). A size of 0 means it cannot be known:
+// traditional PEM encryption leaves only the algorithm readable, and encrypted PKCS#8
+// not even that. Returns ok=false when the block is not a key.
 func parsePrivateKeyDetails(block *pem.Block) (string, int, bool) {
-	if strings.Contains(block.Type, "ENCRYPTED") {
-		return "", 0, false
+	if block.Type == "ENCRYPTED PRIVATE KEY" {
+		var k struct {
+			Algorithm pkix.AlgorithmIdentifier
+			Data      []byte
+		}
+		_, err := asn1.Unmarshal(block.Bytes, &k)
+		return unknownEncryptedAlgo, 0, err == nil
 	}
-	if strings.Contains(block.Type, "RSA PRIVATE KEY") {
-		if k, err := x509.ParsePKCS1PrivateKey(block.Bytes); err == nil && k.N != nil {
-			return "RSA", k.N.BitLen(), true
+	if block.Type == "OPENSSH PRIVATE KEY" {
+		algo, size, _, ok := opensshKeyFacts(block.Bytes)
+		return algo, size, ok
+	}
+	if privateKeyEncrypted(block) {
+		switch block.Type {
+		case "RSA PRIVATE KEY":
+			return "RSA", 0, true
+		case "EC PRIVATE KEY":
+			return "ECDSA", 0, true
+		case "DSA PRIVATE KEY":
+			return "DSA", 0, true
+		}
+		return unknownEncryptedAlgo, 0, true
+	}
+	switch block.Type {
+	case "RSA PRIVATE KEY", "DSA PRIVATE KEY":
+		if size := modulusBits(block.Bytes); size > 0 {
+			return strings.TrimSuffix(block.Type, " PRIVATE KEY"), size, true
+		}
+	case "EC PRIVATE KEY":
+		var k struct {
+			Version    int
+			PrivateKey []byte
+			Curve      asn1.RawValue `asn1:"optional"`
+		}
+		if _, err := asn1.Unmarshal(block.Bytes, &k); err == nil {
+			return "ECDSA", namedCurveBits(k.Curve.Bytes), true
 		}
 	}
-	if strings.Contains(block.Type, "EC PRIVATE KEY") {
-		if k, err := x509.ParseECPrivateKey(block.Bytes); err == nil && k.Params() != nil {
-			return "ECDSA", k.Params().BitSize, true
-		}
-	}
-	// PKCS#8 ("BEGIN PRIVATE KEY") — RSA, ECDSA or Ed25519.
-	if k, err := x509.ParsePKCS8PrivateKey(block.Bytes); err == nil {
-		switch key := k.(type) {
-		case *rsa.PrivateKey:
-			if key.N != nil {
-				return "RSA", key.N.BitLen(), true
-			}
-		case *ecdsa.PrivateKey:
-			if key.Params() != nil {
-				return "ECDSA", key.Params().BitSize, true
-			}
-		case ed25519.PrivateKey:
-			return "Ed25519", 256, true
-		}
-	}
-	return "", 0, false
+	return pkcs8Facts(block.Bytes)
 }
 
-func estimateRsaKeySize(base64Data string) int {
-	// Heuristics based on base64 character count
-	charCount := len(base64Data)
-	if charCount > 650 {
-		return 4096
+// unknownEncryptedAlgo is reported for a key whose algorithm is itself encrypted.
+const unknownEncryptedAlgo = "Unknown (encrypted)"
+
+// privateKeyEncrypted reports whether a private-key block is protected by a passphrase.
+func privateKeyEncrypted(block *pem.Block) bool {
+	if block.Type == "OPENSSH PRIVATE KEY" {
+		_, _, encrypted, _ := opensshKeyFacts(block.Bytes)
+		return encrypted
 	}
-	if charCount > 340 {
-		return 2048
+	return block.Type == "ENCRYPTED PRIVATE KEY" || strings.Contains(block.Headers["Proc-Type"], "ENCRYPTED")
+}
+
+// keyLabel names a key for display. Only families that come in several sizes under one
+// name get a size suffix.
+func keyLabel(algorithm string, keySize int) string {
+	switch algorithm {
+	case "RSA", "DSA", "DH", "ECDSA":
+		if keySize > 0 {
+			return fmt.Sprintf("%s-%d", algorithm, keySize)
+		}
 	}
-	return 1024
+	return algorithm
+}
+
+// classicalRisk rates a quantum-vulnerable key. The 2048-bit minimum applies to
+// RSA/DSA/DH moduli only; a 384-bit elliptic curve key is not weak.
+func classicalRisk(algorithm string, keySize int) string {
+	switch algorithm {
+	case "RSA", "DSA", "DH":
+		if keySize > 0 && keySize < 2048 {
+			return "critical"
+		}
+	}
+	return "high"
+}
+
+// certNotes returns what an operator should know about a certificate beyond its quantum
+// risk: its validity, and a classical signature over a post-quantum key.
+func certNotes(cert *x509.Certificate, algorithm string, now time.Time) string {
+	notes := ""
+	if !algoIsQuantumVulnerable(algorithm) && algoIsQuantumVulnerable(publicKeyOIDNames[signatureOID(cert.Raw)]) {
+		notes += " NOTE: the public key is post-quantum, but the certificate is signed with a classical algorithm."
+	}
+	left := cert.NotAfter.Sub(now)
+	switch {
+	case left < 0:
+		notes += fmt.Sprintf(" NOTE: EXPIRED on %s.", cert.NotAfter.Format("2006-01-02"))
+	case now.Before(cert.NotBefore):
+		notes += fmt.Sprintf(" NOTE: not valid until %s.", cert.NotBefore.Format("2006-01-02"))
+	case left <= 30*24*time.Hour:
+		days, unit := int(math.Ceil(left.Hours()/24)), "days"
+		if days <= 1 {
+			days, unit = 1, "day"
+		}
+		notes += fmt.Sprintf(" NOTE: expires in %d %s (%s).", days, unit, cert.NotAfter.Format("2006-01-02"))
+	}
+	return notes
+}
+
+// postQuantumRecommendation replaces the migration plan for keys that need none.
+const postQuantumRecommendation = "No migration needed: this key already uses a NIST post-quantum algorithm. Keep it monitored, and keep private keys in protected storage."
+
+// unparseablePEM reports a PEM file or block that could not be read. It states no
+// algorithm and is not counted as vulnerable, but is listed so it is not silently missed.
+func unparseablePEM(pemString, assetType, label, path, what string) AuditResult {
+	if strings.Contains(pemString, "-----BEGIN PGP PRIVATE KEY") || strings.Contains(pemString, "-----BEGIN PGP PUBLIC KEY") {
+		return keystoreFinding("OpenPGP key", "OpenPGP (RSA/ECC keys)", label, path,
+			"An armored OpenPGP key was found; OpenPGP keys are typically RSA or ECC and quantum-vulnerable.")
+	}
+	return AuditResult{
+		ID:             generateID(),
+		Type:           assetType,
+		Name:           label,
+		Path:           path,
+		Algorithm:      "Unknown",
+		RiskLevel:      "low",
+		Status:         "Needs Review",
+		QuantumThreat:  "Not assessed",
+		Description:    fmt.Sprintf("Unparseable %s: the content is damaged or in a format QuarkShield does not read, so no algorithm was determined.", what),
+		Recommendation: "Check whether the file is damaged or a placeholder. If it holds real key material, inspect it with OpenSSL.",
+		Explainer:      "Listed so the file is not silently missed. It is not evidence of a vulnerable key.",
+	}
 }
 
 // AuditSSHKey audits public SSH key strings
@@ -163,14 +247,12 @@ func AuditSSHKey(keyString string, label string, path string) AuditResult {
 	switch keyType {
 	case "ssh-rsa":
 		algorithm = "RSA"
-		keySize = estimateRsaKeySize(base64Data)
-		isVulnerable = true
-		if keySize < 2048 {
-			riskLevel = "critical"
-		} else {
-			riskLevel = "high"
+		if blob, err := base64.StdEncoding.DecodeString(base64Data); err == nil {
+			_, keySize, _ = sshBlobFacts(blob)
 		}
-		description = fmt.Sprintf("Vulnerable SSH public key utilizing the RSA-%d algorithm.", keySize)
+		isVulnerable = true
+		riskLevel = classicalRisk(algorithm, keySize)
+		description = fmt.Sprintf("Vulnerable SSH public key utilizing the %s algorithm.", keyLabel(algorithm, keySize))
 		explainer = "RSA depends on prime factorization. Shor's algorithm running on a quantum computer solves integer factorization in cubic time, breaking RSA of any bit strength."
 		// SSH keys are authentication (signature) keys → FIPS 204 (ML-DSA). SP 800-208 is the
 		// LMS/XMSS stateful hash-based-signature standard and does not apply to SSH auth keys.
@@ -182,7 +264,7 @@ func AuditSSHKey(keyString string, label string, path string) AuditResult {
 
 	case "ssh-dss":
 		algorithm = "DSA"
-		keySize = 1024
+		keySize = 1024 // the only size ssh-dss allows
 		isVulnerable = true
 		riskLevel = "critical"
 		description = "Legacy SSH public key using the insecure DSA algorithm."
@@ -284,33 +366,26 @@ func AuditSSHKey(keyString string, label string, path string) AuditResult {
 func AuditPEMCertificate(pemString string, label string, path string) AuditResult {
 	block, _ := pem.Decode([]byte(pemString))
 	if block == nil {
-		return AuditResult{
-			ID:             generateID(),
-			Type:           "certificate",
-			Name:           label,
-			Path:           path,
-			Algorithm:      "Unknown",
-			IsVulnerable:   true,
-			RiskLevel:      "critical",
-			Status:         "Quantum Vulnerable",
-			QuantumThreat:  "Malformed Encoding",
-			Description:    "Failed to decode PEM certificate body. Check headers.",
-			Recommendation: "Verify PEM syntax includes '-----BEGIN CERTIFICATE-----'.",
-			Explainer:      "Malformed file encoding.",
-		}
+		return unparseablePEM(pemString, "certificate", label, path, "PEM file")
 	}
 
 	assetType := "certificate"
-	if strings.Contains(block.Type, "PRIVATE KEY") {
+	switch {
+	case strings.Contains(block.Type, "PRIVATE KEY"):
 		assetType = "private_key"
+	case strings.HasSuffix(block.Type, "CERTIFICATE REQUEST"):
+		assetType = "certificate_request"
+	case strings.HasSuffix(block.Type, "PUBLIC KEY"):
+		assetType = "public_key"
+	case strings.HasSuffix(block.Type, "DH PARAMETERS"):
+		assetType = "algorithm"
 	}
 
-	algorithm := "RSA"
-	keySize := 2048
-	isVulnerable := true
-	riskLevel := "high"
+	algorithm := ""
+	keySize := 0
 	description := ""
-	explainer := ""
+	explainer := "Asymmetric algorithm breakable via Shor's algorithm."
+	notes := ""
 	// Default when KeyUsage triage below sets neither flag: a certificate is a signed object,
 	// so the PQC target is FIPS 204 (ML-DSA). (SP 800-208 = LMS/XMSS, not applicable.)
 	complianceViolations := []string{"CNSA 2.0", "NIST FIPS 204 (ML-DSA)", "EO 14028"}
@@ -320,10 +395,19 @@ func AuditPEMCertificate(pemString string, label string, path string) AuditResul
 	isSignature := false
 	var certDetail *CertDetail
 
-	// Native x509 certificate parsing
-	if block.Type == "CERTIFICATE" {
-		cert, err := x509.ParseCertificate(block.Bytes)
-		if err == nil {
+	parsed := false
+	switch assetType {
+	case "certificate":
+		// "TRUSTED CERTIFICATE" blocks carry OpenSSL trust settings after the certificate.
+		der := block.Bytes
+		var first asn1.RawValue
+		if _, err := asn1.Unmarshal(der, &first); err == nil {
+			der = first.FullBytes
+		}
+		funcTag := "General TLS Certificate"
+		if cert, err := x509.ParseCertificate(der); err == nil {
+			parsed = true
+			algorithm, keySize = publicKeyFacts(cert)
 			certDetail = inventoryDetail(cert, path)
 			isKeyEstablishment = cert.KeyUsage&(x509.KeyUsageKeyEncipherment|x509.KeyUsageDataEncipherment|x509.KeyUsageKeyAgreement) != 0
 			isSignature = cert.KeyUsage&(x509.KeyUsageDigitalSignature|x509.KeyUsageCertSign|x509.KeyUsageCRLSign) != 0
@@ -337,29 +421,13 @@ func AuditPEMCertificate(pemString string, label string, path string) AuditResul
 				}
 			}
 
-			// Extract parameters natively
-			switch cert.PublicKeyAlgorithm {
-			case x509.RSA:
-				algorithm = "RSA"
-				if rsaKey, ok := cert.PublicKey.(*rsa.PublicKey); ok && rsaKey != nil && rsaKey.N != nil {
-					keySize = rsaKey.N.BitLen()
-				}
-				if keySize < 2048 {
-					riskLevel = "critical"
-				}
+			switch algorithm {
+			case "RSA":
 				explainer = "RSA prime factorization is solved in polynomial time by Shor's Algorithm."
-			case x509.ECDSA:
-				algorithm = "ECDSA"
-				keySize = 256
-				if ecdsaKey, ok := cert.PublicKey.(*ecdsa.PublicKey); ok && ecdsaKey != nil && ecdsaKey.Params() != nil {
-					keySize = ecdsaKey.Params().BitSize
-				}
+			case "ECDSA":
 				explainer = "Elliptic curve discrete log problem is solved by Shor's Algorithm faster than RSA."
-			default:
-				algorithm = cert.PublicKeyAlgorithm.String()
 			}
 
-			funcTag := "General TLS Certificate"
 			if isKeyEstablishment && !isSignature {
 				funcTag = "Key Establishment / Encryption"
 				quantumThreat = "Harvest Now, Decrypt Later (HNDL) & Shor's Algorithm"
@@ -377,66 +445,70 @@ func AuditPEMCertificate(pemString string, label string, path string) AuditResul
 				complianceViolations = []string{"CNSA 2.0", "NIST FIPS 203 (ML-KEM)", "NIST FIPS 204 (ML-DSA)"}
 			}
 
-			description = fmt.Sprintf("Quantum-vulnerable [%s] utilizing %s-%d.", funcTag, algorithm, keySize)
-		}
-	}
-
-	if description == "" {
-		// Parse the private key for its true algorithm and size (SC-08). Only if
-		// parsing fails (e.g. an encrypted or OpenSSH-format key) do we fall back
-		// to a length-based estimate.
-		if pkAlgo, pkSize, ok := parsePrivateKeyDetails(block); ok {
-			algorithm = pkAlgo
-			keySize = pkSize
-			if algorithm == "RSA" && keySize < 2048 {
-				riskLevel = "critical"
-			}
-			description = fmt.Sprintf("Quantum-vulnerable %s-%d %s.", algorithm, keySize, strings.ToLower(block.Type))
-			explainer = "Private key parsed directly. Shor's Algorithm defeats RSA/ECC asymmetric keys; plaintext keys on disk are also a credential-harvesting risk."
+			notes = certNotes(cert, algorithm, time.Now())
 		} else {
-			// Heuristic fallback for unparseable/encrypted/OpenSSH keys.
-			base64Len := len(block.Bytes)
-			if strings.Contains(block.Type, "RSA") || base64Len > 400 {
-				algorithm = "RSA"
-				if base64Len > 800 {
-					keySize = 4096
-				} else if base64Len > 250 {
-					keySize = 2048
-				} else {
-					keySize = 1024
-				}
-				if keySize < 2048 {
-					riskLevel = "critical"
-				}
-				description = fmt.Sprintf("Quantum-vulnerable RSA (estimated %d-bit) %s file.", keySize, strings.ToLower(block.Type))
-				explainer = "Shor's Algorithm factoring prime moduli. Plaintext private keys on disk also vulnerable to credential harvesting."
+			algorithm, keySize, parsed = spkiFacts(certificateSPKI(der))
+		}
+		description = fmt.Sprintf("[%s] utilizing %s.", funcTag, keyLabel(algorithm, keySize))
+	case "private_key":
+		algorithm, keySize, parsed = parsePrivateKeyDetails(block)
+		description = fmt.Sprintf("%s %s.", keyLabel(algorithm, keySize), strings.ToLower(block.Type))
+		explainer = "Private key parsed directly. Shor's Algorithm defeats RSA/ECC asymmetric keys; plaintext keys on disk are also a credential-harvesting risk."
+		if privateKeyEncrypted(block) {
+			explainer = "The key is protected by a passphrase, which does not change its quantum risk: Shor's Algorithm defeats RSA/ECC asymmetric keys."
+			if keySize > 0 || !algoIsQuantumVulnerable(algorithm) {
+				description = fmt.Sprintf("%s %s (encrypted).", keyLabel(algorithm, keySize), strings.ToLower(block.Type))
 			} else {
-				algorithm = "ECDSA / ECDH"
-				keySize = 256
-				description = fmt.Sprintf("Quantum-vulnerable Elliptic Curve %s file.", strings.ToLower(block.Type))
-				explainer = "Discrete logarithm solved in polynomial time via Shor's Algorithm."
+				description = fmt.Sprintf("%s %s (encrypted — size not determinable).", algorithm, strings.ToLower(block.Type))
 			}
 		}
+	case "certificate_request":
+		algorithm, keySize, parsed = spkiFacts(requestSPKI(block.Bytes))
+		description = fmt.Sprintf("certificate request (CSR) for a %s key.", keyLabel(algorithm, keySize))
+	case "public_key":
+		if block.Type == "RSA PUBLIC KEY" {
+			algorithm, keySize = "RSA", modulusBits(block.Bytes)
+			parsed = keySize > 0
+		} else {
+			algorithm, keySize, parsed = spkiFacts(block.Bytes)
+		}
+		description = fmt.Sprintf("%s public key.", keyLabel(algorithm, keySize))
+	case "algorithm":
+		algorithm, keySize = "DH", modulusBits(block.Bytes)
+		parsed = keySize > 0
+		description = fmt.Sprintf("%s key exchange parameters.", keyLabel(algorithm, keySize))
+		complianceViolations = []string{"CNSA 2.0", "NIST FIPS 203 (ML-KEM)", "EO 14028"}
+	}
+	if !parsed {
+		return unparseablePEM(pemString, assetType, label, path, strings.ToLower(block.Type)+" block")
 	}
 
-	// Recompute vulnerability from the ACTUAL parsed algorithm instead of leaving
-	// the hardcoded `true` — otherwise a post-quantum certificate (ML-DSA/Kyber/…)
-	// supplied as PEM would be falsely reported as "Quantum Vulnerable" and handed
-	// a migration recommendation. (The DER path already did this correctly.)
-	isVulnerable = algoIsQuantumVulnerable(algorithm)
-	if !isVulnerable {
+	// Decide from the ACTUAL parsed algorithm — otherwise a post-quantum key or
+	// certificate (ML-DSA/ML-KEM/…) would be falsely reported as "Quantum Vulnerable"
+	// and handed a migration recommendation.
+	isVulnerable := algoIsQuantumVulnerable(algorithm)
+	riskLevel := classicalRisk(algorithm, keySize)
+	status := "Quantum Vulnerable"
+	if isVulnerable {
+		description = "Quantum-vulnerable " + description
+	} else {
+		description = "Post-quantum " + description
 		quantumThreat = "Post-Quantum Secure"
 		riskLevel = "secure"
+		status = "Post-Quantum Secure"
 		explainer = "Post-quantum algorithm (NIST FIPS 203/204/205) — resistant to Shor's and Grover's algorithms."
 		complianceViolations = nil
 	}
-
-	status := "Quantum Vulnerable"
-	if !isVulnerable {
-		status = "Post-Quantum Secure"
+	if algorithm == unknownEncryptedAlgo {
+		status = "Needs Review"
+		description = "Encrypted private key — algorithm and size not determinable without the passphrase. Treated as quantum-vulnerable pending review."
 	}
+	description += notes
 
 	plan := GenerateRemediationWithUsage(assetType, algorithm, keySize, label, description, path, isKeyEstablishment, isSignature)
+	if !isVulnerable {
+		plan = RemediationPlan{Recommendation: postQuantumRecommendation}
+	}
 
 	return AuditResult{
 		ID:                   generateID(),
@@ -504,6 +576,7 @@ func certStatus(vuln bool) string {
 // classified instead of only their first block.
 func AuditPEMBundle(content string, fileName string, path string) []AuditResult {
 	var results []AuditResult
+	parametersOnly := false
 	rest := []byte(content)
 	for {
 		var block *pem.Block
@@ -511,12 +584,16 @@ func AuditPEMBundle(content string, fileName string, path string) []AuditResult 
 		if block == nil {
 			break
 		}
+		if block.Type == "EC PARAMETERS" || block.Type == "DSA PARAMETERS" {
+			parametersOnly = true // written ahead of a key by OpenSSL; not a key itself
+			continue
+		}
 		results = append(results, AuditPEMCertificate(string(pem.EncodeToMemory(block)), fileName, path))
 		if len(rest) == 0 {
 			break
 		}
 	}
-	if len(results) == 0 {
+	if len(results) == 0 && !parametersOnly {
 		results = append(results, AuditPEMCertificate(content, fileName, path))
 	}
 	return results
@@ -715,7 +792,7 @@ func cdxAssetType(t string) string {
 	switch strings.ToLower(t) {
 	case "certificate", "ca_root":
 		return "certificate"
-	case "private_key", "public_key", "ssh_key", "key":
+	case "private_key", "public_key", "ssh_key", "key", "certificate_request":
 		return "related-crypto-material"
 	case "network_probe", "protocol", "config":
 		return "protocol"
@@ -779,6 +856,7 @@ type CycloneDXCBOM struct {
 // GenerateCycloneDXCBOM produces a standardized CycloneDX 1.6 Cryptographic Bill of Materials
 func GenerateCycloneDXCBOM(assets []AuditResult, hostname string, osName string) ([]byte, error) {
 	cbom := CycloneDXCBOM{
+		Components:   []CBOMComponent{}, // the schema requires an array, never null
 		BomFormat:    "CycloneDX",
 		SpecVersion:  "1.6",
 		SerialNumber: fmt.Sprintf("urn:uuid:quarkshield-cbom-%s-%d", generateID(), time.Now().Unix()),
@@ -790,7 +868,7 @@ func GenerateCycloneDXCBOM(assets []AuditResult, hostname string, osName string)
 
 	for _, a := range assets {
 		qLevel := 0
-		if !a.IsVulnerable {
+		if !a.IsVulnerable && a.Status != "Needs Review" {
 			qLevel = 3
 		}
 
@@ -832,28 +910,9 @@ func GenerateCycloneDXCBOM(assets []AuditResult, hostname string, osName string)
 
 // AuditDERCertificate audits binary DER encoded certificates (.cer, .crt, .der)
 func AuditDERCertificate(cert *x509.Certificate, fileName string, path string) AuditResult {
-	algorithm := "RSA"
-	keySize := 2048
-	switch cert.PublicKeyAlgorithm {
-	case x509.RSA:
-		algorithm = "RSA"
-		if rsaKey, ok := cert.PublicKey.(*rsa.PublicKey); ok && rsaKey != nil && rsaKey.N != nil {
-			keySize = rsaKey.N.BitLen()
-		}
-	case x509.ECDSA:
-		algorithm = "ECDSA"
-		keySize = 256
-		if ecdsaKey, ok := cert.PublicKey.(*ecdsa.PublicKey); ok && ecdsaKey != nil && ecdsaKey.Params() != nil {
-			keySize = ecdsaKey.Params().BitSize
-		}
-	default:
-		algorithm = cert.PublicKeyAlgorithm.String()
-	}
-
-	riskLevel := "high"
-	if keySize < 2048 {
-		riskLevel = "critical"
-	}
+	algorithm, keySize := publicKeyFacts(cert)
+	isVulnerable := algoIsQuantumVulnerable(algorithm)
+	riskLevel := classicalRisk(algorithm, keySize)
 
 	subj := cert.Subject.CommonName
 	if subj == "" {
@@ -898,20 +957,33 @@ func AuditDERCertificate(cert *x509.Certificate, fileName string, path string) A
 		complianceViolations = []string{"CNSA 2.0", "NIST FIPS 203 (ML-KEM)", "NIST FIPS 204 (ML-DSA)"}
 	}
 
+	if !isVulnerable {
+		quantumThreat = "Post-Quantum Secure"
+		riskLevel = "secure"
+		explainer = "Post-quantum algorithm (NIST FIPS 203/204/205) — resistant to Shor's and Grover's algorithms."
+		complianceViolations = nil
+	}
+
 	desc := fmt.Sprintf("X.509 DER Certificate [%s] at %s. Subject: %s. Expiry: %s", funcTag, path, subj, cert.NotAfter.Format("2006-01-02"))
+	if notes := certNotes(cert, algorithm, time.Now()); notes != "" {
+		desc += "." + notes // the server reads the expiry date up to the full stop
+	}
 	plan := GenerateRemediationWithUsage("certificate", algorithm, keySize, fileName, desc, path, isKeyEstablishment, isSignature)
+	if !isVulnerable {
+		plan = RemediationPlan{Recommendation: postQuantumRecommendation}
+	}
 
 	return AuditResult{
 		ID:                   generateID(),
 		Type:                 "certificate",
-		Name:                 fmt.Sprintf("%s (%s-%d)", fileName, algorithm, keySize),
+		Name:                 fmt.Sprintf("%s (%s)", fileName, keyLabel(algorithm, keySize)),
 		Path:                 path,
-		Algorithm:            fmt.Sprintf("%s-%d", algorithm, keySize),
+		Algorithm:            keyLabel(algorithm, keySize),
 		KeySize:              keySize,
 		QuantumThreat:        quantumThreat,
-		IsVulnerable:         algoIsQuantumVulnerable(algorithm),
+		IsVulnerable:         isVulnerable,
 		RiskLevel:            riskLevel,
-		Status:               certStatus(algoIsQuantumVulnerable(algorithm)),
+		Status:               certStatus(isVulnerable),
 		Description:          desc,
 		Recommendation:       plan.Recommendation,
 		RemediationSteps:     plan.Steps,
