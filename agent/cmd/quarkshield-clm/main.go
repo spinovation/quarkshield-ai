@@ -3,9 +3,10 @@
 // dedicated host that talks to certificate authorities (role "runner").
 //
 // This build creates the device key, enrolls the device, fetches and checks the grants
-// that name it, and carries out the first two steps of a renewal: the helper creates
-// the certificate key and signing request, and the runner orders the certificate.
-// Installing and verifying the certificate are not built yet: run hands those steps back.
+// that name it, and carries out a renewal: the helper creates the certificate key and
+// signing request, the runner orders the certificate, and the helper installs it,
+// reloads the web server, checks what the server presents, and puts the old
+// certificate back if that check fails.
 //
 // The device trusts one thing: the approver's public key, given to it at enrollment.
 // Every grant is checked against that key here, on the device. Nothing the QuarkShield
@@ -20,10 +21,16 @@
 //	quarkshield-clm sync-grants --dir /etc/quarkshield-clm
 //	quarkshield-clm next-job    --dir /etc/quarkshield-clm
 //	quarkshield-clm run         --dir /etc/quarkshield-clm [--once] [--interval 60s]
+//	quarkshield-clm adopt       --dir /etc/quarkshield-clm --binding <binding id> \
+//	                            --cert fullchain.pem --key privkey.pem
+//
+// adopt takes the certificate and key a service uses today in as the first version, so
+// the service can be pointed at certs/<binding>/current/ before the first renewal.
 //
 // next-job fetches one job, checks it and hands it back. run fetches jobs and carries
 // them out, until stopped. A runner reads its CA and DNS settings from runner.json in
-// the directory.
+// the directory. A helper uses built-in commands to test and reload Nginx or Apache;
+// helper.json in the directory can name other commands.
 //
 // Set QUARKSHIELD_DISABLE_CLM=1, or create a file named clm.disabled in the directory,
 // to stop this program from doing anything.
@@ -196,14 +203,37 @@ func runOne(dir string, s *state, key ed25519.PrivateKey, approver ed25519.Publi
 		fmt.Printf("done     job %s: certificate issued, valid until %s, fingerprint %s\n", job.JobID, issued.Leaf.NotAfter.UTC().Format("2006-01-02"), issued.FingerprintSHA256)
 		return true, report(client, job, map[string]any{"outcome": "done", "certificate_pem": issued.ChainPEM})
 	}
-	fmt.Printf("waiting  job %s: this build cannot carry out step %s yet. Handing the job back.\n", job.JobID, job.Step)
-	// Reported as "nothing handled", so the loop waits before it asks again.
-	return false, report(client, job, map[string]any{"outcome": "released"})
+	// The host steps. The helper says what happened; it never leaves a switch half done.
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
+	defer cancel()
+	var out clm.Outcome
+	switch job.Step {
+	case "DEPLOY":
+		out = clm.Deploy(ctx, dir, job, g, leased.Data.CertificatePEM, clm.InstallOptions{})
+	case "VERIFY":
+		out = clm.Verify(ctx, dir, job, g, clm.InstallOptions{})
+	case "CLEANUP":
+		out = clm.Cleanup(dir, job, clm.InstallOptions{})
+	default:
+		fmt.Printf("waiting  job %s: this build cannot carry out step %s. Handing the job back.\n", job.JobID, job.Step)
+		// Reported as "nothing handled", so the loop waits before it asks again.
+		return false, report(client, job, map[string]any{"outcome": "released"})
+	}
+	if out.Result == "done" {
+		what := map[string]string{"DEPLOY": "certificate installed and the service reloaded", "VERIFY": "the service presents the new certificate", "CLEANUP": "old files removed, job closed"}[job.Step]
+		if g.Target.Action == "none" && job.Step != "CLEANUP" {
+			what = map[string]string{"DEPLOY": "certificate files written; this binding has no reload action", "VERIFY": "certificate files are in place; the service was not checked, because this binding has no reload action"}[job.Step]
+		}
+		fmt.Printf("done     job %s (%s): %s, fingerprint %s\n", job.JobID, job.Step, what, out.Fingerprint)
+		return true, report(client, job, map[string]any{"outcome": "done", "fingerprint_sha256": out.Fingerprint})
+	}
+	fmt.Printf("%-8s job %s (%s): %s\n", out.Result, job.JobID, job.Step, out.Message)
+	return true, report(client, job, map[string]any{"outcome": out.Result, "error_code": out.Code, "message": out.Message})
 }
 
 func main() {
 	if len(os.Args) < 2 {
-		die("a command is required: keygen, enroll, status, sync-grants, next-job, run")
+		die("a command is required: keygen, enroll, status, sync-grants, next-job, run, adopt")
 	}
 	fs := flag.NewFlagSet(os.Args[1], flag.ExitOnError)
 	dir := fs.String("dir", "/etc/quarkshield-clm", "directory for the device key and state")
@@ -212,6 +242,9 @@ func main() {
 	enrollment := fs.String("enrollment", "", "enrollment file signed by the approver")
 	approverKey := fs.String("approver-key", "", "the approver's base64 public key, from quarkshield-approver pubkey")
 	once := fs.Bool("once", false, "run: handle at most one job, then stop")
+	bindingID := fs.String("binding", "", "adopt: the binding the certificate belongs to")
+	certFile := fs.String("cert", "", "adopt: the certificate chain the service uses today, PEM, the service's certificate first")
+	keyFile := fs.String("key", "", "adopt: that certificate's private key, PEM")
 	interval := fs.Duration("interval", time.Minute, "run: how long to wait when no job is waiting")
 	_ = fs.Parse(os.Args[2:])
 
@@ -399,6 +432,35 @@ func main() {
 			die("%v", err)
 		}
 
+	case "adopt":
+		s := loadState(*dir)
+		if s.Role != "helper" {
+			die("adopt is for a helper; this device is a %s", s.Role)
+		}
+		if _, ok := s.Grants[*bindingID]; !ok {
+			die("this device has no grant for binding %q; run sync-grants first", *bindingID)
+		}
+		if *certFile == "" || *keyFile == "" {
+			die("--cert and --key are required")
+		}
+		chain, err := os.ReadFile(*certFile)
+		if err != nil {
+			die("%v", err)
+		}
+		keyPEM, err := os.ReadFile(*keyFile)
+		if err != nil {
+			die("%v", err)
+		}
+		current, err := clm.Adopt(*dir, *bindingID, chain, keyPEM, time.Now())
+		if err != nil {
+			die("%v", err)
+		}
+		fmt.Printf("Adopted. The certificate and key are copied to version 0001.\n\n")
+		fmt.Printf("Point the service at these two files, then test and reload it yourself once:\n")
+		fmt.Printf("  certificate: %s\n", filepath.Join(current, "fullchain.pem"))
+		fmt.Printf("  key:         %s\n", filepath.Join(current, "privkey.pem"))
+		fmt.Printf("\nThe original files were not changed.\n")
+
 	case "run":
 		if *interval < 5*time.Second {
 			die("--interval must be at least 5s")
@@ -416,6 +478,11 @@ func main() {
 		for {
 			// Grants are read again each round, so a sync-grants in another process is seen.
 			s = loadState(*dir)
+			if s.Role == "helper" {
+				for binding := range s.Grants {
+					_ = clm.PruneVersions(*dir, binding, time.Now())
+				}
+			}
 			handled, err := runOne(*dir, s, key, approver, client)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "quarkshield-clm: %v\n", err)
