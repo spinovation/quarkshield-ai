@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import ClmLicenseCell, { ClmLicenseView, ClmPlanDefaults } from './ClmLicenseCell';
+import { ClmLicenseToggle, ClmLicenseDetailsButton, ClmLicenseDialog, ClmLicenseView, ClmPlanDefaults } from './ClmLicenseCell';
 import { 
   Activity, 
   Users, 
@@ -456,6 +456,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
   // Certificate automation (CLM) licenses, by lowercase tenant name.
   const [clmLicenses, setClmLicenses] = useState<Record<string, ClmLicenseView>>({});
   const [clmDefaults, setClmDefaults] = useState<ClmPlanDefaults | undefined>(undefined);
+  // The client whose license details are open, and the button to return focus to.
+  const [clmDialogTenant, setClmDialogTenant] = useState<string | null>(null);
+  const clmDialogOpener = useRef<HTMLElement | null>(null);
+  const openClmDialog = (tenant: string) => { clmDialogOpener.current = document.activeElement as HTMLElement | null; setClmDialogTenant(tenant); };
+  const closeClmDialog = () => { setClmDialogTenant(null); clmDialogOpener.current?.focus(); };
   const fetchClmLicenses = async () => {
     try {
       const token = sessionStorage.getItem('quarkshield_token') || localStorage.getItem('quarkshield_token');
@@ -5350,17 +5355,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                           </td>
                           <td style={{ padding: '0.75rem', textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
                             {orgClient ? (
-                              <ClmLicenseCell
+                              <ClmLicenseToggle
                                 tenantName={orgClient.name}
                                 license={clmLicenses[orgClient.name.toLowerCase()]}
-                                defaults={clmDefaults}
                                 onChanged={(l) => setClmLicenses(prev => ({ ...prev, [l.tenant.toLowerCase()]: l }))}
+                                onNeedDetails={() => openClmDialog(orgClient.name)}
                               />
                             ) : (
                               <span title="This license group has no client record" style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>No client record</span>
                             )}
                           </td>
                           <td style={{ padding: '0.75rem', textAlign: 'right' }}>
+                            <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.35rem' }}>
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -5392,6 +5398,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                                 </>
                               )}
                             </button>
+                            {orgClient && (
+                              <ClmLicenseDetailsButton
+                                license={clmLicenses[orgClient.name.toLowerCase()]}
+                                onOpen={() => openClmDialog(orgClient.name)}
+                              />
+                            )}
+                            </div>
                           </td>
                         </tr>
 
@@ -7502,6 +7515,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
         </div>
       )}
 
+      {clmDialogTenant && (
+        <ClmLicenseDialog
+          tenantName={clmDialogTenant}
+          license={clmLicenses[clmDialogTenant.toLowerCase()]}
+          defaults={clmDefaults}
+          onChanged={(l) => setClmLicenses(prev => ({ ...prev, [l.tenant.toLowerCase()]: l }))}
+          onClose={closeClmDialog}
+        />
+      )}
       {/* QSG posture token — shown exactly once after minting. */}
       {qsgTokenModal && (
         <div

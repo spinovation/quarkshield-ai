@@ -71,16 +71,18 @@ Bindings cannot be deleted yet, so a binding counts against the license for good
 
 ### In the console
 
-1. Sign in as a platform administrator and open the **License Panel**.
-2. Find the customer's row. The **Cert Automation** column shows **Not licensed**.
-3. Select it. Choose the plan, check the numbers and the end date, add a note, and select **Grant license**.
-4. The column now shows **Active · Pilot**, the bindings in use and the end date.
+1. Sign in as a platform administrator and open **Admin & License Panel**, then **License Management**.
+2. Find the customer's row in **Active & Registered Licenses**. The **Cert Automation** column, next to **QSG**, shows **Disabled**.
+3. Select **Disabled**. It changes to **Enabled**. The customer now has a pilot license with the usual values (5 bindings, 6 devices, 90 days).
+4. To see or change the plan, the limits, the end date or the note, select **Cert Automation details** under **Actions** in the same row. The button also shows the plan, the bindings in use and the end date.
 
-To change a license, open the same dialog, edit the values and select **Save changes**.
+To switch certificate automation off, select **Enabled**. It changes to **Disabled**. This suspends the license; nothing is deleted. Select it again to switch it back on with the same plan, limits and end date.
 
-To stop a license, open the dialog, type a reason and select **Suspend license** or **Withdraw license**. A suspended license can be resumed. A withdrawn license comes back only by saving the dialog again, which grants it anew.
+The switch records "Disabled in the License Panel" or "Enabled in the License Panel" as the reason in the customer's audit log. To record your own reason, or to withdraw a license for good, use **Cert Automation details**.
 
-A license row with no client record shows **No client record**. Create the client first.
+When a license has ended or was withdrawn, the column shows **Disabled** with **License ended** or **License withdrawn** under it. Selecting it opens the details, because a new end date is needed.
+
+A row with no client record shows **No client record**. Create the client first.
 
 ### With the API
 
@@ -338,7 +340,7 @@ On a local server with a throwaway database, with the real `quarkshield-approver
 
 Not tested:
 
-- The license dialog in a browser. It passes the type check; nobody has clicked through it.
+- The switch and the details dialog were clicked through on a local server only, not on production.
 - Either tool on a real Windows or Linux host.
 - Any of this on the production server. The license table is created on the next deploy.
 

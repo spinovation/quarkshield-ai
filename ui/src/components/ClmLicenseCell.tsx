@@ -1,10 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 /**
- * The CLM license of one client, in the platform admin's license table: a status button
- * and the dialog that grants, changes, suspends, resumes or withdraws it.
+ * The CLM license of one client, in the platform admin's license table.
  *
- * The server decides everything. This only sends what the administrator typed.
+ * ClmLicenseToggle: the Enabled / Disabled switch in the Cert Automation column.
+ * ClmLicenseDetailsButton: the button under Actions that opens the details.
+ * ClmLicenseDialog: plan, limits, end date, and suspend, resume or withdraw.
+ *
+ * The server decides everything. This only sends what the administrator chose.
  */
 
 export interface ClmLicenseView {
@@ -28,7 +31,7 @@ const FALLBACK_DEFAULTS: ClmPlanDefaults = {
 };
 
 const STATE_LABEL: Record<ClmLicenseView['state'], string> = {
-  none: 'Not licensed', active: 'Active', expired: 'Ended', suspended: 'Suspended', revoked: 'Withdrawn',
+  none: 'Not licensed', active: 'Enabled', expired: 'Ended', suspended: 'Disabled', revoked: 'Withdrawn',
 };
 const STATE_COLOR: Record<ClmLicenseView['state'], string> = {
   none: 'var(--text-muted)', active: '#4ade80', expired: '#fbbf24', suspended: '#fbbf24', revoked: '#f87171',
@@ -52,51 +55,144 @@ const btn = (color: string, busy: boolean): React.CSSProperties => ({
   padding: '0.4rem 0.9rem', fontSize: '0.8rem', fontWeight: 600, cursor: busy ? 'wait' : 'pointer',
 });
 
-interface Props {
+const clmUrl = (tenantName: string) => `/api/admin/clients/${encodeURIComponent(tenantName)}/clm-license`;
+
+const post = async (url: string, method: string, body: unknown): Promise<{ ok: boolean; data: any; status: number }> => {
+  const res = await fetch(url, { method, headers: authHeaders(), body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, data, status: res.status };
+};
+
+interface ToggleProps {
+  tenantName: string;
+  license?: ClmLicenseView;
+  onChanged: (l: ClmLicenseView) => void;
+  /** Called when one click is not enough: the license ended or was withdrawn. */
+  onNeedDetails: () => void;
+}
+
+/**
+ * Enabled / Disabled, like the Threat Model and QSG switches.
+ * Enabling a client that never had a license grants a pilot license with the usual
+ * values. Disabling suspends the license; enabling again resumes it unchanged.
+ */
+export const ClmLicenseToggle: React.FC<ToggleProps> = ({ tenantName, license, onChanged, onNeedDetails }) => {
+  const state = license?.state || 'none';
+  const enabled = state === 'active';
+  const [busy, setBusy] = useState(false);
+
+  const click = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (busy) return;
+    // A license that ended or was withdrawn needs a new end date, so show the details.
+    if (state === 'expired' || state === 'revoked') { onNeedDetails(); return; }
+    setBusy(true);
+    try {
+      const r = enabled
+        ? await post(`${clmUrl(tenantName)}/suspend`, 'POST', { reason: 'Disabled in the License Panel' })
+        : state === 'suspended'
+          ? await post(`${clmUrl(tenantName)}/resume`, 'POST', { reason: 'Enabled in the License Panel' })
+          : await post(clmUrl(tenantName), 'PUT', { plan: 'pilot' });
+      if (r.ok) onChanged(r.data as ClmLicenseView);
+      else alert(r.data?.error || `Certificate automation was not changed (the server answered ${r.status}).`);
+    } catch (err: any) {
+      alert(`Certificate automation was not changed: ${err?.message || 'the server could not be reached'}.`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const note = state === 'expired' ? 'License ended' : state === 'revoked' ? 'License withdrawn' : '';
+  return (
+    <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '0.25rem' }}>
+      <button
+        onClick={click}
+        disabled={busy}
+        title={
+          enabled ? 'Certificate automation is ENABLED for this client. Click to disable.'
+            : state === 'none' ? 'Click to enable certificate automation with a pilot license.'
+            : state === 'suspended' ? 'Certificate automation is disabled. Click to enable it again.'
+            : 'The license ended or was withdrawn. Click to set a new end date.'
+        }
+        style={{
+          background: enabled ? 'rgba(34, 197, 94, 0.15)' : 'rgba(255, 255, 255, 0.05)',
+          border: enabled ? '1px solid rgba(34, 197, 94, 0.4)' : '1px solid var(--border-normal)',
+          color: enabled ? '#4ade80' : 'var(--text-secondary)',
+          borderRadius: '999px', padding: '0.25rem 0.6rem', fontSize: '0.72rem', fontWeight: 600,
+          cursor: busy ? 'wait' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
+        }}
+      >
+        <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: enabled ? '#4ade80' : 'var(--text-muted)' }} />
+        {busy ? '…' : enabled ? 'Enabled' : 'Disabled'}
+      </button>
+      {note && <span style={{ fontSize: '0.66rem', color: STATE_COLOR[state], whiteSpace: 'nowrap' }}>{note}</span>}
+    </div>
+  );
+};
+
+/** Under Actions: opens the license details. Shown for every client, licensed or not. */
+export const ClmLicenseDetailsButton: React.FC<{ license?: ClmLicenseView; onOpen: () => void }> = ({ license, onOpen }) => {
+  const has = !!license && license.state !== 'none';
+  return (
+    <button
+      onClick={(e) => { e.stopPropagation(); onOpen(); }}
+      title="Certificate automation license: plan, limits, end date"
+      style={{
+        background: 'rgba(255, 255, 255, 0.05)', border: '1px solid var(--border-normal)', color: 'var(--text-secondary)',
+        borderRadius: '4px', padding: '0.3rem 0.65rem', fontSize: '0.75rem', fontWeight: 500, cursor: 'pointer',
+        display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.1rem', whiteSpace: 'nowrap',
+      }}
+    >
+      <span>Cert Automation details</span>
+      {has && (
+        <>
+          <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>
+            {license!.plan === 'production' ? 'Production' : 'Pilot'} · {license!.usage ? `${license!.usage.bindings} of ` : ''}{license!.maxBindings} bindings
+          </span>
+          <span style={{ fontSize: '0.66rem', color: license!.state === 'active' ? 'var(--text-muted)' : STATE_COLOR[license!.state] }}>
+            {license!.state === 'active' ? `ends ${dateOnly(license!.expiresAt)}` : STATE_LABEL[license!.state]}
+          </span>
+        </>
+      )}
+    </button>
+  );
+};
+
+interface DialogProps {
   tenantName: string;
   license?: ClmLicenseView;
   defaults?: ClmPlanDefaults;
   onChanged: (l: ClmLicenseView) => void;
+  onClose: () => void;
 }
 
-export const ClmLicenseCell: React.FC<Props> = ({ tenantName, license, defaults, onChanged }) => {
+/** Rendered only while open. The caller returns focus to the button that opened it. */
+export const ClmLicenseDialog: React.FC<DialogProps> = ({ tenantName, license, defaults, onChanged, onClose }) => {
   const d = defaults || FALLBACK_DEFAULTS;
   const state = license?.state || 'none';
   const has = !!license && state !== 'none';
-  const [open, setOpen] = useState(false);
-  const [plan, setPlan] = useState<'pilot' | 'production'>('pilot');
-  const [maxBindings, setMaxBindings] = useState('');
-  const [maxDevices, setMaxDevices] = useState('');
-  const [expiresAt, setExpiresAt] = useState('');
-  const [note, setNote] = useState('');
+  const p0 = license?.plan || 'pilot';
+  const stillRuns = has && !!license!.expiresAt && new Date(license!.expiresAt).getTime() > Date.now();
+  const [plan, setPlan] = useState<'pilot' | 'production'>(p0);
+  const [maxBindings, setMaxBindings] = useState(String(has ? license!.maxBindings : d[p0].maxBindings));
+  const [maxDevices, setMaxDevices] = useState(String(has ? license!.maxDevices : d[p0].maxDevices));
+  const [expiresAt, setExpiresAt] = useState(stillRuns ? dateOnly(license!.expiresAt) : daysFromNow(d[p0].days));
+  const [note, setNote] = useState(license?.note || '');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const openerRef = useRef<HTMLButtonElement>(null);
   const firstRef = useRef<HTMLSelectElement>(null);
-
-  const show = () => {
-    const p = license?.plan || 'pilot';
-    setPlan(p);
-    setMaxBindings(String(has ? license!.maxBindings : d[p].maxBindings));
-    setMaxDevices(String(has ? license!.maxDevices : d[p].maxDevices));
-    const stillRuns = has && license!.expiresAt && new Date(license!.expiresAt).getTime() > Date.now();
-    setExpiresAt(stillRuns ? dateOnly(license!.expiresAt) : daysFromNow(d[p].days));
-    setNote(license?.note || '');
-    setReason('');
-    setError('');
-    setOpen(true);
-  };
-  const close = () => { if (!busy) { setOpen(false); openerRef.current?.focus(); } };
+  const close = () => { if (!busy) onClose(); };
 
   useEffect(() => {
-    if (!open) return;
     firstRef.current?.focus();
+  }, []);
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, busy]);
+  }, [busy]);
 
   // Choosing another plan fills in that plan's usual values; they stay editable.
   const choosePlan = (p: 'pilot' | 'production') => {
@@ -116,8 +212,7 @@ export const ClmLicenseCell: React.FC<Props> = ({ tenantName, license, defaults,
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setError(data?.error || `The server answered ${res.status}.`); return; }
       onChanged(data as ClmLicenseView);
-      setOpen(false);
-      openerRef.current?.focus();
+      onClose();
     } catch (e: any) {
       setError(`The license was not saved: ${e?.message || 'the server could not be reached'}.`);
     } finally {
@@ -125,7 +220,7 @@ export const ClmLicenseCell: React.FC<Props> = ({ tenantName, license, defaults,
     }
   };
 
-  const base = `/api/admin/clients/${encodeURIComponent(tenantName)}/clm-license`;
+  const base = clmUrl(tenantName);
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     const b = Number(maxBindings), dv = Number(maxDevices);
@@ -144,31 +239,6 @@ export const ClmLicenseCell: React.FC<Props> = ({ tenantName, license, defaults,
   const title = `clm-license-title-${tenantName.replace(/[^a-zA-Z0-9]/g, '_')}`;
 
   return (
-    <>
-      <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '0.2rem' }}>
-        <button
-          ref={openerRef}
-          onClick={(e) => { e.stopPropagation(); show(); }}
-          title={has ? 'Change, suspend or withdraw the certificate automation license' : 'Grant a certificate automation license'}
-          style={{
-            background: state === 'active' ? 'rgba(34, 197, 94, 0.15)' : 'rgba(255, 255, 255, 0.05)',
-            border: `1px solid ${state === 'none' ? 'var(--border-normal)' : color}`,
-            color: state === 'none' ? 'var(--text-secondary)' : color,
-            borderRadius: '999px', padding: '0.25rem 0.6rem', fontSize: '0.72rem', fontWeight: 600,
-            cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', whiteSpace: 'nowrap',
-          }}
-        >
-          <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: color }} />
-          {STATE_LABEL[state]}{has && license!.plan ? ` · ${license!.plan === 'pilot' ? 'Pilot' : 'Production'}` : ''}
-        </button>
-        {has && (
-          <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-            {u ? `${u.bindings}/${license!.maxBindings} bindings · ` : ''}ends {dateOnly(license!.expiresAt)}
-          </span>
-        )}
-      </div>
-
-      {open && (
         <div
           onClick={(e) => { e.stopPropagation(); close(); }}
           style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}
@@ -187,7 +257,7 @@ export const ClmLicenseCell: React.FC<Props> = ({ tenantName, license, defaults,
             </h3>
             <p style={{ margin: '0 0 1rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
               {has
-                ? <>Status: <strong style={{ color }}>{STATE_LABEL[state]}</strong>{u ? `. In use: ${u.bindings} bindings, ${u.devices} devices.` : '.'}</>
+                ? <>Status: <strong style={{ color }}>{STATE_LABEL[state]}</strong>{u ? `. In use: ${u.bindings} ${u.bindings === 1 ? 'binding' : 'bindings'}, ${u.devices} ${u.devices === 1 ? 'device' : 'devices'}.` : '.'}</>
                 : 'This client has no license yet. A license lets its administrators set up approver keys, devices and renewals.'}
             </p>
 
@@ -233,25 +303,21 @@ export const ClmLicenseCell: React.FC<Props> = ({ tenantName, license, defaults,
             {has && state !== 'revoked' && (
               <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid var(--border-normal)' }}>
                 <label style={label} htmlFor={`${title}-r`}>
-                  Reason for stopping or resuming (the customer sees it in its audit log)
+                  Reason for disabling, enabling again or withdrawing (the customer sees it in its audit log)
                 </label>
                 <input id={`${title}-r`} type="text" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} style={field} disabled={busy} />
                 <p style={{ margin: '0.5rem 0 0.6rem', color: 'var(--text-muted)', fontSize: '0.74rem' }}>
-                  A stopped license blocks new devices, bindings, grants and renewals. A renewal that already started is allowed to finish, and the customer can still read its records.
+                  A disabled or withdrawn license blocks new devices, bindings, grants and renewals. A renewal that already started is allowed to finish, and the customer can still read its records.
                 </p>
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                   {state === 'suspended'
-                    ? <button type="button" onClick={() => act('resume')} disabled={busy} style={btn('rgba(34, 197, 94, 0.5)', busy)}>Resume license</button>
-                    : state === 'active' && <button type="button" onClick={() => act('suspend')} disabled={busy} style={btn('rgba(251, 191, 36, 0.5)', busy)}>Suspend license</button>}
+                    ? <button type="button" onClick={() => act('resume')} disabled={busy} style={btn('rgba(34, 197, 94, 0.5)', busy)}>Enable again</button>
+                    : state === 'active' && <button type="button" onClick={() => act('suspend')} disabled={busy} style={btn('rgba(251, 191, 36, 0.5)', busy)}>Disable</button>}
                   <button type="button" onClick={() => act('revoke')} disabled={busy} style={btn('rgba(248, 113, 113, 0.5)', busy)}>Withdraw license</button>
                 </div>
               </div>
             )}
           </div>
         </div>
-      )}
-    </>
   );
 };
-
-export default ClmLicenseCell;
