@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { Request, Response, NextFunction } from 'express';
 import pool from '../config/db';
-import { CLM_ADDON, getTenantEntitlement } from '../middleware/auth';
+import { getClmLicense, licenseProblem, clmUsage, hasRunningJob } from '../lib/clmLicense';
 import { auditSupportEvent } from '../lib/supportAccess';
 import { ClmError, parsePublicKey, parseSigned, verifyEnrollment, Signed } from '../lib/clmAuthority';
 import { requestKeyId, verifyRequest, SignedHeaders } from '../lib/clmDeviceAuth';
@@ -38,7 +38,16 @@ const targetOf = (req: Request) => {
   };
 };
 
-const hasClm = async (tenant: string) => ((await getTenantEntitlement(tenant)).addons || []).includes(CLM_ADDON);
+/**
+ * A device may talk to the server while the license is active. After it ends, a device
+ * may still finish a renewal that had already started, so no web server is left half way
+ * through a certificate switch. No new job can start without an active license.
+ */
+const deviceMayWork = async (tenant: string): Promise<string> => {
+  const lic = await getClmLicense(tenant);
+  if (lic.state === 'active' || (lic.state !== 'none' && await hasRunningJob(tenant))) return '';
+  return licenseProblem(lic);
+};
 
 export interface ClmDevice { id: string; tenant: string; role: 'helper' | 'runner'; host: string; keySha256: string }
 export const clmDeviceOf = (req: Request): ClmDevice => (req as any).clmDevice;
@@ -64,7 +73,8 @@ export const requireClmDevice = async (req: Request, res: Response, next: NextFu
     // A signed request is good once. The row outlives the five minutes the request is valid for.
     const seen = await pool.query(`INSERT INTO clm_device_nonces (device_id, nonce) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [d.id, nonce]);
     if (!seen.rowCount) return res.status(401).json({ error: 'This request was already used.' });
-    if (!(await hasClm(d.tenant_name))) return res.status(403).json({ error: 'Certificate automation is not enabled for this tenant.' });
+    const stop = await deviceMayWork(d.tenant_name);
+    if (stop) return res.status(403).json({ error: stop });
     (req as any).clmDevice = { id: d.id, tenant: d.tenant_name, role: d.role, host: d.host, keySha256: d.key_sha256 } as ClmDevice;
     pool.query(`UPDATE clm_devices SET last_seen_at = now() WHERE id = $1`, [d.id]).catch(() => undefined);
     pool.query(`DELETE FROM clm_device_nonces WHERE device_id = $1 AND seen_at < now() - interval '${NONCE_KEEP}'`, [d.id]).catch(() => undefined);
@@ -108,6 +118,18 @@ export const createEnrollCode = async (req: Request, res: Response) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    // One row per tenant to wait on, so two requests cannot both take the last place.
+    await client.query(`SELECT 1 FROM clm_licenses WHERE tenant_name = $1 FOR UPDATE`, [tenant]);
+    const lic = await getClmLicense(tenant, new Date(), client);
+    if (lic.state !== 'active') { await client.query('ROLLBACK'); return res.status(403).json({ error: licenseProblem(lic) }); }
+    const used = await clmUsage(tenant, client);
+    if (used.devices + used.pendingCodes >= lic.maxDevices) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: `The license allows ${lic.maxDevices} devices. ${used.devices} are enrolled and ${used.pendingCodes} enrollment codes are waiting to be used. Revoke a device, wait for a code to expire, or ask for a larger license.`,
+        code: 'CLM_LICENSE_LIMIT', limit: lic.maxDevices, devices: used.devices, pendingCodes: used.pendingCodes,
+      });
+    }
     await client.query(
       `INSERT INTO clm_enroll_codes (code_hash, tenant_name, role, host, created_by, expires_at) VALUES ($1, $2, $3, $4, $5, $6)`,
       [sha256Hex(code), tenant, role, host, req.user?.email || 'unknown', expiresAt]);
@@ -136,7 +158,8 @@ export const enrollClmDevice = async (req: Request, res: Response) => {
     const c = await client.query(`SELECT tenant_name, role, host FROM clm_enroll_codes WHERE code_hash = $1 AND used_at IS NULL AND expires_at > now()`, [codeHash]);
     if (!c.rows.length) return res.status(403).json({ error: BAD_CODE });
     const { tenant_name: tenant, role, host } = c.rows[0];
-    if (!(await hasClm(tenant))) return res.status(403).json({ error: 'Certificate automation is not enabled for this tenant.' });
+    const lic = await getClmLicense(tenant);
+    if (lic.state !== 'active') return res.status(403).json({ error: licenseProblem(lic) });
 
     let signed: Signed;
     let enrollment: ReturnType<typeof verifyEnrollment>;
@@ -159,6 +182,12 @@ export const enrollClmDevice = async (req: Request, res: Response) => {
     // Taking the code and creating the device happen together or not at all.
     const used = await client.query(`UPDATE clm_enroll_codes SET used_at = now(), device_id = $2 WHERE code_hash = $1 AND used_at IS NULL AND expires_at > now()`, [codeHash, id]);
     if (!used.rowCount) { await client.query('ROLLBACK'); return res.status(403).json({ error: BAD_CODE }); }
+    // The code held a place when it was created. This catches a license made smaller since.
+    await client.query(`SELECT 1 FROM clm_licenses WHERE tenant_name = $1 FOR UPDATE`, [tenant]);
+    if ((await clmUsage(tenant, client)).devices >= lic.maxDevices) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: `The license allows ${lic.maxDevices} devices and all are in use.`, code: 'CLM_LICENSE_LIMIT' });
+    }
     const ins = await client.query(
       `INSERT INTO clm_devices (id, tenant_name, role, host, public_key, key_sha256, key_protection, enrollment, approver_key_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (key_sha256) DO NOTHING`,

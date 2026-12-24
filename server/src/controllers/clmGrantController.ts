@@ -1,3 +1,4 @@
+import { getClmLicense, clmUsage, licenseProblem } from '../lib/clmLicense';
 import crypto from 'crypto';
 import { Request, Response } from 'express';
 import pool from '../config/db';
@@ -86,6 +87,17 @@ export const createClmBinding = async (req: Request, res: Response) => {
     if (!d.rows.length || d.rows[0].role !== 'helper') {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Choose an active helper device. A binding lives on the web server that holds the certificate.' });
+    }
+    await client.query(`SELECT 1 FROM clm_licenses WHERE tenant_name = $1 FOR UPDATE`, [tenant]);
+    const lic = await getClmLicense(tenant, new Date(), client);
+    if (lic.state !== 'active') { await client.query('ROLLBACK'); return res.status(403).json({ error: licenseProblem(lic) }); }
+    const used = await clmUsage(tenant, client);
+    if (used.bindings >= lic.maxBindings) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: `The license allows ${lic.maxBindings} bindings and all are in use. Ask for a larger license.`,
+        code: 'CLM_LICENSE_LIMIT', limit: lic.maxBindings, bindings: used.bindings,
+      });
     }
     const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'binding';
     const id = `bnd_${slug}_${crypto.randomBytes(3).toString('hex')}`;
