@@ -5,7 +5,7 @@ This guide is for two people:
 - the **platform administrator** who licenses certificate automation for a customer, and
 - the **tester** (or the customer's administrator) who sets it up and checks that it works.
 
-It covers what exists today. **Today the product orders a certificate but does not install it.** It sets up who may approve, which devices take part and what each renewal is allowed to do. The helper creates the certificate key and signing request, and the runner orders the certificate from the certificate authority. Installing the certificate on the web server, verifying it and rolling back are not built. Section 7 lists what cannot be tested yet.
+It covers what exists today. **Today the product renews a certificate on Nginx or Apache on Linux when an administrator starts the job.** It sets up who may approve, which devices take part and what each renewal is allowed to do. The helper creates the certificate key and signing request, the runner orders the certificate, and the helper installs it, reloads the web server, checks what the server presents and puts the old certificate back if that check fails. Nothing starts a renewal by itself before a certificate expires yet. Section 7 lists what cannot be tested yet.
 
 The certificate inventory and the expiry alerts are part of the base product and need no CLM license.
 
@@ -323,25 +323,111 @@ The runner checks the signing request against its own copy of the grant, creates
 
 Expected: `done     job job_…: certificate issued, valid until …, fingerprint …`. The job moves to `ISSUED`.
 
-### Step 12c. Helper: the install step is handed back
+### Step 12c. Helper: adopt the certificate the service uses today (once per service)
+
+The web server must read its certificate and key through a link the helper controls. Do this once, before the first renewal.
+
+```bash
+sudo ./quarkshield-clm adopt --dir /etc/quarkshield-clm --binding <binding id> \
+  --cert /etc/ssl/portal/fullchain.pem --key /etc/ssl/portal/privkey.pem
+```
+
+Expected: `Adopted.` and two paths under `/etc/quarkshield-clm/certs/<binding id>/current/`. The original files are not changed.
+
+Then point the web server at those two paths, test its configuration and reload it yourself once:
+
+```nginx
+ssl_certificate     /etc/quarkshield-clm/certs/<binding id>/current/fullchain.pem;
+ssl_certificate_key /etc/quarkshield-clm/certs/<binding id>/current/privkey.pem;
+```
+
+```apache
+SSLCertificateFile    "/etc/quarkshield-clm/certs/<binding id>/current/fullchain.pem"
+SSLCertificateKeyFile "/etc/quarkshield-clm/certs/<binding id>/current/privkey.pem"
+```
+
+The adopted pair is version `0001`. It is what the first renewal goes back to if something fails.
+
+### Step 12d. Helper: commands for the web server (only if the built-in ones do not fit)
+
+The grant names an action: `nginx.reload`, `apache.reload` or `none`. A job cannot supply a command. The helper has built-in commands for each action:
+
+| Action | Test | Reload |
+|---|---|---|
+| `nginx.reload` | `nginx -t` | `systemctl reload nginx`, or `nginx -s reload` where systemd is not running |
+| `apache.reload` | `apache2ctl configtest` or `apachectl configtest` | `systemctl reload apache2` or `httpd`, or a graceful restart where systemd is not running |
+| `none` | none | none. The helper writes the files and you reload the service. |
+
+Programs are looked for only in the system directories (`/usr/sbin`, `/usr/bin`, `/sbin`, `/bin`, `/usr/local/sbin`, `/usr/local/bin`). If yours are elsewhere, name the commands in `/etc/quarkshield-clm/helper.json`:
+
+```json
+{
+  "actions": {
+    "nginx.reload": {
+      "test":   ["/opt/nginx/sbin/nginx", "-t"],
+      "reload": ["/opt/nginx/sbin/nginx", "-s", "reload"]
+    }
+  }
+}
+```
+
+Each command is a program given by its full path and its arguments. No shell is used. Whoever can write this file chooses what the helper runs, so the helper refuses the file if other users can change it. Set its mode to `0600`.
+
+### Step 12e. Helper: install, verify and clean up
+
+Run the helper three times, or run it once without `--once` and let it continue.
 
 ```bash
 sudo ./quarkshield-clm run --once --dir /etc/quarkshield-clm
 ```
 
-Expected: `waiting  job job_…: this build cannot carry out step DEPLOY yet. Handing the job back.` The job stays in `ISSUED`. This is as far as today's build goes.
+| Run | Expected line | Job state |
+|---|---|---|
+| 1 | `done     job job_… (DEPLOY): certificate installed and the service reloaded, fingerprint …` | `DEPLOYED` |
+| 2 | `done     job job_… (VERIFY): the service presents the new certificate, fingerprint …` | `VERIFIED` |
+| 3 | `done     job job_… (CLEANUP): old files removed, job closed, fingerprint …` | `CLOSED` |
+
+What each run does:
+
+1. **Install.** Checks the certificate against the grant and the key this host holds. Writes both as a new version, switches the `current` link in one step, runs the web server's own configuration test, then reloads it.
+2. **Verify.** Connects to the address and name in the grant and compares the fingerprint of what the server presents with the certificate it installed. It waits up to 10 seconds.
+3. **Clean up.** Removes the copy of the key kept while the order ran. The previous version is kept for 7 days for a roll back, then removed with its key.
+
+Check it yourself:
+
+```bash
+echo | openssl s_client -connect 127.0.0.1:443 -servername portal.example.com 2>/dev/null | openssl x509 -noout -fingerprint -sha256 -enddate
+```
+
+The fingerprint is the one in the job record, without the colons.
+
+**What happens when something fails**
+
+| What fails | What the helper does | Job state |
+|---|---|---|
+| The certificate does not match the grant or the key on this host | Changes nothing | `ROLLED_BACK` |
+| The web server's configuration test fails with the new certificate | Puts the link back. The server was never reloaded. | `ROLLED_BACK` |
+| The reload fails | Puts the link back, reloads, and checks the old certificate is presented | `ROLLED_BACK`, or `NEEDS_ATTENTION` if that check fails |
+| The server does not present the new certificate | Puts the previous certificate back, reloads, and checks it is presented | `ROLLED_BACK`, or `NEEDS_ATTENTION` if that check fails |
+| The same, but the previous certificate has expired, or there is none | Leaves the new files in place and does not go back | `NEEDS_ATTENTION` |
+| The helper's own settings cannot be used (`helper.json`, program not found) | Changes nothing and keeps the issued certificate. Tries again later. | `RETRY_WAIT` |
+
+`ROLLED_BACK` means the old certificate is in place. `NEEDS_ATTENTION` means a person must look at the host; no new job starts on that binding until an administrator has.
+
+Once the install has started, an administrator can no longer cancel the job. The helper finishes or rolls back.
 
 Without `--once`, `run` keeps going: it handles each job as it arrives and asks again every minute when none is waiting. `next-job` still exists; it checks one job and hands it back without doing anything.
 
-### Step 13. Tenant administrator: cancel the job and export the audit log
+### Step 13. Tenant administrator: export the audit log
 
 ```bash
-curl -sS -X POST $QS/api/clm/jobs/job_…/cancel -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{}'
 curl -sS $QS/api/clm/audit/export -H "Authorization: Bearer $TOKEN" > clm-audit.json
 ./quarkshield-approver verify-audit --in clm-audit.json
 ```
 
-Expected: the checker reports that every event links to the one before it. The first event is `LICENSE_GRANTED`.
+Expected: the checker reports that every event links to the one before it. The first event is `LICENSE_GRANTED`. A finished renewal adds `KEY_GENERATED`, `CERT_ORDERED`, `CERT_ISSUED`, `CERT_DEPLOYED`, `CERT_VERIFIED` and `JOB_CLOSED`.
+
+A job that has not reached the install step can still be cancelled with `POST /api/clm/jobs/<job id>/cancel`.
 
 ---
 
@@ -380,6 +466,8 @@ On a local server with a throwaway database, with the real `quarkshield-approver
 
 Ordering was tested against a pretend certificate authority and a pretend Cloudflare API that run on the test machine. It was **not** tested against Let's Encrypt, any other real certificate authority, or the real Cloudflare API.
 
+Installing was tested with real Nginx 1.31.11 and real Apache 2.4.66 on macOS, run as an ordinary user on high ports, with the commands named in `helper.json`. It was **not** tested on Linux, as root, on port 443, or with the built-in `systemctl` commands.
+
 Not tested:
 
 - The switch and the details dialog were clicked through on a local server only, not on production.
@@ -392,7 +480,9 @@ Not tested:
 
 | Not built | Effect on testing |
 |---|---|
-| Installing the certificate on the web server, verifying it, rolling back and cleaning up | A job stops at `ISSUED`. The certificate is issued and recorded, not installed. |
+| Starting a renewal by itself before a certificate expires, and maintenance windows | An administrator starts every job. |
+| Windows and IIS | The helper installs only on Nginx and Apache, on Linux. |
+| A check for revocation before a roll back | The helper goes back to the previous certificate unless it has expired. It cannot tell whether that certificate was revoked. |
 | DNS providers other than Cloudflare (Route 53 is next) | The runner can prove control of names only in a Cloudflare zone. |
 | HTTP validation, account binding (EAB) for commercial certificate authorities, ML-DSA certificates from a private certificate authority | Only DNS validation with an ACME certificate authority that needs no account binding. ML-DSA profiles fail with a clear reason. |
 | Picking up an order after the runner stops part way | The step is tried again from the start, which places a new order. |
