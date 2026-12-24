@@ -64,6 +64,12 @@ app.use(helmet({
 }));
 // Stripe webhook signature verification requires raw body buffer
 app.use('/api/billing/webhook', express.raw({ type: 'application/json' }));
+// CLM devices sign the exact bytes of each request, so those bytes are kept. This
+// parser runs first for the device routes; the general one below then skips them.
+app.use('/api/clm/device', express.json({
+  limit: '256kb',
+  verify: (req, _res, buf) => { (req as any).rawBody = Buffer.from(buf); },
+}));
 app.use(express.json({ limit: '20mb' }));
 app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 app.use(cookieParser());
@@ -95,6 +101,9 @@ app.use('/api/assessment', perIpLimiter(10, FIFTEEN_MIN, tooMany));
 app.use('/api/support', perIpLimiter(10, FIFTEEN_MIN, tooMany));
 app.use('/api/probe', perIpLimiter(60, TEN_MIN, 'Too many probe requests. Please slow down.'));
 app.use('/api/git/ci-gate/evaluate', perIpLimiter(120, TEN_MIN, 'Too many CI gate evaluations. Please slow down.'));
+// CLM devices. Enrollment takes a one-time code without a login, so it is held tightly.
+app.use('/api/clm/device/enroll', perIpLimiter(30, FIFTEEN_MIN, tooMany));
+app.use('/api/clm/device', perIpLimiter(1200, TEN_MIN, 'Too many device requests. Please slow down.'));
 
 // Agent endpoints: keyed by the fleet token / license key when one is presented
 // (so hundreds of machines behind one corporate NAT each get their own bucket, and a

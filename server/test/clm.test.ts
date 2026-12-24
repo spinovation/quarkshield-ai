@@ -1,0 +1,391 @@
+/**
+ * CLM authority rules and the audit chain.
+ *
+ * The attack cases come from agent/clm/testdata/vectors.json, which the Go tests
+ * generate and also run (agent/clm/clm_test.go). Both implementations must agree on
+ * every case: what is accepted, what is refused, and why.
+ *
+ * The database tests need a throwaway PostgreSQL database and are skipped without one:
+ *   CLM_TEST_DB=1 DB_HOST=... DB_PORT=... DB_DATABASE=... DB_USER=... npm test
+ */
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import path from 'path';
+import {
+  canonical, parseCanonical, parseSigned, parsePublicKey, verifyGrant, verifyEnrollment, verifyApproverKey,
+  checkGrantTime, checkGrantDevice, checkGrantSuccession, parseJob, checkJob, nameCovers, ClmError, Grant, Signed,
+} from '../src/lib/clmAuthority';
+import { verifyChain, eventHash, GENESIS_HASH, ClmAuditExport } from '../src/lib/clmEvents';
+import { verifyRequest, requestKeyId } from '../src/lib/clmDeviceAuth';
+import { JOB_STEPS, stepRole } from '../src/lib/clmAuthority';
+import {
+  JOB_STATES, JobState, OUTCOMES, cancellable, checkCsr, leasableStates, midSwitch, namesOutsideGrant, nextStep, parseResult,
+  readIssuedChain, retryDelayMs, transition,
+} from '../src/lib/clmJobs';
+
+interface Vectors {
+  approver_public_key: string; helper_key_sha256: string; runner_key_sha256: string; now: string;
+  cases: { name: string; expect: 'grant' | 'enrollment' | 'approver_key'; signed: Signed; valid: boolean; error?: string; time_error?: string }[];
+  jobs: { name: string; job: string; valid: boolean; error?: string }[];
+  audit: { name: string; export: ClmAuditExport; valid: boolean; error?: string }[];
+  helper_public_key: string;
+  step_roles: Record<string, string>;
+  requests: { name: string; method: string; path: string; query: string; body: string; now: string; valid: boolean; error?: string;
+    headers: { content_digest: string; signature_input: string; signature: string } }[];
+}
+const V: Vectors = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'agent', 'clm', 'testdata', 'vectors.json'), 'utf8'));
+const approver = parsePublicKey(V.approver_public_key);
+const now = new Date(V.now);
+
+const outcome = (fn: () => void): string | null => {
+  try { fn(); return null; } catch (e) {
+    if (e instanceof ClmError) return e.message;
+    throw e; // anything else is a bug, not a refusal
+  }
+};
+const outcome_ = (fn: () => unknown): string | null => outcome(() => { fn(); });
+const matches = (msg: string, want: string) => want.split('|').some(part => msg.includes(part));
+
+const expectOutcome = (name: string, err: string | null, valid: boolean, want?: string) => {
+  if (valid) assert.equal(err, null, `${name}: refused, but it is valid`);
+  else {
+    assert.notEqual(err, null, `${name}: ACCEPTED, but it must be refused`);
+    assert.ok(matches(err!, want || ''), `${name}: refused for the wrong reason: ${err} (want ${want})`);
+  }
+};
+
+let goodGrant: Grant | null = null;
+
+test('signed objects: the server and the Go side agree on every shared case', () => {
+  assert.ok(V.cases.length >= 40, 'the vector file looks truncated');
+  for (const c of V.cases) {
+    let timeErr: string | null = null;
+    const err = outcome(() => {
+      // Each case goes through JSON text, as an upload would.
+      const signed = parseSigned(JSON.stringify(c.signed));
+      if (c.expect === 'grant') {
+        const g = verifyGrant(signed, approver);
+        timeErr = outcome(() => checkGrantTime(g, now));
+        if (c.name === 'good grant') goodGrant = g;
+      } else if (c.expect === 'enrollment') verifyEnrollment(signed, approver);
+      else verifyApproverKey(signed);
+    });
+    expectOutcome(c.name, err, c.valid, c.error);
+    if (c.valid && c.time_error) assert.ok(timeErr && matches(timeErr, c.time_error), `${c.name}: time check gave ${timeErr}`);
+    if (c.valid && !c.time_error) assert.equal(timeErr, null, `${c.name}: time check refused it`);
+  }
+  assert.ok(goodGrant, 'the good grant was not accepted');
+});
+
+test('jobs are checked against the grant, and carry nothing of their own', () => {
+  assert.ok(goodGrant);
+  for (const c of V.jobs) {
+    const err = outcome(() => checkJob(parseJob(c.job), goodGrant!, now));
+    expectOutcome(c.name, err, c.valid, c.error);
+  }
+});
+
+test('audit chain: edits, removals and reordering are detected', () => {
+  for (const c of V.audit) {
+    const err = outcome(() => verifyChain(c.export));
+    expectOutcome(c.name, err, c.valid, c.error);
+  }
+  // The hash is the one Go computes: recompute the first event of the good chain.
+  const first = V.audit[0].export.events[0];
+  assert.equal(first.prev_hash, GENESIS_HASH);
+  assert.equal(eventHash(V.audit[0].export.tenant, first), first.hash);
+});
+
+test('device requests: a signature covers the method, path, query, body and time', () => {
+  assert.ok(V.requests.length >= 20, 'the request cases are missing');
+  const device = parsePublicKey(V.helper_public_key);
+  for (const c of V.requests) {
+    const headers = { contentDigest: c.headers.content_digest, signatureInput: c.headers.signature_input, signature: c.headers.signature };
+    const err = outcome(() => {
+      verifyRequest(device, { method: c.method, path: c.path, query: c.query, body: Buffer.from(c.body || '', 'base64') }, headers, new Date(c.now));
+    });
+    expectOutcome(c.name, err, c.valid, c.error);
+  }
+  const good = V.requests[0].headers;
+  assert.equal(requestKeyId({ contentDigest: good.content_digest, signatureInput: good.signature_input, signature: good.signature }), V.helper_key_sha256);
+  // A header that arrives twice is joined with ", " by Node; that form is refused.
+  assert.ok(outcome(() => requestKeyId({ contentDigest: '', signatureInput: `${good.signature_input}, ${good.signature_input}`, signature: '' })));
+});
+
+test('a grant names its devices by role and tenant', () => {
+  const g = goodGrant!;
+  const other = 'f'.repeat(64);
+  assert.equal(outcome(() => checkGrantDevice(g, 'examplecorp', 'helper', V.helper_key_sha256)), null);
+  assert.equal(outcome(() => checkGrantDevice(g, 'examplecorp', 'runner', V.runner_key_sha256)), null);
+  assert.ok(outcome(() => checkGrantDevice(g, 'examplecorp', 'helper', V.runner_key_sha256)), 'a runner key acted as the helper');
+  assert.ok(outcome(() => checkGrantDevice(g, 'examplecorp', 'runner', V.helper_key_sha256)));
+  assert.ok(outcome(() => checkGrantDevice(g, 'examplecorp', 'helper', other)));
+  assert.ok(outcome(() => checkGrantDevice(g, 'othercorp', 'helper', V.helper_key_sha256)), 'another tenant used the grant');
+  assert.ok(outcome(() => checkGrantDevice(g, 'examplecorp', 'admin', V.helper_key_sha256)));
+});
+
+test('an older grant cannot replace a newer one', () => {
+  const g = goodGrant!; // version 3
+  assert.equal(outcome(() => checkGrantSuccession(g, null)), null, 'first grant');
+  assert.equal(outcome(() => checkGrantSuccession(g, { version: 3, bodySha256: g.bodySha256 })), null, 'same grant again');
+  assert.equal(outcome(() => checkGrantSuccession(g, { version: 2, bodySha256: 'x' })), null, 'newer than the record');
+  assert.match(outcome(() => checkGrantSuccession(g, { version: 4, bodySha256: 'x' })) || '', /older grant/);
+  assert.match(outcome(() => checkGrantSuccession(g, { version: 3, bodySha256: 'x' })) || '', /different grant/);
+});
+
+test('wildcards cover exactly one label', () => {
+  assert.equal(nameCovers('portal.example.com', 'portal.example.com'), true);
+  assert.equal(nameCovers('*.example.com', 'a.example.com'), true);
+  assert.equal(nameCovers('*.example.com', 'example.com'), false);
+  assert.equal(nameCovers('*.example.com', 'a.b.example.com'), false);
+  assert.equal(nameCovers('*.example.com', 'aexample.com'), false);
+  assert.equal(nameCovers('portal.example.com', 'evil-portal.example.com'), false);
+});
+
+test('canonical form has one spelling', () => {
+  assert.equal(canonical({ b: 1, a: [true, null, 'x'], c: { z: 0.5, y: 'é"\\\n' } }), '{"a":[true,null,"x"],"b":1,"c":{"y":"\\u00e9\\"\\\\\\u000a","z":0.5}}');
+  assert.equal(canonical('\u{1F512}'), '"\\ud83d\\udd12"', 'characters outside the basic plane are written as a pair');
+  for (const bad of [-1, 1.5e21, 1e-7, NaN, Infinity, -0, 1234567890, 0.1234567]) {
+    assert.ok(outcome(() => canonical(bad)), `number ${bad} was accepted`);
+  }
+  assert.ok(outcome(() => canonical('\ud800')), 'half of a character pair was accepted');
+  assert.ok(outcome(() => canonical(undefined)));
+  for (const bad of ['{"a":1,"a":2}', '{"b":1,"a":2}', '{ "a":1}', '{"a":1.0}', '{"a":"é"}', '[1]', '{"a":1}\n', '{"__proto__":1,"a":2']) {
+    assert.ok(outcome(() => parseCanonical(Buffer.from(bad))), `${bad} was accepted as canonical`);
+  }
+  assert.deepEqual(parseCanonical(Buffer.from('{"a":1,"b":"x"}')), { a: 1, b: 'x' });
+  // A field named like a built-in must not slip past the unknown-field check.
+  assert.ok(Object.prototype.hasOwnProperty.call(parseCanonical(Buffer.from('{"__proto__":1}')), '__proto__'));
+});
+
+// ---- Against a real database ----------------------------------------------------------
+
+test('job steps: each belongs to one kind of device, as on the Go side', () => {
+  assert.deepEqual(Object.keys(V.step_roles).sort(), [...JOB_STEPS].sort());
+  for (const s of JOB_STEPS) assert.equal(stepRole(s), V.step_roles[s], s);
+  // Only the runner orders, and it never does anything else.
+  assert.deepEqual(leasableStates('runner'), ['KEY_READY', 'ORDERED']);
+  assert.deepEqual(leasableStates('helper'), ['SCHEDULED', 'ISSUED', 'DEPLOYED', 'VERIFIED']);
+});
+
+test('job states: a job only moves forward one step at a time', () => {
+  const happy: [JobState, typeof JOB_STEPS[number], JobState][] = [
+    ['SCHEDULED', 'GENERATE_KEY_AND_CSR', 'KEY_READY'], ['KEY_READY', 'ORDER', 'ISSUED'], ['ORDERED', 'ORDER', 'ISSUED'],
+    ['ISSUED', 'DEPLOY', 'DEPLOYED'], ['DEPLOYED', 'VERIFY', 'VERIFIED'], ['VERIFIED', 'CLEANUP', 'CLOSED'],
+  ];
+  for (const [from, step, to] of happy) {
+    const r = transition(from, step, 'done');
+    assert.equal(r.state, to);
+    assert.equal(r.active, to !== 'CLOSED');
+    assert.ok(r.resetAttempts && !r.keepLease && r.event);
+  }
+  // Every state and step that is not the pending one is refused, for every outcome.
+  for (const state of JOB_STATES) for (const step of JOB_STEPS) for (const outcome of OUTCOMES) {
+    if (nextStep(state) === step) continue;
+    assert.ok(outcome_(() => transition(state, step, outcome)), `${state} accepted ${step} ${outcome}`);
+  }
+  // The runner reports that the order is placed and keeps its lease.
+  assert.deepEqual([transition('KEY_READY', 'ORDER', 'progress').state, transition('KEY_READY', 'ORDER', 'progress').keepLease], ['ORDERED', true]);
+  assert.equal(transition('ORDERED', 'ORDER', 'progress').event, '');
+  // A retry waits and then continues where it was.
+  const w = transition('ORDERED', 'ORDER', 'retry');
+  assert.deepEqual([w.state, w.resumeState, w.active], ['RETRY_WAIT', 'ORDERED', true]);
+  // Before the switch a step may fail outright, and the binding is free again.
+  assert.deepEqual([transition('SCHEDULED', 'GENERATE_KEY_AND_CSR', 'failed').state, transition('KEY_READY', 'ORDER', 'failed').active], ['FAILED', false]);
+  // From the switch on, the helper must say where the host stands.
+  for (const [state, step] of [['ISSUED', 'DEPLOY'], ['DEPLOYED', 'VERIFY'], ['VERIFIED', 'CLEANUP']] as const) {
+    assert.match(outcome_(() => transition(state, step, 'failed')) || '', /cannot simply fail/);
+    assert.equal(transition(state, step, 'needs_attention').active, true, 'a job that needs a person keeps the binding blocked');
+  }
+  for (const [state, step] of [['DEPLOYED', 'VERIFY'], ['VERIFIED', 'CLEANUP']] as const) {
+    assert.match(outcome_(() => transition(state, step, 'retry')) || '', /half done/);
+  }
+  assert.deepEqual([transition('ISSUED', 'DEPLOY', 'rolled_back').state, transition('DEPLOYED', 'VERIFY', 'rolled_back').active], ['ROLLED_BACK', false]);
+  assert.ok(outcome_(() => transition('VERIFIED', 'CLEANUP', 'rolled_back')));
+  assert.ok(outcome_(() => transition('KEY_READY', 'ORDER', 'rolled_back')));
+  assert.ok(outcome_(() => transition('KEY_READY', 'ORDER', 'needs_attention')));
+  // A device that refuses a job stops it for a person to look at.
+  for (const [from] of happy) assert.equal(transition(from, nextStep(from)!, 'refused').state, 'NEEDS_ATTENTION');
+  // Cancelling is possible only before the switch.
+  assert.deepEqual(JOB_STATES.filter(cancellable), ['SCHEDULED', 'KEY_READY', 'ORDERED', 'ISSUED', 'RETRY_WAIT', 'NEEDS_ATTENTION']);
+  assert.deepEqual(JOB_STATES.filter(midSwitch), ['DEPLOYED', 'VERIFIED']);
+  // Waits double, respect what the CA asked for, and stop at a day.
+  assert.deepEqual([retryDelayMs(1), retryDelayMs(2), retryDelayMs(3), retryDelayMs(1, 900), retryDelayMs(40), retryDelayMs(1, NaN)],
+    [60000, 120000, 240000, 900000, 86400000, 60000]);
+});
+
+test('job results: only known fields and shapes are read', () => {
+  assert.deepEqual(parseResult({ step: 'ORDER', outcome: 'retry', retry_after_seconds: 30, error_code: 'rate_limited', message: 'slow\ndown\u0007' }),
+    { step: 'ORDER', outcome: 'retry', retryAfterSeconds: 30, errorCode: 'rate_limited', message: 'slow down' });
+  for (const bad of [null, [], 'x', {}, { step: 'ROLLBACK', outcome: 'done' }, { step: 'ORDER', outcome: 'ok' }, { step: 'ORDER', outcome: 'done', command: 'rm' },
+    { step: 'ORDER', outcome: 'done', certificate_pem: 5 }, { step: 'DEPLOY', outcome: 'done', fingerprint_sha256: 'ABC' },
+    { step: 'ORDER', outcome: 'retry', retry_after_seconds: 1.5 }, { step: 'ORDER', outcome: 'retry', retry_after_seconds: 999999 },
+    { step: 'ORDER', outcome: 'failed', error_code: 'Has Spaces' }, { step: 'ORDER', outcome: 'done', private_key_pem: 'x' }]) {
+    assert.ok(outcome_(() => parseResult(bad)), `accepted ${JSON.stringify(bad)}`);
+  }
+  const csr = '-----BEGIN CERTIFICATE REQUEST-----\nMIIB\n-----END CERTIFICATE REQUEST-----\n';
+  assert.equal(checkCsr(csr), csr);
+  for (const bad of [undefined, '', 'MIIB', csr.replace(/REQUEST/g, 'PRIVATE KEY'), '-----BEGIN PRIVATE KEY-----\nMIIB\n-----END PRIVATE KEY-----\n' + csr, 'x'.repeat(20000)]) {
+    assert.ok(outcome_(() => checkCsr(bad)), 'a signing request was accepted that is not one');
+  }
+  for (const bad of [undefined, '', 'hello', '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n',
+    '-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n']) {
+    assert.ok(outcome_(() => readIssuedChain(bad, new Date())), 'a chain was accepted that is not one');
+  }
+  assert.deepEqual(namesOutsideGrant('DNS:portal.example.com, DNS:WWW.example.com', ['portal.example.com', 'www.example.com']), []);
+  assert.deepEqual(namesOutsideGrant('DNS:portal.example.com, DNS:evil.example.net', ['portal.example.com']), ['DNS:evil.example.net']);
+  assert.deepEqual(namesOutsideGrant('DNS:portal.example.com, IP Address:10.0.0.5', ['portal.example.com']), ['IP Address:10.0.0.5']);
+  assert.deepEqual(namesOutsideGrant('DNS:a.example.com', ['*.example.com']), ['DNS:a.example.com'], 'a wildcard grant covers the wildcard name only');
+  assert.deepEqual(namesOutsideGrant(undefined, ['portal.example.com']), ['(no names)']);
+});
+
+const skip = process.env.CLM_TEST_DB ? false : 'set CLM_TEST_DB=1 and a throwaway database';
+if (!skip) after(async () => { await (await import('../src/config/db')).default.end(); });
+
+test('events: writers on one tenant form a single unbroken chain', { skip }, async () => {
+  const { default: pool, initDb } = await import('../src/config/db');
+  const { appendClmEvent, exportClmEvents } = await import('../src/lib/clmEvents');
+  await initDb();
+  const T = 'clmtest', OTHER = 'clmtest2';
+  await pool.query(`DELETE FROM clm_job_events WHERE tenant_name IN ($1, $2)`, [T, OTHER]);
+
+  const write = async (tenant: string, i: number, fail = false) => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await appendClmEvent(client, tenant, { eventType: 'TEST_EVENT', actor: 'user:tëst@example.com', jobId: i % 2 ? `job_${i}` : null, details: { i } });
+      if (fail) throw new Error('the change this event records failed');
+      await client.query('COMMIT');
+    } catch (e) { await client.query('ROLLBACK'); if (!fail) throw e; } finally { client.release(); }
+  };
+  // Twenty at once on one tenant, a few on another, and two whose transaction fails.
+  await Promise.all([
+    ...Array.from({ length: 20 }, (_, i) => write(T, i)),
+    ...Array.from({ length: 3 }, (_, i) => write(OTHER, i)),
+    write(T, 100, true), write(T, 101, true),
+  ]);
+
+  const x = await exportClmEvents(T);
+  assert.equal(x.count, 20, 'a rolled-back change must leave no event');
+  assert.deepEqual(x.events.map(e => e.seq), Array.from({ length: 20 }, (_, i) => i + 1));
+  verifyChain(x);
+  const other = await exportClmEvents(OTHER);
+  assert.equal(other.count, 3);
+  verifyChain(other);
+  assert.equal(other.events[0].prev_hash, GENESIS_HASH, 'each tenant has its own chain');
+
+  // A row edited in the database is caught by the export check.
+  await pool.query(`UPDATE clm_job_events SET actor = 'user:someone-else@example.com' WHERE tenant_name = $1 AND seq = 7`, [T]);
+  const edited = await exportClmEvents(T);
+  assert.match(outcome(() => verifyChain(edited)) || '', /event 7 was changed/);
+  await pool.query(`DELETE FROM clm_job_events WHERE tenant_name IN ($1, $2)`, [T, OTHER]);
+});
+
+test('jobs: one device gets a lease, and only it can report', { skip }, async () => {
+  const { default: pool, initDb } = await import('../src/config/db');
+  const { leaseNextJob, reportJobResult, JobRefused } = await import('../src/lib/clmJobStore');
+  const { exportClmEvents } = await import('../src/lib/clmEvents');
+  await initDb();
+  const T = 'clmjobtest';
+  const wipe = async () => {
+    for (const t of ['clm_jobs', 'clm_grants', 'clm_bindings', 'clm_devices', 'clm_approver_keys', 'clm_job_events']) await pool.query(`DELETE FROM ${t} WHERE tenant_name = $1`, [T]);
+  };
+  await wipe();
+  const H = { id: 'dev_jt_h', tenant: T, role: 'helper' as const, keySha256: 'a'.repeat(64) };
+  const H2 = { id: 'dev_jt_h2', tenant: T, role: 'helper' as const, keySha256: 'b'.repeat(64) };
+  const R = { id: 'dev_jt_r', tenant: T, role: 'runner' as const, keySha256: 'c'.repeat(64) };
+  const R2 = { id: 'dev_jt_r2', tenant: T, role: 'runner' as const, keySha256: 'd'.repeat(64) };
+  await pool.query(`INSERT INTO clm_approver_keys (tenant_name, key_id, public_key, label, status, statement, registered_by) VALUES ($1, 'k1', 'x', 'Approver', 'active', 'x', 'test')`, [T]);
+  for (const d of [H, H2, R, R2]) {
+    await pool.query(`INSERT INTO clm_devices (id, tenant_name, role, host, public_key, key_sha256, key_protection, enrollment, approver_key_id) VALUES ($1, $2, $3, 'h', 'x', $4, 'software', 'x', 'k1')`,
+      [d.id, T, d.role, d.keySha256]);
+  }
+  const jobIds: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    const b = `bnd_jt_${i}`;
+    await pool.query(`INSERT INTO clm_bindings (id, tenant_name, device_id, label, created_by) VALUES ($1, $2, $3, 'x', 'test')`, [b, T, H.id]);
+    await pool.query(`INSERT INTO clm_grants (binding_id, version, grant_id, tenant_name, body, body_sha256, signature, approver_key_id, runner_keys, expires_at, created_by)
+                      VALUES ($1, 1, 'grt_01', $2, 'x', 'x', 'x', 'k1', $3, now() + interval '30 days', 'test')`, [b, T, [R.keySha256]]);
+    jobIds.push(`job_${String(i).repeat(20)}`);
+    await pool.query(`INSERT INTO clm_jobs (id, tenant_name, binding_id, grant_id, grant_version, trigger, created_by, created_at) VALUES ($1, $2, $3, 'grt_01', 1, 'manual', 'test', now() - ($4 || ' minutes')::interval)`,
+      [jobIds[i], T, b, String(10 - i)]);
+  }
+  // A second job on a binding that has one in progress is impossible.
+  await assert.rejects(pool.query(`INSERT INTO clm_jobs (id, tenant_name, binding_id, grant_id, grant_version, trigger, created_by) VALUES ('job_dup', $1, 'bnd_jt_0', 'grt_01', 1, 'manual', 'test')`, [T]), /idx_clm_jobs_one_active/);
+
+  // Nothing for a runner yet, nothing for a helper the bindings do not live on.
+  assert.equal(await leaseNextJob(R), null);
+  assert.equal(await leaseNextJob(H2), null);
+
+  // Twelve requests at once from the helper, then more until nothing is left: three jobs,
+  // each leased exactly once. A request that arrives while another holds the rows may get
+  // nothing and finds the job on its next try.
+  const got = (await Promise.all(Array.from({ length: 12 }, () => leaseNextJob(H)))).filter(Boolean).map(l => l!.job);
+  assert.ok(got.length >= 1);
+  for (let l = await leaseNextJob(H); l; l = await leaseNextJob(H)) got.push(l.job);
+  assert.deepEqual(got.map(j => j.job_id).sort(), [...jobIds].sort());
+  assert.ok(got.every(j => j.step === 'GENERATE_KEY_AND_CSR' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(j.lease_expires_at)));
+  parseJob(canonical(got[0]));   // the job is in the form a device reads
+
+  const refused = async (p: Promise<unknown>, status: number, text: RegExp) => {
+    await assert.rejects(p, (e: any) => e instanceof JobRefused && e.status === status && text.test(e.message));
+  };
+  const csr = '-----BEGIN CERTIFICATE REQUEST-----\nMIIB\n-----END CERTIFICATE REQUEST-----\n';
+  const J = jobIds[0];
+  await refused(reportJobResult(H2, J, { step: 'GENERATE_KEY_AND_CSR', outcome: 'done', csrPem: csr }), 409, /does not hold a lease/);
+  await refused(reportJobResult(R, J, { step: 'ORDER', outcome: 'done', certificatePem: 'x' }), 409, /does not hold a lease/);
+  await refused(reportJobResult({ ...H, tenant: 'othertenant' }, J, { step: 'GENERATE_KEY_AND_CSR', outcome: 'done', csrPem: csr }), 409, /does not hold a lease/);
+  await refused(reportJobResult(H, J, { step: 'DEPLOY', outcome: 'done', fingerprintSha256: 'a'.repeat(64) }), 400, /waiting for GENERATE_KEY_AND_CSR/);
+  await refused(reportJobResult(H, J, { step: 'GENERATE_KEY_AND_CSR', outcome: 'done' }), 400, /signing request/);
+  await refused(reportJobResult(H, J, { step: 'GENERATE_KEY_AND_CSR', outcome: 'done', csrPem: csr }, new Date(Date.now() + 11 * 60000)), 409, /does not hold a lease/);
+  assert.equal((await reportJobResult(H, J, { step: 'GENERATE_KEY_AND_CSR', outcome: 'done', csrPem: csr })).state, 'KEY_READY');
+  await refused(reportJobResult(H, J, { step: 'GENERATE_KEY_AND_CSR', outcome: 'done', csrPem: csr }), 409, /does not hold a lease/);
+
+  // The order step goes to the runner the grant names, and to no other runner or helper.
+  assert.equal(await leaseNextJob(R2), null);
+  assert.equal(await leaseNextJob(H), null);
+  const order = await leaseNextJob(R);
+  assert.deepEqual([order!.job.job_id, order!.job.step, order!.data.csr_pem], [J, 'ORDER', csr]);
+  assert.equal(await leaseNextJob(R), null, 'a leased job is not leased again');
+  const p = await reportJobResult(R, J, { step: 'ORDER', outcome: 'progress' });
+  assert.equal(p.state, 'ORDERED');
+  assert.ok(p.leaseExpiresAt);
+  await refused(reportJobResult(R, J, { step: 'ORDER', outcome: 'done', certificatePem: 'not a certificate' }), 400, /chain/);
+
+  // A retry waits, then the same step is offered again.
+  assert.equal((await reportJobResult(R, J, { step: 'ORDER', outcome: 'retry', retryAfterSeconds: 120, errorCode: 'rate_limited' })).state, 'RETRY_WAIT');
+  assert.equal(await leaseNextJob(R), null, 'a waiting job is not offered early');
+  const later = new Date(Date.now() + 3 * 60000);
+  assert.equal((await leaseNextJob(R, later))!.job.step, 'ORDER');
+
+  // A lease that runs out frees the job; after too many tries the job fails and frees the binding.
+  let t = later;
+  for (let i = 0; i < 4; i++) { t = new Date(t.getTime() + 11 * 60000); assert.equal((await leaseNextJob(R, t))!.job.job_id, J); }
+  t = new Date(t.getTime() + 11 * 60000);
+  assert.equal(await leaseNextJob(R, t), null);
+  const failed = await pool.query(`SELECT state, active, error_code FROM clm_jobs WHERE id = $1`, [J]);
+  assert.deepEqual(failed.rows[0], { state: 'FAILED', active: false, error_code: 'too_many_attempts' });
+
+  // A paused binding offers nothing; a replaced grant fails the job instead of running it.
+  const J1 = jobIds[1], J2 = jobIds[2];
+  for (const j of [J1, J2]) await reportJobResult(H, j, { step: 'GENERATE_KEY_AND_CSR', outcome: 'done', csrPem: csr });
+  await pool.query(`UPDATE clm_bindings SET paused = true WHERE id = 'bnd_jt_1'`);
+  await pool.query(`INSERT INTO clm_grants (binding_id, version, grant_id, tenant_name, body, body_sha256, signature, approver_key_id, runner_keys, expires_at, created_by)
+                    VALUES ('bnd_jt_2', 2, 'grt_01', $1, 'x', 'y', 'x', 'k1', $2, now() + interval '30 days', 'test')`, [T, [R.keySha256]]);
+  assert.equal(await leaseNextJob(R), null);
+  const after2 = await pool.query(`SELECT id, state, active, error_code FROM clm_jobs WHERE id = ANY($1) ORDER BY id`, [[J1, J2]]);
+  assert.deepEqual(after2.rows, [{ id: J1, state: 'KEY_READY', active: true, error_code: null }, { id: J2, state: 'FAILED', active: false, error_code: 'grant_not_usable' }]);
+  // A revoked approver key stops jobs under the grants it signed.
+  await pool.query(`UPDATE clm_bindings SET paused = false WHERE id = 'bnd_jt_1'`);
+  await pool.query(`UPDATE clm_approver_keys SET status = 'revoked' WHERE tenant_name = $1`, [T]);
+  assert.equal(await leaseNextJob(R), null);
+  assert.equal((await pool.query(`SELECT state FROM clm_jobs WHERE id = $1`, [J1])).rows[0].state, 'FAILED');
+
+  // Every lease, result and failure is in the tenant's chain.
+  const x = await exportClmEvents(T);
+  verifyChain(x);
+  const types = x.events.map(e => e.event_type);
+  for (const want of ['JOB_LEASED', 'KEY_GENERATED', 'CERT_ORDERED', 'JOB_RETRY', 'JOB_FAILED']) assert.ok(types.includes(want), `no ${want} event`);
+  await wipe();
+});

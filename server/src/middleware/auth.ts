@@ -599,6 +599,10 @@ export const RISK_ASSURANCE_ADDON = 'risk_assurance';
  *  via a read-only service token. License-gated per tenant from the License Panel. */
 export const QSG_ADDON = 'qsg_posture';
 
+/** Add-on for certificate lifecycle automation. The certificate inventory and expiry
+ *  alerts are in the base product; approver keys, grants, devices and jobs need this. */
+export const CLM_ADDON = 'clm';
+
 /**
  * Risk Assurance is sold per tenant per month, ONLY to Enterprise-class tenants
  * (enterprise subscription, or corporate/corp/partner enterprise license keys). It is
@@ -731,6 +735,28 @@ export const requireIntegrationsEntitlement = async (req: Request, res: Response
     error: 'Integrations & Gateways require a Growth or Enterprise plan.',
     code: 'UPGRADE_REQUIRED',
   });
+};
+
+/**
+ * Route guard for certificate lifecycle automation. Platform roles pass here so that
+ * support can read (requireTenantAccess still applies the support-access gate); the
+ * CLM controllers refuse every change from a platform role.
+ */
+export const requireClmEntitlement = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Authentication required' });
+    return;
+  }
+  if (isSuperRole(req.user.role)) {
+    next();
+    return;
+  }
+  const ent = await getTenantEntitlement(req.user.tenant);
+  if ((ent.addons || []).includes(CLM_ADDON)) {
+    next();
+    return;
+  }
+  res.status(403).json({ error: 'Certificate automation is an add-on that is not enabled for this tenant.', code: 'UPGRADE_REQUIRED', plan: CLM_ADDON });
 };
 
 /**
