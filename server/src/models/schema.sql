@@ -1436,7 +1436,7 @@ WHERE COALESCE(x.tenant_name, '') <> ''
 CREATE TABLE IF NOT EXISTS clm_licenses (
   tenant_name  VARCHAR(255) PRIMARY KEY,                    -- canonical lowercase
   plan         VARCHAR(20) NOT NULL,                        -- pilot | production
-  status       VARCHAR(20) NOT NULL DEFAULT 'active',       -- active | suspended | revoked
+  status       VARCHAR(20) NOT NULL,                        -- active | suspended | revoked (always set by the server)
   max_bindings INTEGER NOT NULL,
   max_devices  INTEGER NOT NULL,
   starts_at    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
