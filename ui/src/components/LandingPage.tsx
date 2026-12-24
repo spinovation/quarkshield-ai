@@ -64,8 +64,8 @@ import { CryptographicPostureCard, calculatePostureMetrics, PostureMetrics } fro
 // script and console push-upgrade all use the unversioned files in /downloads
 // (CURRENT_AGENT_VERSION). A second version is published side by side in its own
 // folder and listed as an extra link; set NEWER_AGENT to null to hide it.
-const CURRENT_AGENT_VERSION = '2.3.2';
-const NEWER_AGENT = { version: '2.3.4', base: '/downloads/v2.3.4' };
+const CURRENT_AGENT_VERSION = '2.3.4';
+const NEWER_AGENT: { version: string; base: string } | null = null;
 
 
 interface LandingPageProps {
@@ -1920,12 +1920,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                 {' · '}
                 <a href="/downloads/pqc-scanner-windows.zip" style={{ color: 'inherit', textDecoration: 'none' }} download>CLI .zip</a>
               </div>
+              {NEWER_AGENT && (
               <div className="dl-alt" style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--line-soft)' }}>
                 <span className="qs-preview-label">Preview build · v{NEWER_AGENT.version}:</span>{' '}
                 <a href={`${NEWER_AGENT.base}/QuarkShield-Setup.exe`} style={{ color: 'inherit' }} download>Installer (.exe)</a>
                 {' · '}
                 <a href={`${NEWER_AGENT.base}/quarkshield-scanner-windows-amd64.exe`} style={{ color: 'inherit' }} download>Portable .exe</a>
               </div>
+              )}
             </div>
 
             <div className="dl-card">
@@ -1945,12 +1947,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
               <div className="dl-alt">
                 <a href="/downloads/quarkshield-scanner-macos.zip" style={{ color: 'inherit', textDecoration: 'none' }} download>Portable .zip · universal CLI</a>
               </div>
+              {NEWER_AGENT && (
               <div className="dl-alt" style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--line-soft)' }}>
                 <span className="qs-preview-label">Preview build · v{NEWER_AGENT.version}:</span>{' '}
                 <a href={`${NEWER_AGENT.base}/QuarkShield-macOS.dmg`} style={{ color: 'inherit' }} download>.dmg (Universal)</a>
                 {' · '}
                 <a href={`${NEWER_AGENT.base}/quarkshield-scanner-macos.zip`} style={{ color: 'inherit' }} download>Portable .zip</a>
               </div>
+              )}
             </div>
 
             <div className="dl-card">
@@ -1973,6 +1977,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                   Raw binaries: <a href="/downloads/pqc-scanner-linux-amd64" style={{ color: 'var(--cyan)', textDecoration: 'none' }} download>amd64</a> · <a href="/downloads/pqc-scanner-linux-arm64" style={{ color: 'var(--cyan)', textDecoration: 'none' }} download>arm64</a>
                 </span>
               </div>
+              {NEWER_AGENT && (
               <div className="dl-alt" style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--line-soft)' }}>
                 <span className="qs-preview-label">Preview build · v{NEWER_AGENT.version}:</span>{' '}
                 <a href={`${NEWER_AGENT.base}/quarkshield-scanner-linux.tar.gz`} style={{ color: 'inherit' }} download>.tar.gz (Full Bundle)</a>
@@ -1981,6 +1986,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                 {' · '}
                 <a href={`${NEWER_AGENT.base}/quarkshield-scanner-linux-arm64`} style={{ color: 'inherit' }} download>arm64</a>
               </div>
+              )}
             </div>
           </div>
 
