@@ -1,0 +1,122 @@
+package clm
+
+import (
+	"errors"
+	"fmt"
+	"time"
+)
+
+// Job is what the SaaS sends a device. It carries no names, paths, commands or
+// algorithms: those come only from the grant the job points at.
+type Job struct {
+	JobID          string
+	BindingID      string
+	GrantID        string
+	GrantVersion   int
+	Kind           string
+	Step           string
+	Trigger        string
+	LeaseExpiresAt time.Time
+}
+
+// JobSteps are the only steps a device will carry out. A helper that deploys or
+// verifies also rolls back on the host when that fails, so rollback is not a step the
+// console can order.
+var JobSteps = []string{"GENERATE_KEY_AND_CSR", "ORDER", "DEPLOY", "VERIFY", "CLEANUP"}
+
+// StepRole says which kind of device carries out a step. The private key never leaves
+// the helper, and only the runner talks to a certificate authority.
+func StepRole(step string) string {
+	switch step {
+	case "GENERATE_KEY_AND_CSR", "DEPLOY", "VERIFY", "CLEANUP":
+		return "helper"
+	case "ORDER":
+		return "runner"
+	}
+	return ""
+}
+
+// JobTriggers a job may state. An emergency job also needs an order signed by the
+// approver, which is not built yet, so it is refused.
+var JobTriggers = []string{"expiry", "ari", "policy", "manual", "emergency"}
+
+// CheckJobForDevice is CheckJob plus the two questions only the device can answer: is
+// this grant for me, and is this step mine to do?
+func CheckJobForDevice(j *Job, g *Grant, tenant, role, keySHA256 string, now time.Time) error {
+	if err := CheckJob(j, g, now); err != nil {
+		return err
+	}
+	if err := g.AuthorizesDevice(tenant, role, keySHA256); err != nil {
+		return err
+	}
+	if StepRole(j.Step) != role {
+		return fmt.Errorf("step %s is not a %s step", j.Step, role)
+	}
+	return nil
+}
+
+// ParseJob reads a job and refuses any field it does not know.
+func ParseJob(data []byte) (*Job, error) {
+	v, err := DecodeStrict(data)
+	if err != nil {
+		return nil, err
+	}
+	f, err := objectAt("job", v, "job_id", "binding_id", "grant_id", "grant_version", "kind", "step", "trigger", "lease_expires_at")
+	if err != nil {
+		return nil, err
+	}
+	j := &Job{}
+	if j.JobID, err = f.str("job_id", idRe); err != nil {
+		return nil, err
+	}
+	if j.BindingID, err = f.str("binding_id", idRe); err != nil {
+		return nil, err
+	}
+	if j.GrantID, err = f.str("grant_id", idRe); err != nil {
+		return nil, err
+	}
+	if j.GrantVersion, err = f.integer("grant_version", 1, 999999999); err != nil {
+		return nil, err
+	}
+	if j.Kind, err = f.oneOf("kind", "certificate"); err != nil {
+		return nil, err
+	}
+	if j.Step, err = f.oneOf("step", JobSteps...); err != nil {
+		return nil, err
+	}
+	if j.Trigger, err = f.oneOf("trigger", JobTriggers...); err != nil {
+		return nil, err
+	}
+	if j.LeaseExpiresAt, err = parseTime(f, "lease_expires_at"); err != nil {
+		return nil, err
+	}
+	return j, nil
+}
+
+// CheckJob decides whether a device may act on a job. The grant must be the one the
+// device has verified and has on record for the binding. The device runs this check
+// itself, so a compromised console cannot widen what a job does.
+func CheckJob(j *Job, g *Grant, now time.Time) error {
+	if StepRole(j.Step) == "" {
+		return errors.New("the job names a step that does not exist")
+	}
+	if j.BindingID != g.BindingID {
+		return errors.New("the job is for a different binding than the grant")
+	}
+	if j.GrantID != g.GrantID {
+		return errors.New("the job names a different grant")
+	}
+	if j.GrantVersion != g.Version {
+		return fmt.Errorf("the job names grant version %d, but version %d is on record", j.GrantVersion, g.Version)
+	}
+	if j.Trigger == "emergency" {
+		return errors.New("an emergency job needs an order signed by the approver")
+	}
+	if !g.ExpiresAt.After(now) {
+		return errors.New("the grant has expired")
+	}
+	if !j.LeaseExpiresAt.After(now) {
+		return errors.New("the lease on this job has expired")
+	}
+	return nil
+}

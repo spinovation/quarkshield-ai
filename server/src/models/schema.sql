@@ -581,6 +581,155 @@ CREATE TABLE IF NOT EXISTS cert_expiry_alert_log (
   PRIMARY KEY (tenant_name, cert_id, stage, channel)
 );
 
+-- Certificate lifecycle management (CLM), Phase 0b: authority foundations.
+--
+-- clm_approver_keys: public keys a tenant's approver uses to sign grants and device
+-- enrollments. The private key never reaches QuarkShield. The server checks signatures
+-- to refuse bad uploads early; helpers and runners pin the key themselves and do not
+-- rely on this table.
+CREATE TABLE IF NOT EXISTS clm_approver_keys (
+  tenant_name   VARCHAR(255) NOT NULL,            -- canonical lowercase
+  key_id        TEXT NOT NULL,                    -- hex SHA-256 of the raw public key
+  public_key    TEXT NOT NULL,                    -- base64 Ed25519
+  label         TEXT NOT NULL,
+  status        VARCHAR(20) NOT NULL DEFAULT 'active',   -- active | revoked
+  statement     TEXT NOT NULL,                    -- the self-signed statement, as uploaded
+  registered_by TEXT NOT NULL,
+  created_at    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  revoked_at    TIMESTAMP WITH TIME ZONE,
+  revoked_by    TEXT,
+  PRIMARY KEY (tenant_name, key_id)
+);
+
+-- clm_job_events: the CLM audit log, one hash chain per tenant (lib/clmEvents.ts).
+-- Rows are only ever inserted.
+CREATE TABLE IF NOT EXISTS clm_job_events (
+  tenant_name VARCHAR(255) NOT NULL,              -- canonical lowercase
+  seq         BIGINT NOT NULL,
+  job_id      TEXT,
+  event_type  VARCHAR(50) NOT NULL,
+  actor       TEXT NOT NULL,
+  body        TEXT NOT NULL,                      -- canonical JSON
+  prev_hash   TEXT NOT NULL,
+  hash        TEXT NOT NULL,
+  created_at  TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (tenant_name, seq)
+);
+
+-- clm_devices: helpers (on web servers) and runners (the host that talks to CAs). Each
+-- has its own Ed25519 key and signs every request with it. A device exists only with an
+-- enrollment signed by the tenant's approver.
+CREATE TABLE IF NOT EXISTS clm_devices (
+  id              TEXT PRIMARY KEY,
+  tenant_name     VARCHAR(255) NOT NULL,          -- canonical lowercase
+  machine_id      VARCHAR(100) REFERENCES fleet_machines(id) ON DELETE SET NULL,
+  role            VARCHAR(20) NOT NULL,           -- helper | runner
+  host            TEXT NOT NULL,
+  public_key      TEXT NOT NULL,                  -- base64 Ed25519
+  key_sha256      TEXT NOT NULL UNIQUE,           -- a device key belongs to one device, in one tenant
+  key_protection  VARCHAR(20) NOT NULL,           -- software | tpm | pkcs11
+  enrollment      TEXT NOT NULL,                  -- the approver-signed enrollment, as presented
+  approver_key_id TEXT NOT NULL,
+  status          VARCHAR(20) NOT NULL DEFAULT 'active',   -- active | revoked
+  created_at      TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  revoked_at      TIMESTAMP WITH TIME ZONE,
+  revoked_by      TEXT,
+  last_seen_at    TIMESTAMP WITH TIME ZONE
+);
+CREATE INDEX IF NOT EXISTS idx_clm_devices_tenant ON clm_devices (tenant_name);
+
+-- One-time codes a tenant admin creates so a device may present its enrollment. Only
+-- the SHA-256 of a code is stored.
+CREATE TABLE IF NOT EXISTS clm_enroll_codes (
+  code_hash   TEXT PRIMARY KEY,
+  tenant_name VARCHAR(255) NOT NULL,
+  role        VARCHAR(20) NOT NULL,
+  host        TEXT NOT NULL,
+  created_by  TEXT NOT NULL,
+  created_at  TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at  TIMESTAMP WITH TIME ZONE NOT NULL,
+  used_at     TIMESTAMP WITH TIME ZONE,
+  device_id   TEXT
+);
+
+-- Nonces seen in signed device requests, kept for longer than a request stays valid.
+CREATE TABLE IF NOT EXISTS clm_device_nonces (
+  device_id TEXT NOT NULL,
+  nonce     TEXT NOT NULL,
+  seen_at   TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (device_id, nonce)
+);
+
+-- clm_bindings: one certificate on one service, on one helper.
+CREATE TABLE IF NOT EXISTS clm_bindings (
+  id              TEXT PRIMARY KEY,
+  tenant_name     VARCHAR(255) NOT NULL,
+  device_id       TEXT NOT NULL REFERENCES clm_devices(id),
+  label           TEXT NOT NULL,
+  current_cert_id TEXT REFERENCES pki_certificates(id) ON DELETE SET NULL,
+  managed_by      VARCHAR(20) NOT NULL DEFAULT 'clm',      -- clm | tlm | external
+  rollout_group   TEXT,
+  paused          BOOLEAN NOT NULL DEFAULT false,
+  created_by      TEXT NOT NULL,
+  created_at      TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_clm_bindings_tenant ON clm_bindings (tenant_name);
+
+-- clm_grants: approver-signed statements of what CLM may do for a binding. `body` is
+-- the exact signed bytes. Rows are never edited; a newer version supersedes an older one.
+CREATE TABLE IF NOT EXISTS clm_grants (
+  binding_id      TEXT NOT NULL REFERENCES clm_bindings(id),
+  version         INTEGER NOT NULL,
+  grant_id        TEXT NOT NULL,
+  tenant_name     VARCHAR(255) NOT NULL,
+  kind            VARCHAR(30) NOT NULL DEFAULT 'certificate',
+  body            TEXT NOT NULL,
+  body_sha256     TEXT NOT NULL,
+  signature       TEXT NOT NULL,
+  approver_key_id TEXT NOT NULL,
+  runner_keys     TEXT[] NOT NULL DEFAULT '{}',
+  expires_at      TIMESTAMP WITH TIME ZONE NOT NULL,
+  revoked_at      TIMESTAMP WITH TIME ZONE,
+  created_by      TEXT NOT NULL,
+  created_at      TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (binding_id, version)
+);
+CREATE INDEX IF NOT EXISTS idx_clm_grants_tenant ON clm_grants (tenant_name);
+
+-- clm_jobs: one renewal of one binding, under one grant version. A job is a pointer to
+-- a grant: it holds no names, paths or commands. csr_pem and certificate_pem are public
+-- material passed between the helper and the runner; a private key is never stored here.
+CREATE TABLE IF NOT EXISTS clm_jobs (
+  id               TEXT PRIMARY KEY,
+  tenant_name      VARCHAR(255) NOT NULL,
+  binding_id       TEXT NOT NULL REFERENCES clm_bindings(id),
+  grant_id         TEXT NOT NULL,
+  grant_version    INTEGER NOT NULL,
+  kind             VARCHAR(30) NOT NULL DEFAULT 'certificate',
+  trigger          VARCHAR(20) NOT NULL,                    -- expiry | ari | policy | manual
+  state            VARCHAR(30) NOT NULL DEFAULT 'SCHEDULED',
+  resume_state     VARCHAR(30),                             -- where a RETRY_WAIT job continues
+  active           BOOLEAN NOT NULL DEFAULT true,           -- false once the job no longer blocks the binding
+  attempts         INTEGER NOT NULL DEFAULT 0,              -- leases of the current step
+  lease_device_id  TEXT,
+  lease_expires_at TIMESTAMP WITH TIME ZONE,
+  not_before       TIMESTAMP WITH TIME ZONE,
+  csr_pem          TEXT,
+  certificate_pem  TEXT,
+  cert_fingerprint TEXT,
+  cert_serial      TEXT,
+  cert_not_after   TIMESTAMP WITH TIME ZONE,
+  error_code       TEXT,
+  error_message    TEXT,
+  created_by       TEXT NOT NULL,
+  created_at       TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at       TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  closed_at        TIMESTAMP WITH TIME ZONE
+);
+CREATE INDEX IF NOT EXISTS idx_clm_jobs_tenant ON clm_jobs (tenant_name, created_at);
+-- A binding has at most one job in progress.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_clm_jobs_one_active ON clm_jobs (binding_id) WHERE active;
+
 -- =========================================================================
 -- 9. HYBRID QUANTUM TLS REVERSE PROXIES
 -- =========================================================================

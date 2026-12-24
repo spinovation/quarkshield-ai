@@ -1,5 +1,5 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { requireAuth, requireSuperAdmin, requirePlatformAdmin, requireTenantAccess, requireTenantAdmin, requireIntegrationsEntitlement, requireRiskAssuranceEntitlement, getTenantEntitlement, localTenantEntitlement, isSuperRole, safeEqual, RISK_ASSURANCE_ADDON } from '../middleware/auth';
+import { requireAuth, requireSuperAdmin, requirePlatformAdmin, requireTenantAccess, requireTenantAdmin, requireIntegrationsEntitlement, requireRiskAssuranceEntitlement, requireClmEntitlement, getTenantEntitlement, localTenantEntitlement, isSuperRole, safeEqual, RISK_ASSURANCE_ADDON } from '../middleware/auth';
 import { allowServiceToken } from '../middleware/serviceToken';
 import { listServiceTokens, createServiceToken, revokeServiceToken, adminListServiceTokens, adminCreateServiceToken, adminRevokeServiceToken, adminEmailServiceToken } from '../controllers/serviceTokenController';
 import {
@@ -12,6 +12,10 @@ import { exportExecutiveReport, getReportStakeholders, saveReportStakeholders, s
 import { getSigningInventory } from '../controllers/signingController';
 import { getCertInventory } from '../controllers/certInventoryController';
 import { getCertAlertSettings, saveCertAlertSettings, testCertAlert } from '../controllers/certAlertController';
+import { listApproverKeys, registerApproverKey, revokeApproverKey, exportClmAudit } from '../controllers/clmController';
+import { requireClmDevice, listClmDevices, createEnrollCode, enrollClmDevice, revokeClmDevice, getClmDeviceSelf } from '../controllers/clmDeviceController';
+import { listClmJobs, createClmJob, cancelClmJob, leaseClmJob, reportClmJobResult } from '../controllers/clmJobController';
+import { listClmBindings, createClmBinding, pauseClmBinding, uploadClmGrant, getClmDeviceGrants } from '../controllers/clmGrantController';
 import { getPkiHierarchy, getPkiReadiness, getCaBlastRadius, probePkiChain } from '../controllers/pkiHierarchyController';
 import { twoFactorStatusSafe as twoFactorStatus, twoFactorSetupSafe as twoFactorSetup, twoFactorVerifySafe as twoFactorVerify, twoFactorDisableSafe as twoFactorDisable } from '../controllers/twoFactorController';
 import {
@@ -197,6 +201,31 @@ router.get('/pki/inventory', requireAuth, requireTenantAccess, getCertInventory)
 router.get('/alerts/cert-expiry', requireAuth, requireTenantAccess, getCertAlertSettings);
 router.put('/alerts/cert-expiry', requireAuth, requireTenantAccess, requireTenantAdmin, saveCertAlertSettings);
 router.post('/alerts/cert-expiry/test', requireAuth, requireTenantAccess, requireTenantAdmin, testCertAlert);
+// Certificate lifecycle automation (CLM add-on). Session logins only: service tokens,
+// fleet tokens and licence keys never reach these routes. Changes are tenant-admin
+// only, and the controller refuses platform roles.
+const clm = [requireAuth, requireTenantAccess, requireClmEntitlement];
+router.get('/clm/approver-keys', ...clm, listApproverKeys);
+router.post('/clm/approver-keys', ...clm, requireTenantAdmin, registerApproverKey);
+router.delete('/clm/approver-keys/:keyId', ...clm, requireTenantAdmin, revokeApproverKey);
+router.get('/clm/audit/export', ...clm, exportClmAudit);
+router.get('/clm/devices', ...clm, listClmDevices);
+router.post('/clm/enroll-codes', ...clm, requireTenantAdmin, createEnrollCode);
+router.post('/clm/devices/:id/revoke', ...clm, requireTenantAdmin, revokeClmDevice);
+router.get('/clm/bindings', ...clm, listClmBindings);
+router.post('/clm/bindings', ...clm, requireTenantAdmin, createClmBinding);
+router.post('/clm/bindings/:id/pause', ...clm, requireTenantAdmin, pauseClmBinding);
+router.post('/clm/grants', ...clm, requireTenantAdmin, uploadClmGrant);
+router.get('/clm/jobs', ...clm, listClmJobs);
+router.post('/clm/jobs', ...clm, requireTenantAdmin, createClmJob);
+router.post('/clm/jobs/:id/cancel', ...clm, requireTenantAdmin, cancelClmJob);
+// Device routes. No user session applies here: enrollment takes a one-time code plus an
+// approver-signed enrollment, and everything else must be signed by an enrolled device key.
+router.post('/clm/device/enroll', enrollClmDevice);
+router.get('/clm/device/self', requireClmDevice, getClmDeviceSelf);
+router.get('/clm/device/grants', requireClmDevice, getClmDeviceGrants);
+router.post('/clm/device/lease', requireClmDevice, leaseClmJob);
+router.post('/clm/device/jobs/:id/result', requireClmDevice, reportClmJobResult);
 router.get('/pki/readiness', requireAuth, requireTenantAccess, getPkiReadiness);
 router.get('/pki/ca/:id/blast-radius', requireAuth, requireTenantAccess, getCaBlastRadius);
 // Agentless PKI ingestion: probe a public TLS target and persist its chain into the

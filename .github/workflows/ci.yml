@@ -34,6 +34,25 @@ jobs:
       - name: Unit tests
         run: npm test
 
+  # The CLM authority rules exist twice, in Go (agent/clm) and in the server. The Go
+  # tests also fail when the shared vector file the server tests read is out of date.
+  clm:
+    name: clm (go vet + tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: agent/go.mod
+          cache: false
+      - name: Vet
+        run: go vet ./clm/... ./cmd/...
+      - name: Tests
+        run: go test ./clm/... ./cmd/...
+
   ui:
     name: ui (tsc)
     runs-on: ubuntu-latest

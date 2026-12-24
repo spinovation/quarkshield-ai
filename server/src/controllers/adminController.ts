@@ -249,7 +249,7 @@ export const updateSubscription = async (req: Request, res: Response) => {
  * Grant or revoke a plan add-on (e.g. 'risk_assurance' = Threat & Risk Graph, Continuous
  * Monitoring, RMF) on a client and its active licenses. Body: { addon, enabled }.
  */
-const KNOWN_ADDONS = new Set(['risk_assurance', 'qsg_posture']);
+const KNOWN_ADDONS = new Set(['risk_assurance', 'qsg_posture', 'clm']);
 export const updateClientAddons = async (req: Request, res: Response) => {
   const { name } = req.params;
   const addon = String(req.body?.addon || '').toLowerCase();
@@ -429,6 +429,14 @@ export const deleteClient = async (req: Request, res: Response) => {
     // 3. Cascade delete tenant settings
     await client.query('DELETE FROM tenant_settings WHERE LOWER(tenant_name) = LOWER($1)', [tenantName]);
     await client.query('DELETE FROM cert_expiry_alert_log WHERE LOWER(tenant_name) = LOWER($1)', [tenantName]);
+    await client.query('DELETE FROM clm_jobs WHERE LOWER(tenant_name) = LOWER($1)', [tenantName]);
+    await client.query('DELETE FROM clm_grants WHERE LOWER(tenant_name) = LOWER($1)', [tenantName]);
+    await client.query('DELETE FROM clm_bindings WHERE LOWER(tenant_name) = LOWER($1)', [tenantName]);
+    await client.query('DELETE FROM clm_device_nonces WHERE device_id IN (SELECT id FROM clm_devices WHERE LOWER(tenant_name) = LOWER($1))', [tenantName]);
+    await client.query('DELETE FROM clm_devices WHERE LOWER(tenant_name) = LOWER($1)', [tenantName]);
+    await client.query('DELETE FROM clm_enroll_codes WHERE LOWER(tenant_name) = LOWER($1)', [tenantName]);
+    await client.query('DELETE FROM clm_approver_keys WHERE LOWER(tenant_name) = LOWER($1)', [tenantName]);
+    await client.query('DELETE FROM clm_job_events WHERE LOWER(tenant_name) = LOWER($1)', [tenantName]);
 
     // 4. Cascade delete daily historical snapshots
     await client.query('DELETE FROM fleet_daily_snapshots WHERE LOWER(tenant_name) = LOWER($1)', [tenantName]);
