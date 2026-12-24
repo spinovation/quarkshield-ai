@@ -2,9 +2,10 @@
 // It runs on a host the customer has opted in: a web server (role "helper") or the
 // dedicated host that talks to certificate authorities (role "runner").
 //
-// This build covers identity and authority only: it creates the device key, enrolls
-// the device, fetches and checks the grants that name it, and checks a job against its
-// grant. It does not yet renew or install anything: next-job hands a valid job back.
+// This build creates the device key, enrolls the device, fetches and checks the grants
+// that name it, and carries out the first two steps of a renewal: the helper creates
+// the certificate key and signing request, and the runner orders the certificate.
+// Installing and verifying the certificate are not built yet: run hands those steps back.
 //
 // The device trusts one thing: the approver's public key, given to it at enrollment.
 // Every grant is checked against that key here, on the device. Nothing the QuarkShield
@@ -18,14 +19,21 @@
 //	quarkshield-clm status      --dir /etc/quarkshield-clm
 //	quarkshield-clm sync-grants --dir /etc/quarkshield-clm
 //	quarkshield-clm next-job    --dir /etc/quarkshield-clm
+//	quarkshield-clm run         --dir /etc/quarkshield-clm [--once] [--interval 60s]
+//
+// next-job fetches one job, checks it and hands it back. run fetches jobs and carries
+// them out, until stopped. A runner reads its CA and DNS settings from runner.json in
+// the directory.
 //
 // Set QUARKSHIELD_DISABLE_CLM=1, or create a file named clm.disabled in the directory,
 // to stop this program from doing anything.
 package main
 
 import (
+	"context"
 	"crypto/ed25519"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"net/url"
@@ -104,9 +112,98 @@ func call(server string, key ed25519.PrivateKey, method, path string, payload an
 	return (&clm.Client{Server: server, Key: key}).Do(method, path, payload, out)
 }
 
+// report sends a step result and names the job in any error.
+func report(client *clm.Client, job *clm.Job, result map[string]any) error {
+	result["step"] = job.Step
+	if err := client.Report(job.JobID, result); err != nil {
+		return fmt.Errorf("job %s: the result could not be reported: %w", job.JobID, err)
+	}
+	return nil
+}
+
+// reportFailure turns a step failure into "retry" or "failed" for the job record.
+func reportFailure(client *clm.Client, job *clm.Job, err error) error {
+	result := map[string]any{"outcome": "failed", "error_code": "step_failed", "message": err.Error()}
+	var se *clm.StepError
+	if errors.As(err, &se) {
+		result["error_code"] = se.Code
+		if se.Retry {
+			result["outcome"] = "retry"
+			if secs := int(se.RetryAfter / time.Second); secs > 0 {
+				result["retry_after_seconds"] = min(secs, 86400)
+			}
+		}
+	}
+	fmt.Printf("%-8s job %s (%s): %v\n", result["outcome"], job.JobID, job.Step, err)
+	return report(client, job, result)
+}
+
+// runOne leases one job and carries out its step. It returns false when no job was waiting.
+func runOne(dir string, s *state, key ed25519.PrivateKey, approver ed25519.PublicKey, client *clm.Client) (bool, error) {
+	leased, err := client.Lease()
+	if err != nil {
+		return false, err
+	}
+	if leased == nil {
+		return false, nil
+	}
+	// The job is only a pointer. Everything it may do comes from the grant this device
+	// has already verified and stored.
+	job, err := clm.ParseJob(leased.Job)
+	if err != nil {
+		return true, fmt.Errorf("the server sent a job that was refused, and it could not be reported: %v", err)
+	}
+	var g *clm.Grant
+	reason := ""
+	if stored, ok := s.Grants[job.BindingID]; !ok {
+		reason = "this device has no grant for the binding"
+	} else if g, err = clm.VerifyGrant(stored.Signed, approver); err != nil {
+		reason = "the stored grant no longer verifies: " + err.Error()
+	} else if err := clm.CheckJobForDevice(job, g, s.Tenant, s.Role, clm.KeyID(key.Public().(ed25519.PublicKey)), time.Now()); err != nil {
+		reason = err.Error()
+	}
+	if reason != "" {
+		fmt.Printf("REFUSED  job %s (%s): %s\n", job.JobID, job.Step, reason)
+		return true, report(client, job, map[string]any{"outcome": "refused", "message": reason})
+	}
+	switch job.Step {
+	case "GENERATE_KEY_AND_CSR":
+		csr, err := clm.GenerateKeyAndCSR(dir, job, g)
+		if err != nil {
+			return true, reportFailure(client, job, err)
+		}
+		fmt.Printf("done     job %s: new key kept on this host, signing request sent for %s\n", job.JobID, strings.Join(g.Names, ", "))
+		return true, report(client, job, map[string]any{"outcome": "done", "csr_pem": csr})
+
+	case "ORDER":
+		// The lease lasts ten minutes. Each progress report renews it while the CA works.
+		last := time.Time{}
+		progress := func(stage string) {
+			if time.Since(last) < 2*time.Minute && stage != "order placed" {
+				return
+			}
+			last = time.Now()
+			if err := report(client, job, map[string]any{"outcome": "progress", "message": stage}); err != nil {
+				fmt.Fprintf(os.Stderr, "quarkshield-clm: %v\n", err)
+			}
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Minute)
+		defer cancel()
+		issued, err := clm.Order(ctx, dir, job, g, leased.Data.CSRPEM, clm.OrderOptions{Progress: progress})
+		if err != nil {
+			return true, reportFailure(client, job, err)
+		}
+		fmt.Printf("done     job %s: certificate issued, valid until %s, fingerprint %s\n", job.JobID, issued.Leaf.NotAfter.UTC().Format("2006-01-02"), issued.FingerprintSHA256)
+		return true, report(client, job, map[string]any{"outcome": "done", "certificate_pem": issued.ChainPEM})
+	}
+	fmt.Printf("waiting  job %s: this build cannot carry out step %s yet. Handing the job back.\n", job.JobID, job.Step)
+	// Reported as "nothing handled", so the loop waits before it asks again.
+	return false, report(client, job, map[string]any{"outcome": "released"})
+}
+
 func main() {
 	if len(os.Args) < 2 {
-		die("a command is required: keygen, enroll, status, sync-grants, next-job")
+		die("a command is required: keygen, enroll, status, sync-grants, next-job, run")
 	}
 	fs := flag.NewFlagSet(os.Args[1], flag.ExitOnError)
 	dir := fs.String("dir", "/etc/quarkshield-clm", "directory for the device key and state")
@@ -114,6 +211,8 @@ func main() {
 	code := fs.String("code", "", "one-time enrollment code from the console")
 	enrollment := fs.String("enrollment", "", "enrollment file signed by the approver")
 	approverKey := fs.String("approver-key", "", "the approver's base64 public key, from quarkshield-approver pubkey")
+	once := fs.Bool("once", false, "run: handle at most one job, then stop")
+	interval := fs.Duration("interval", time.Minute, "run: how long to wait when no job is waiting")
 	_ = fs.Parse(os.Args[2:])
 
 	if os.Getenv("QUARKSHIELD_DISABLE_CLM") == "1" {
@@ -298,6 +397,41 @@ func main() {
 		fmt.Println("This build checks jobs but does not carry them out yet. Handing the job back.")
 		if err := client.Report(job.JobID, map[string]any{"step": job.Step, "outcome": "released"}); err != nil {
 			die("%v", err)
+		}
+
+	case "run":
+		if *interval < 5*time.Second {
+			die("--interval must be at least 5s")
+		}
+		s := loadState(*dir)
+		key, err := clm.OpenDeviceKeyFile(keyPath)
+		if err != nil {
+			die("%v", err)
+		}
+		approver, err := clm.ParsePublicKey(s.ApproverPublicKey)
+		if err != nil {
+			die("state.json is damaged")
+		}
+		client := &clm.Client{Server: s.Server, Key: key}
+		for {
+			// Grants are read again each round, so a sync-grants in another process is seen.
+			s = loadState(*dir)
+			handled, err := runOne(*dir, s, key, approver, client)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "quarkshield-clm: %v\n", err)
+			}
+			if *once {
+				if err != nil {
+					os.Exit(1)
+				}
+				return
+			}
+			if _, off := os.Stat(filepath.Join(*dir, "clm.disabled")); off == nil {
+				die("certificate automation was turned off on this host (%s exists)", filepath.Join(*dir, "clm.disabled"))
+			}
+			if !handled || err != nil {
+				time.Sleep(*interval)
+			}
 		}
 
 	default:

@@ -178,7 +178,7 @@ export const reportJobResult = async (d: JobDevice, jobId: string, input: Result
     if (notBefore) details.retry_at = notBefore.toISOString();
     const failedLike = t.state !== j.state && input.outcome !== 'done' && input.outcome !== 'progress';
     await client.query(
-      `UPDATE clm_jobs SET state = $2, resume_state = $3, active = $4::boolean, attempts = CASE WHEN $5::boolean THEN 0 ELSE attempts END,
+      `UPDATE clm_jobs SET state = $2, resume_state = $3, active = $4::boolean, attempts = CASE WHEN $5::boolean THEN 0 WHEN $16::boolean THEN GREATEST(attempts - 1, 0) ELSE attempts END,
               lease_device_id = CASE WHEN $6::timestamptz IS NULL THEN NULL ELSE lease_device_id END, lease_expires_at = $6::timestamptz, not_before = $7,
               csr_pem = COALESCE($8, csr_pem), certificate_pem = COALESCE($9, certificate_pem), cert_fingerprint = COALESCE($10, cert_fingerprint),
               cert_serial = COALESCE($11, cert_serial), cert_not_after = COALESCE($12::timestamptz, cert_not_after),
@@ -186,7 +186,9 @@ export const reportJobResult = async (d: JobDevice, jobId: string, input: Result
         WHERE id = $1`,
       [j.id, t.state, t.resumeState, t.active, t.resetAttempts, leaseExpires, notBefore,
         set.csr_pem ?? null, set.certificate_pem ?? null, set.cert_fingerprint ?? null, set.cert_serial ?? null, set.cert_not_after ?? null,
-        failedLike ? (input.errorCode || input.outcome) : null, failedLike ? (input.message || null) : null, now]);
+        failedLike ? (input.errorCode || input.outcome) : null, failedLike ? (input.message || null) : null, now,
+        // A device that hands a step back did not try it, so the hand-back is not an attempt.
+        input.outcome === 'released']);
     if (t.event) await appendClmEvent(client, d.tenant, { eventType: t.event, actor: `device:${d.id}`, jobId: j.id, details }, now);
     await client.query('COMMIT');
     return { state: t.state, leaseExpiresAt: leaseExpires ? isoSeconds(leaseExpires) : null };

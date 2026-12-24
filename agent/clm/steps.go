@@ -1,0 +1,210 @@
+package clm
+
+// What a device does for each step of a renewal job.
+//
+// This build carries out the first two steps: the helper creates the key and the
+// signing request, and the runner orders the certificate. Installing, verifying and
+// cleaning up are not built yet.
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/x509"
+	"encoding/pem"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"time"
+)
+
+// StepError is a failure with a short code for the job record. Retry says whether the
+// same step may be tried again later.
+type StepError struct {
+	Code       string
+	Message    string
+	Retry      bool
+	RetryAfter time.Duration
+}
+
+func (e *StepError) Error() string { return e.Message }
+
+func stepFail(code, format string, a ...any) *StepError {
+	return &StepError{Code: code, Message: fmt.Sprintf(format, a...)}
+}
+
+// PendingDir is where a helper keeps the new key of a job until the certificate is
+// installed. One directory per job, readable only by the service account.
+func PendingDir(dir string, j *Job) string {
+	return filepath.Join(dir, "pending", j.BindingID, j.JobID)
+}
+
+// writeNew writes a file that must not exist yet, readable only by the owner.
+func writeNew(path string, data []byte) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		_ = os.Remove(path)
+		return err
+	}
+	return f.Close()
+}
+
+// GenerateKeyAndCSR is the helper's first step. It creates a new private key for the
+// job, keeps it on this host, and returns the signing request.
+//
+// If the job already has a key here (the step ran, and its report was lost), that key is
+// used again, so the request the runner gets always matches the key this host holds.
+func GenerateKeyAndCSR(dir string, j *Job, g *Grant) (string, error) {
+	if err := CheckProfile(g.CryptoProfile); err != nil {
+		return "", stepFail("profile_not_supported", "%v", err)
+	}
+	pending := PendingDir(dir, j)
+	keyPath := filepath.Join(pending, "key.pem")
+	if err := os.MkdirAll(pending, 0o700); err != nil {
+		return "", &StepError{Code: "key_storage", Message: err.Error(), Retry: true}
+	}
+	var csr []byte
+	if data, err := os.ReadFile(keyPath); err == nil {
+		key, err := ParseKeyPEM(data)
+		if err != nil {
+			return "", stepFail("key_storage", "the key kept for this job cannot be read: %v", err)
+		}
+		if csr, err = BuildCSR(key, g); err != nil {
+			return "", stepFail("key_mismatch", "the key kept for this job does not fit the grant: %v", err)
+		}
+	} else if errors.Is(err, os.ErrNotExist) {
+		key, err := GenerateCertKey(g.CryptoProfile)
+		if err != nil {
+			return "", stepFail("key_generation", "%v", err)
+		}
+		keyPEM, err := MarshalKeyPEM(key)
+		if err != nil {
+			return "", stepFail("key_generation", "%v", err)
+		}
+		if csr, err = BuildCSR(key, g); err != nil {
+			return "", stepFail("csr", "%v", err)
+		}
+		if err := writeNew(keyPath, keyPEM); err != nil {
+			return "", &StepError{Code: "key_storage", Message: err.Error(), Retry: true}
+		}
+	} else {
+		return "", &StepError{Code: "key_storage", Message: err.Error(), Retry: true}
+	}
+	// The request is checked the way the runner will check it, so a fault shows up here.
+	if _, err := CheckCSR(string(csr), g); err != nil {
+		return "", stepFail("csr", "%v", err)
+	}
+	return string(csr), nil
+}
+
+// loadAccountKey reads the runner's account key for a connector, or creates it.
+func loadAccountKey(dir, connector string) (*ecdsa.PrivateKey, error) {
+	acmeDir := filepath.Join(dir, "acme")
+	if err := os.MkdirAll(acmeDir, 0o700); err != nil {
+		return nil, err
+	}
+	path := filepath.Join(acmeDir, connector+".account.key")
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		key, err := NewACMEAccountKey()
+		if err != nil {
+			return nil, err
+		}
+		der, err := x509.MarshalPKCS8PrivateKey(key)
+		if err != nil {
+			return nil, err
+		}
+		if err := writeNew(path, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})); err != nil {
+			return nil, err
+		}
+		return key, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	s, err := ParseKeyPEM(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %v", path, err)
+	}
+	key, ok := s.(*ecdsa.PrivateKey)
+	if !ok {
+		return nil, fmt.Errorf("%s is not an ECDSA key", path)
+	}
+	return key, nil
+}
+
+// OrderOptions are the parts of an order a test replaces.
+type OrderOptions struct {
+	Resolver     Resolver
+	PollInterval time.Duration
+	Progress     func(stage string)
+}
+
+// Order is the runner's step. It checks the signing request against the grant, orders
+// the certificate from the CA the grant names, and checks what comes back.
+func Order(ctx context.Context, dir string, j *Job, g *Grant, csrPEM string, opt OrderOptions) (*IssuedCert, error) {
+	csr, err := CheckCSR(csrPEM, g)
+	if err != nil {
+		return nil, stepFail("csr_not_as_granted", "%v", err)
+	}
+	cfg, err := LoadRunnerConfig(filepath.Join(dir, "runner.json"))
+	if err != nil {
+		return nil, stepFail("runner_not_configured", "the runner's configuration could not be used: %v", err)
+	}
+	conn, ok := cfg.Connectors[g.CA.Connector]
+	if !ok {
+		return nil, stepFail("connector_unknown", "the grant names the connector %q, which this runner does not have", g.CA.Connector)
+	}
+	// The grant decides which CA is used. A connector of the same name that points
+	// somewhere else is a mistake on one side, and the runner does not guess.
+	if conn.DirectoryURL != g.CA.DirectoryURL {
+		return nil, stepFail("connector_mismatch", "the grant names %s for connector %q, but this runner has %s", g.CA.DirectoryURL, g.CA.Connector, conn.DirectoryURL)
+	}
+	if !conn.TermsAgreed {
+		return nil, stepFail("terms_not_accepted", "connector %q has terms_agreed set to false in the runner's configuration", g.CA.Connector)
+	}
+	httpClient, err := conn.HTTPClientFor()
+	if err != nil {
+		return nil, stepFail("runner_not_configured", "%v", err)
+	}
+	solver, err := conn.Solver(nil)
+	if err != nil {
+		return nil, stepFail("dns_credential", "the DNS credential could not be used: %v", err)
+	}
+	if cf, ok := solver.(*Cloudflare); ok && conn.DNS.APIBase != "" {
+		cf.HTTP = httpClient // a private gateway is reached with the connector's roots
+	}
+	account, err := loadAccountKey(dir, g.CA.Connector)
+	if err != nil {
+		return nil, &StepError{Code: "account_key", Message: err.Error(), Retry: true}
+	}
+	resolver := opt.Resolver
+	if resolver == nil {
+		resolver = net.DefaultResolver
+	}
+	client := &ACMEClient{
+		DirectoryURL: conn.DirectoryURL, AccountKey: account, HTTP: httpClient, Contact: conn.ContactEmail,
+		TermsAgreed: conn.TermsAgreed, Solver: solver, Resolver: resolver,
+		CheckDNS: conn.DNSCheck != "wait", Wait: time.Duration(conn.DNSWaitSeconds) * time.Second,
+		FollowCNAME: !conn.NoFollowCNAME, Progress: opt.Progress, PollInterval: opt.PollInterval,
+	}
+	chain, err := client.Obtain(ctx, csr)
+	if err != nil {
+		var ae *ACMEError
+		if errors.As(err, &ae) {
+			return nil, &StepError{Code: ae.Code(), Message: ae.Error(), Retry: ae.Temporary(), RetryAfter: ae.RetryAfter}
+		}
+		return nil, stepFail("order_failed", "%v", err)
+	}
+	issued, err := CheckIssued(chain, g, csr.PublicKey, time.Now())
+	if err != nil {
+		// The CA issued something the grant does not allow. It is not passed on.
+		return nil, stepFail("certificate_not_as_granted", "%v", err)
+	}
+	return issued, nil
+}

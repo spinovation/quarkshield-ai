@@ -5,7 +5,7 @@ This guide is for two people:
 - the **platform administrator** who licenses certificate automation for a customer, and
 - the **tester** (or the customer's administrator) who sets it up and checks that it works.
 
-It covers what exists today. **Today the product does not renew a real certificate.** It sets up who may approve, which devices take part, what each renewal is allowed to do, and it runs a renewal job through its steps. The devices check each step but do not yet create keys, order from a certificate authority or reload a web server. Section 7 lists what cannot be tested yet.
+It covers what exists today. **Today the product orders a certificate but does not install it.** It sets up who may approve, which devices take part and what each renewal is allowed to do. The helper creates the certificate key and signing request, and the runner orders the certificate from the certificate authority. Installing the certificate on the web server, verifying it and rolling back are not built. Section 7 lists what cannot be tested yet.
 
 The certificate inventory and the expiry alerts are part of the base product and need no CLM license.
 
@@ -276,22 +276,62 @@ curl -sS -X POST $QS/api/clm/jobs -H "Authorization: Bearer $TOKEN" -H "Content-
 
 Expected: HTTP 201 and a job in state `SCHEDULED`.
 
-### Step 12. Helper: fetch the job
+### Step 12. Runner: write its settings
+
+The runner reads `runner.json` in its directory. The customer writes it. Nothing in it comes from QuarkShield, and the DNS credential never leaves the runner.
+
+```json
+{
+  "connectors": {
+    "letsencrypt-staging": {
+      "directory_url": "https://acme-staging-v02.api.letsencrypt.org/directory",
+      "terms_agreed": true,
+      "contact_email": "ops@example.com",
+      "dns": {
+        "provider": "cloudflare",
+        "zone_id": "<32-character zone ID>",
+        "token_file": "/etc/quarkshield-clm/cloudflare.token"
+      }
+    }
+  }
+}
+```
+
+- The connector name and `directory_url` must be the same as `ca.connector` and `ca.directory_url` in the grant. If they differ the runner refuses the job.
+- `terms_agreed` must be `true`. It records that the customer accepted the certificate authority's terms.
+- The token file holds a Cloudflare API token that can edit DNS in that one zone. Set its mode to `0600`; the runner refuses a file other users can read.
+- Cloudflare is the only DNS provider in this build.
+- Optional: `ca_bundle_file` (roots for a private certificate authority), `dns_check` (`resolve`, the default, waits until the runner can see the record; `wait` sleeps for `dns_wait_seconds`), `no_follow_cname`.
+
+Use the certificate authority's staging address for tests, so no real certificate is issued and no production limit is used up.
+
+### Step 12a. Helper: create the key and signing request
 
 ```bash
-sudo ./quarkshield-clm next-job --dir /etc/quarkshield-clm
+sudo ./quarkshield-clm run --once --dir /etc/quarkshield-clm
 ```
 
-Expected:
+Expected: `done     job job_…: new key kept on this host, signing request sent for portal.example.com`. The job moves to `KEY_READY`. The private key is in `/etc/quarkshield-clm/pending/<binding>/<job>/key.pem`, readable only by root. It is never sent anywhere.
 
-```text
-valid    job job_…: step GENERATE_KEY_AND_CSR for bnd_…, under grant version 1
-This build checks jobs but does not carry them out yet. Handing the job back.
+### Step 12b. Runner: order the certificate
+
+```bash
+sudo ./quarkshield-clm run --once --dir /etc/quarkshield-clm
 ```
 
-On the runner the same command prints `No job is waiting for this device.`, because the first step belongs to the helper.
+The runner checks the signing request against its own copy of the grant, creates the DNS record, waits for the certificate authority, removes the record and checks the certificate that comes back.
 
-This is as far as today's build goes on a real host.
+Expected: `done     job job_…: certificate issued, valid until …, fingerprint …`. The job moves to `ISSUED`.
+
+### Step 12c. Helper: the install step is handed back
+
+```bash
+sudo ./quarkshield-clm run --once --dir /etc/quarkshield-clm
+```
+
+Expected: `waiting  job job_…: this build cannot carry out step DEPLOY yet. Handing the job back.` The job stays in `ISSUED`. This is as far as today's build goes.
+
+Without `--once`, `run` keeps going: it handles each job as it arrives and asks again every minute when none is waiting. `next-job` still exists; it checks one job and hands it back without doing anything.
 
 ### Step 13. Tenant administrator: cancel the job and export the audit log
 
@@ -338,6 +378,8 @@ Run these after section 4. "Refused" means HTTP 403 unless another code is given
 
 On a local server with a throwaway database, with the real `quarkshield-approver` and `quarkshield-clm` tools: every row of section 5 and steps 1 to 13 of section 4 passed. The automated server tests cover the license state rules and the reading of a grant request.
 
+Ordering was tested against a pretend certificate authority and a pretend Cloudflare API that run on the test machine. It was **not** tested against Let's Encrypt, any other real certificate authority, or the real Cloudflare API.
+
 Not tested:
 
 - The switch and the details dialog were clicked through on a local server only, not on production.
@@ -350,7 +392,10 @@ Not tested:
 
 | Not built | Effect on testing |
 |---|---|
-| Devices carrying out the steps (key and signing request, order from the certificate authority, install, verify, roll back) | A job stops at the first step on a real host. No certificate is issued or installed. |
+| Installing the certificate on the web server, verifying it, rolling back and cleaning up | A job stops at `ISSUED`. The certificate is issued and recorded, not installed. |
+| DNS providers other than Cloudflare (Route 53 is next) | The runner can prove control of names only in a Cloudflare zone. |
+| HTTP validation, account binding (EAB) for commercial certificate authorities, ML-DSA certificates from a private certificate authority | Only DNS validation with an ACME certificate authority that needs no account binding. ML-DSA profiles fail with a clear reason. |
+| Picking up an order after the runner stops part way | The step is tried again from the start, which places a new order. |
 | Automatic start before a certificate expires | A renewal starts only when an administrator starts it. |
 | Maintenance windows | The grant carries them; nothing enforces them. |
 | Console screens for the customer's CLM work | Sections 4 and 5 use `curl`. |
