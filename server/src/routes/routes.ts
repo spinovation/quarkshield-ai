@@ -1,5 +1,5 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { requireAuth, requireSuperAdmin, requirePlatformAdmin, requireTenantAccess, requireTenantAdmin, requireIntegrationsEntitlement, requireRiskAssuranceEntitlement, requireClmEntitlement, getTenantEntitlement, localTenantEntitlement, isSuperRole, safeEqual, RISK_ASSURANCE_ADDON } from '../middleware/auth';
+import { requireAuth, requireSuperAdmin, requirePlatformAdmin, requireTenantAccess, requireTenantAdmin, requireIntegrationsEntitlement, requireRiskAssuranceEntitlement, requireClmEntitlement, requireClmLicenseRecord, getTenantEntitlement, localTenantEntitlement, isSuperRole, safeEqual, RISK_ASSURANCE_ADDON } from '../middleware/auth';
 import { allowServiceToken } from '../middleware/serviceToken';
 import { listServiceTokens, createServiceToken, revokeServiceToken, adminListServiceTokens, adminCreateServiceToken, adminRevokeServiceToken, adminEmailServiceToken } from '../controllers/serviceTokenController';
 import {
@@ -15,6 +15,7 @@ import { getCertAlertSettings, saveCertAlertSettings, testCertAlert } from '../c
 import { listApproverKeys, registerApproverKey, revokeApproverKey, exportClmAudit } from '../controllers/clmController';
 import { requireClmDevice, listClmDevices, createEnrollCode, enrollClmDevice, revokeClmDevice, getClmDeviceSelf } from '../controllers/clmDeviceController';
 import { listClmJobs, createClmJob, cancelClmJob, leaseClmJob, reportClmJobResult } from '../controllers/clmJobController';
+import { getOwnClmLicense, listClmLicenses, putClmLicense, changeClmLicenseStatus } from '../controllers/clmLicenseController';
 import { listClmBindings, createClmBinding, pauseClmBinding, uploadClmGrant, getClmDeviceGrants } from '../controllers/clmGrantController';
 import { getPkiHierarchy, getPkiReadiness, getCaBlastRadius, probePkiChain } from '../controllers/pkiHierarchyController';
 import { twoFactorStatusSafe as twoFactorStatus, twoFactorSetupSafe as twoFactorSetup, twoFactorVerifySafe as twoFactorVerify, twoFactorDisableSafe as twoFactorDisable } from '../controllers/twoFactorController';
@@ -204,21 +205,30 @@ router.post('/alerts/cert-expiry/test', requireAuth, requireTenantAccess, requir
 // Certificate lifecycle automation (CLM add-on). Session logins only: service tokens,
 // fleet tokens and licence keys never reach these routes. Changes are tenant-admin
 // only, and the controller refuses platform roles.
+// `clm` needs an active CLM license: everything that adds or starts something.
+// `clmKept` needs only a license on record: reading, and stopping things. A tenant whose
+// license ended can still see its records, export its audit log and switch things off.
 const clm = [requireAuth, requireTenantAccess, requireClmEntitlement];
-router.get('/clm/approver-keys', ...clm, listApproverKeys);
+const clmKept = [requireAuth, requireTenantAccess, requireClmLicenseRecord];
+router.get('/clm/license', requireAuth, requireTenantAccess, getOwnClmLicense);
+router.get('/clm/approver-keys', ...clmKept, listApproverKeys);
 router.post('/clm/approver-keys', ...clm, requireTenantAdmin, registerApproverKey);
-router.delete('/clm/approver-keys/:keyId', ...clm, requireTenantAdmin, revokeApproverKey);
-router.get('/clm/audit/export', ...clm, exportClmAudit);
-router.get('/clm/devices', ...clm, listClmDevices);
+router.delete('/clm/approver-keys/:keyId', ...clmKept, requireTenantAdmin, revokeApproverKey);
+router.get('/clm/audit/export', ...clmKept, exportClmAudit);
+router.get('/clm/devices', ...clmKept, listClmDevices);
 router.post('/clm/enroll-codes', ...clm, requireTenantAdmin, createEnrollCode);
-router.post('/clm/devices/:id/revoke', ...clm, requireTenantAdmin, revokeClmDevice);
-router.get('/clm/bindings', ...clm, listClmBindings);
+router.post('/clm/devices/:id/revoke', ...clmKept, requireTenantAdmin, revokeClmDevice);
+router.get('/clm/bindings', ...clmKept, listClmBindings);
 router.post('/clm/bindings', ...clm, requireTenantAdmin, createClmBinding);
-router.post('/clm/bindings/:id/pause', ...clm, requireTenantAdmin, pauseClmBinding);
+router.post('/clm/bindings/:id/pause', ...clmKept, requireTenantAdmin, pauseClmBinding);
 router.post('/clm/grants', ...clm, requireTenantAdmin, uploadClmGrant);
-router.get('/clm/jobs', ...clm, listClmJobs);
+router.get('/clm/jobs', ...clmKept, listClmJobs);
 router.post('/clm/jobs', ...clm, requireTenantAdmin, createClmJob);
-router.post('/clm/jobs/:id/cancel', ...clm, requireTenantAdmin, cancelClmJob);
+router.post('/clm/jobs/:id/cancel', ...clmKept, requireTenantAdmin, cancelClmJob);
+// The CLM license itself: platform administrators only.
+router.get('/admin/clm/licenses', requirePlatformAdmin, listClmLicenses);
+router.put('/admin/clients/:name/clm-license', requirePlatformAdmin, putClmLicense);
+router.post('/admin/clients/:name/clm-license/:action', requirePlatformAdmin, changeClmLicenseStatus);
 // Device routes. No user session applies here: enrollment takes a one-time code plus an
 // approver-signed enrollment, and everything else must be signed by an enrolled device key.
 router.post('/clm/device/enroll', enrollClmDevice);

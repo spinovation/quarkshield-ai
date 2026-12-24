@@ -19,6 +19,7 @@ import {
 import { verifyChain, eventHash, GENESIS_HASH, ClmAuditExport } from '../src/lib/clmEvents';
 import { verifyRequest, requestKeyId } from '../src/lib/clmDeviceAuth';
 import { JOB_STEPS, stepRole } from '../src/lib/clmAuthority';
+import { licenseState, parseLicenseInput, LicenseInputError, PLAN_DEFAULTS, NO_LICENSE, MAX_BINDINGS_CEILING } from '../src/lib/clmLicense';
 import {
   JOB_STATES, JobState, OUTCOMES, cancellable, checkCsr, leasableStates, midSwitch, namesOutsideGrant, nextStep, parseResult,
   readIssuedChain, retryDelayMs, transition,
@@ -238,6 +239,60 @@ test('job results: only known fields and shapes are read', () => {
   assert.deepEqual(namesOutsideGrant('DNS:portal.example.com, IP Address:10.0.0.5', ['portal.example.com']), ['IP Address:10.0.0.5']);
   assert.deepEqual(namesOutsideGrant('DNS:a.example.com', ['*.example.com']), ['DNS:a.example.com'], 'a wildcard grant covers the wildcard name only');
   assert.deepEqual(namesOutsideGrant(undefined, ['portal.example.com']), ['(no names)']);
+});
+
+// ---- The CLM license ----
+
+test('license: the state follows the stored status and the end date', () => {
+  const now = new Date('2027-01-10T00:00:00Z');
+  const later = new Date('2027-02-01T00:00:00Z'), earlier = new Date('2027-01-09T23:59:59Z');
+  assert.equal(licenseState(null, now), 'none');
+  assert.equal(licenseState(undefined, now), 'none');
+  assert.equal(licenseState({ status: 'active', expires_at: later }, now), 'active');
+  assert.equal(licenseState({ status: 'active', expires_at: earlier }, now), 'expired');
+  assert.equal(licenseState({ status: 'active', expires_at: now }, now), 'expired', 'the end instant itself is outside the license');
+  assert.equal(licenseState({ status: 'suspended', expires_at: later }, now), 'suspended');
+  assert.equal(licenseState({ status: 'revoked', expires_at: later }, now), 'revoked');
+  assert.equal(licenseState({ status: 'suspended', expires_at: earlier }, now), 'suspended');
+  // A status this code does not know never counts as active.
+  assert.equal(licenseState({ status: 'ACTIVE', expires_at: later }, now), 'revoked');
+  assert.equal(licenseState({ status: '', expires_at: later }, now), 'revoked');
+});
+
+test('license: a grant request is read strictly and filled from the plan', () => {
+  const now = new Date('2027-01-10T12:00:00Z');
+  const day = 24 * 3600 * 1000;
+  const pilot = parseLicenseInput({ plan: 'pilot' }, null, now);
+  assert.deepEqual({ b: pilot.maxBindings, d: pilot.maxDevices }, { b: PLAN_DEFAULTS.pilot.maxBindings, d: PLAN_DEFAULTS.pilot.maxDevices });
+  assert.equal(pilot.expiresAt.getTime(), now.getTime() + PLAN_DEFAULTS.pilot.days * day);
+
+  const prod = parseLicenseInput({ plan: 'production', maxBindings: 200, maxDevices: 12, expiresAt: '2027-12-31', note: ' PO 4411 ' }, null, now);
+  assert.equal(prod.maxBindings, 200);
+  assert.equal(prod.expiresAt.toISOString(), '2027-12-31T23:59:59.000Z', 'a plain date means the end of that day');
+  assert.equal(prod.note, 'PO 4411');
+
+  for (const bad of [
+    null, [], 'pilot', {}, { plan: 'trial' }, { plan: 'pilot', seats: 5 }, { plan: 'pilot', status: 'active' }, { plan: 'pilot', tenant: 'other' },
+    { plan: 'pilot', maxBindings: 0 }, { plan: 'pilot', maxBindings: -1 }, { plan: 'pilot', maxBindings: 1.5 }, { plan: 'pilot', maxBindings: '5' },
+    { plan: 'pilot', maxBindings: MAX_BINDINGS_CEILING + 1 }, { plan: 'pilot', maxDevices: 0 }, { plan: 'pilot', maxDevices: 1e9 },
+    { plan: 'pilot', expiresAt: 'soon' }, { plan: 'pilot', expiresAt: '2027-01-09' }, { plan: 'pilot', expiresAt: '2040-01-01' }, { plan: 'pilot', expiresAt: 1800000000 },
+    { plan: 'pilot', note: 'x'.repeat(501) }, { plan: 'pilot', note: 5 },
+  ]) {
+    assert.throws(() => parseLicenseInput(bad, null, now), LicenseInputError, JSON.stringify(bad));
+  }
+
+  // A change keeps what the request leaves out.
+  const current = { ...NO_LICENSE('acme'), state: 'active' as const, plan: 'pilot' as const, maxBindings: 9, maxDevices: 7, expiresAt: new Date('2027-03-01T00:00:00Z'), note: 'first' };
+  const more = parseLicenseInput({ maxBindings: 12 }, current, now);
+  assert.deepEqual({ p: more.plan, b: more.maxBindings, d: more.maxDevices, e: more.expiresAt.toISOString(), n: more.note },
+    { p: 'pilot', b: 12, d: 7, e: '2027-03-01T00:00:00.000Z', n: 'first' });
+  // Moving to another plan starts from that plan's values, not the old limits.
+  const up = parseLicenseInput({ plan: 'production' }, current, now);
+  assert.deepEqual({ b: up.maxBindings, d: up.maxDevices }, { b: PLAN_DEFAULTS.production.maxBindings, d: PLAN_DEFAULTS.production.maxDevices });
+  assert.equal(up.expiresAt.getTime(), now.getTime() + PLAN_DEFAULTS.production.days * day);
+  // Renewing a license that has ended gives a new end date, not the old one.
+  const ended = { ...current, state: 'expired' as const, expiresAt: new Date('2027-01-01T00:00:00Z') };
+  assert.equal(parseLicenseInput({}, ended, now).expiresAt.getTime(), now.getTime() + PLAN_DEFAULTS.pilot.days * day);
 });
 
 const skip = process.env.CLM_TEST_DB ? false : 'set CLM_TEST_DB=1 and a throwaway database';

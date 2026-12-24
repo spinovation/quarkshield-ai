@@ -1429,3 +1429,21 @@ WHERE COALESCE(x.tenant_name, '') <> ''
         SELECT 1 FROM fleet_daily_snapshots y
         WHERE y.id <> x.id AND y.snapshot_date = x.snapshot_date
           AND LOWER(y.tenant_name) = LOWER(c.name));
+
+-- The CLM license: one row per tenant. Separate from endpoint license keys and plan
+-- add-ons. Platform staff grant and change it; the tenant reads it. "Expired" is not a
+-- stored status: it follows from expires_at.
+CREATE TABLE IF NOT EXISTS clm_licenses (
+  tenant_name  VARCHAR(255) PRIMARY KEY,                    -- canonical lowercase
+  plan         VARCHAR(20) NOT NULL,                        -- pilot | production
+  status       VARCHAR(20) NOT NULL DEFAULT 'active',       -- active | suspended | revoked
+  max_bindings INTEGER NOT NULL,
+  max_devices  INTEGER NOT NULL,
+  starts_at    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at   TIMESTAMP WITH TIME ZONE NOT NULL,
+  note         TEXT NOT NULL DEFAULT '',
+  granted_by   TEXT NOT NULL,
+  granted_at   TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_by   TEXT NOT NULL,
+  updated_at   TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

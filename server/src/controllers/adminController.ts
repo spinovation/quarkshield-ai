@@ -249,11 +249,14 @@ export const updateSubscription = async (req: Request, res: Response) => {
  * Grant or revoke a plan add-on (e.g. 'risk_assurance' = Threat & Risk Graph, Continuous
  * Monitoring, RMF) on a client and its active licenses. Body: { addon, enabled }.
  */
-const KNOWN_ADDONS = new Set(['risk_assurance', 'qsg_posture', 'clm']);
+const KNOWN_ADDONS = new Set(['risk_assurance', 'qsg_posture']);
 export const updateClientAddons = async (req: Request, res: Response) => {
   const { name } = req.params;
   const addon = String(req.body?.addon || '').toLowerCase();
   const enabled = req.body?.enabled !== false;
+  if (addon === 'clm') {
+    return res.status(400).json({ error: 'Certificate automation has its own license. Use the CLM license for this client instead of an add-on.' });
+  }
   if (!KNOWN_ADDONS.has(addon)) {
     return res.status(400).json({ error: `Unknown add-on. Expected one of: ${[...KNOWN_ADDONS].join(', ')}` });
   }
@@ -429,6 +432,7 @@ export const deleteClient = async (req: Request, res: Response) => {
     // 3. Cascade delete tenant settings
     await client.query('DELETE FROM tenant_settings WHERE LOWER(tenant_name) = LOWER($1)', [tenantName]);
     await client.query('DELETE FROM cert_expiry_alert_log WHERE LOWER(tenant_name) = LOWER($1)', [tenantName]);
+    await client.query('DELETE FROM clm_licenses WHERE LOWER(tenant_name) = LOWER($1)', [tenantName]);
     await client.query('DELETE FROM clm_jobs WHERE LOWER(tenant_name) = LOWER($1)', [tenantName]);
     await client.query('DELETE FROM clm_grants WHERE LOWER(tenant_name) = LOWER($1)', [tenantName]);
     await client.query('DELETE FROM clm_bindings WHERE LOWER(tenant_name) = LOWER($1)', [tenantName]);
