@@ -674,6 +674,13 @@ CREATE TABLE IF NOT EXISTS clm_bindings (
   created_at      TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_clm_bindings_tenant ON clm_bindings (tenant_name);
+-- The certificate the helper says is installed for the binding. The scheduler works out
+-- from its dates when a renewal is due.
+ALTER TABLE clm_bindings ADD COLUMN IF NOT EXISTS installed_fingerprint TEXT;
+ALTER TABLE clm_bindings ADD COLUMN IF NOT EXISTS installed_serial      TEXT;
+ALTER TABLE clm_bindings ADD COLUMN IF NOT EXISTS installed_not_before  TIMESTAMP WITH TIME ZONE;
+ALTER TABLE clm_bindings ADD COLUMN IF NOT EXISTS installed_not_after   TIMESTAMP WITH TIME ZONE;
+ALTER TABLE clm_bindings ADD COLUMN IF NOT EXISTS installed_reported_at TIMESTAMP WITH TIME ZONE;
 
 -- clm_grants: approver-signed statements of what CLM may do for a binding. `body` is
 -- the exact signed bytes. Rows are never edited; a newer version supersedes an older one.

@@ -1,9 +1,10 @@
 import { Request, Response } from 'express';
 import pool from '../config/db';
-import { ClmError, parseGrant } from '../lib/clmAuthority';
+import { ClmError } from '../lib/clmAuthority';
 import { appendClmEvent } from '../lib/clmEvents';
 import { cancellable, parseResult } from '../lib/clmJobs';
-import { JobRefused, grantProblem, leaseNextJob, newJobId, reportJobResult } from '../lib/clmJobStore';
+import { JobRefused, leaseNextJob, reportJobResult, startJob } from '../lib/clmJobStore';
+import { readInstalledCert } from '../lib/clmSchedule';
 import { tenantOf, refusePlatformRole, actorOf } from './clmController';
 import { clmDeviceOf } from './clmDeviceController';
 
@@ -12,8 +13,8 @@ import { clmDeviceOf } from './clmDeviceController';
  *
  * The console starts and cancels jobs and passes public material between devices. It
  * decides nothing about what a job does: each device checks the job against the grant
- * it verified itself. A job can be started by hand here; starting one automatically
- * before a certificate expires is not built yet.
+ * it verified itself. A job is started by hand here, or by the scheduler (clmScheduler)
+ * once the certificate is due under the grant's renewal rule.
  */
 
 const BINDING_ID_RE = /^bnd_[a-z0-9_]{1,40}_[0-9a-f]{6}$/;
@@ -23,7 +24,9 @@ const jobView = (r: any) => ({
   id: r.id, bindingId: r.binding_id, grantId: r.grant_id, grantVersion: r.grant_version, trigger: r.trigger,
   state: r.state, inProgress: r.active, attempts: r.attempts,
   leasedBy: r.lease_expires_at && new Date(r.lease_expires_at).getTime() > Date.now() ? r.lease_device_id : null,
-  leaseExpiresAt: r.lease_expires_at, retryAt: r.not_before,
+  leaseExpiresAt: r.lease_expires_at, retryAt: r.state === 'RETRY_WAIT' ? r.not_before : null,
+  // The certificate is issued and waits for the next maintenance window of the grant.
+  waitingForWindowUntil: r.state === 'ISSUED' && r.not_before && new Date(r.not_before).getTime() > Date.now() ? r.not_before : null,
   certificate: r.cert_fingerprint ? { fingerprintSha256: r.cert_fingerprint, serial: r.cert_serial, notAfter: r.cert_not_after } : null,
   errorCode: r.error_code, errorMessage: r.error_message,
   createdBy: r.created_by, createdAt: r.created_at, updatedAt: r.updated_at, closedAt: r.closed_at,
@@ -56,51 +59,16 @@ export const createClmJob = async (req: Request, res: Response) => {
   try {
     await client.query('BEGIN');
     const now = new Date();
-    const b = await client.query(
-      `SELECT b.paused, d.status AS device_status FROM clm_bindings b JOIN clm_devices d ON d.id = b.device_id WHERE b.tenant_name = $1 AND b.id = $2 FOR UPDATE OF b`,
-      [tenant, bindingId]);
-    const g = b.rows.length ? await client.query(`SELECT * FROM clm_grants WHERE binding_id = $1 ORDER BY version DESC LIMIT 1`, [bindingId]) : { rows: [] as any[] };
-    let refusal: [number, string] | null = null;
-    if (!b.rows.length) refusal = [404, 'No binding with that ID.'];
-    else if (b.rows[0].paused) refusal = [409, 'This binding is paused. Resume it before starting a renewal.'];
-    else if (b.rows[0].device_status !== 'active') refusal = [409, 'The helper device of this binding is revoked.'];
-    else if (!g.rows.length) refusal = [409, 'This binding has no grant yet. The approver must sign one first.'];
-    else {
-      const problem = await grantProblem(client as any, tenant, bindingId, Number(g.rows[0].version), now);
-      if (problem) refusal = [409, `A renewal cannot start: ${problem}.`];
-    }
-    if (!refusal) {
-      const grant = parseGrant(Buffer.from(g.rows[0].body, 'latin1'));
-      const runners = await client.query(
-        `SELECT 1 FROM clm_devices WHERE tenant_name = $1 AND role = 'runner' AND status = 'active' AND key_sha256 = ANY($2) LIMIT 1`, [tenant, grant.runnerKeySha256]);
-      if (!runners.rows.length) refusal = [409, 'A renewal cannot start: none of the runners named in the grant is active.'];
-      else {
-        // The approver set how many orders a week this binding may place.
-        const recent = await client.query(`SELECT COUNT(*)::int AS n FROM clm_jobs WHERE binding_id = $1 AND created_at > $2::timestamptz - interval '7 days' AND state <> 'CANCELLED'`, [bindingId, now]);
-        if (recent.rows[0].n >= grant.renewal.maxOrdersPerSevenDays) {
-          refusal = [429, `A renewal cannot start: the grant allows ${grant.renewal.maxOrdersPerSevenDays} in 7 days, and ${recent.rows[0].n} were started.`];
-        } else {
-          const active = await client.query(`SELECT id FROM clm_jobs WHERE binding_id = $1 AND active`, [bindingId]);
-          if (active.rows.length) refusal = [409, `This binding already has a renewal in progress (${active.rows[0].id}).`];
-        }
-      }
-    }
-    if (refusal) {
+    const started = await startJob(client as any, tenant, bindingId, { trigger: 'manual', createdBy: req.user?.email || 'unknown', actor: actorOf(req) }, now);
+    if ('refusal' in started) {
       await client.query('ROLLBACK');
-      return res.status(refusal[0]).json({ error: refusal[1] });
+      return res.status(started.refusal[0]).json({ error: started.refusal[1] });
     }
-    const id = newJobId();
-    const row = await client.query(
-      `INSERT INTO clm_jobs (id, tenant_name, binding_id, grant_id, grant_version, trigger, created_by, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, 'manual', $6, $7::timestamptz, $7::timestamptz) RETURNING *`,
-      [id, tenant, bindingId, g.rows[0].grant_id, g.rows[0].version, req.user?.email || 'unknown', now]);
-    await appendClmEvent(client, tenant, { eventType: 'JOB_SCHEDULED', actor: actorOf(req), jobId: id,
-      details: { binding_id: bindingId, grant_id: g.rows[0].grant_id, grant_version: Number(g.rows[0].version), trigger: 'manual' } }, now);
+    const row = { rows: [started.job] };
     await client.query('COMMIT');
     res.status(201).json({ tenant, job: jobView(row.rows[0]) });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => undefined);
-    if (err instanceof ClmError) return res.status(409).json({ error: `A renewal cannot start: the stored grant cannot be read (${err.message}).` });
     console.error('Error creating a CLM job:', err);
     res.status(500).json({ error: 'Could not start the renewal.' });
   } finally {
@@ -169,5 +137,47 @@ export const reportClmJobResult = async (req: Request, res: Response) => {
     if (err instanceof JobRefused) return res.status(err.status).json({ error: err.message });
     console.error('Error recording a CLM job result:', err);
     res.status(500).json({ error: 'Could not record the result.' });
+  }
+};
+
+// POST /api/clm/device/bindings/:id/installed  { certificate_pem }
+// A helper says which certificate is installed for one of its bindings. The scheduler
+// counts the next renewal from its dates. A helper that reported a false certificate could
+// only bring a renewal forward, and the grant limits how many may start in a week.
+export const reportClmInstalled = async (req: Request, res: Response) => {
+  const d = clmDeviceOf(req);
+  const id = String(req.params.id || '');
+  const body = req.body;
+  if (d.role !== 'helper' || !BINDING_ID_RE.test(id)) return res.status(404).json({ error: 'This device has no binding with that ID.' });
+  if (body === null || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some(k => k !== 'certificate_pem')) {
+    return res.status(400).json({ error: 'Send certificate_pem and nothing else.' });
+  }
+  let cert;
+  try { cert = readInstalledCert(body.certificate_pem); } catch (e) {
+    if (e instanceof ClmError) return res.status(400).json({ error: `The report was refused: ${e.message}.` });
+    throw e;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const now = new Date();
+    const b = await client.query(`SELECT installed_fingerprint FROM clm_bindings WHERE id = $1 AND tenant_name = $2 AND device_id = $3 FOR UPDATE`, [id, d.tenant, d.id]);
+    if (!b.rows.length) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'This device has no binding with that ID.' }); }
+    const changed = b.rows[0].installed_fingerprint !== cert.fingerprintSha256;
+    await client.query(
+      `UPDATE clm_bindings SET installed_fingerprint = $2, installed_serial = $3, installed_not_before = $4, installed_not_after = $5, installed_reported_at = $6 WHERE id = $1`,
+      [id, cert.fingerprintSha256, cert.serial, cert.notBefore, cert.notAfter, now]);
+    if (changed) {
+      await appendClmEvent(client, d.tenant, { eventType: 'CERT_REPORTED', actor: `device:${d.id}`,
+        details: { binding_id: id, fingerprint_sha256: cert.fingerprintSha256, serial: cert.serial, not_before: cert.notBefore.toISOString(), not_after: cert.notAfter.toISOString() } }, now);
+    }
+    await client.query('COMMIT');
+    res.json({ bindingId: id, fingerprintSha256: cert.fingerprintSha256, notAfter: cert.notAfter.toISOString(), changed });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    console.error('Error recording an installed certificate:', err);
+    res.status(500).json({ error: 'Could not record the certificate.' });
+  } finally {
+    client.release();
   }
 };

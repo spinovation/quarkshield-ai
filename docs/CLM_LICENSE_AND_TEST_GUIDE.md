@@ -243,6 +243,9 @@ Edit `grant.json`:
 - `names`: the host names the certificate may carry.
 - `expires_at`: a date in the future.
 - `version`: 1 for the first grant of a binding. Each later grant for the same binding must be one higher.
+- `renewal.fallback_lifetime_fraction_remaining`: when a renewal starts by itself. `0.33` means: once a third of the certificate's lifetime is left (day 60 of a 90-day certificate). From 0.1 to 0.9.
+- `renewal.max_orders_per_7_days`: the most renewals that may start for this binding in seven days, by hand and automatic together.
+- `maintenance_windows`: when the helper may switch certificates on the host. Leave the list empty to allow any time. See step 12f.
 
 ```bash
 ./quarkshield-approver sign-grant --key approver.key --in grant.json --out grant.signed.json
@@ -559,6 +562,60 @@ Once the install has started, an administrator can no longer cancel the job. The
 
 Without `--once`, `run` keeps going: it handles each job as it arrives and asks again every minute when none is waiting. `next-job` still exists; it checks one job and hands it back without doing anything.
 
+### Step 12f. Automatic renewal and maintenance windows
+
+Nothing has to be switched on. A binding renews by itself once all of these hold:
+
+- The CLM license is active, the binding is not paused, and its grant is usable.
+- The helper has reported the certificate that is installed. `quarkshield-clm run` does this when it starts, when the certificate changes, and once an hour. A binding with no certificate yet needs its first renewal started by hand (step 11), or the certificate in use adopted (step 12c).
+- Only the share of the certificate's lifetime named in the grant is left.
+
+The server checks every five minutes. A renewal it starts is the same job as one started by hand, with trigger `expiry`, and passes the same checks.
+
+See the schedule of each binding:
+
+```bash
+curl -sS $QS/api/clm/bindings -H "Authorization: Bearer $TOKEN"
+```
+
+Each binding has a `renewal` object:
+
+| `status` | Meaning |
+|---|---|
+| `scheduled` | Not due yet. `dueAt` is when it will be. |
+| `due` | Due. A renewal starts at the next check. |
+| `in_progress` | A renewal is running. |
+| `held` | Due, but held back. `reason` says why, and `heldUntil` says until when if that is known. |
+| `off` | Will not start by itself. `reason` says why (paused, no grant, no installed certificate reported, license not active, and so on). |
+
+**When a due renewal is held back**
+
+| Cause | Wait |
+|---|---|
+| The last renewal failed or was rolled back | 1 hour, doubling for each failure in a row, at most 1 day |
+| The last renewal was cancelled | 1 day. To stop for longer, pause the binding. |
+| The grant's weekly limit is used up | Until an earlier renewal is more than 7 days old |
+| A renewal needs attention | Until an administrator cancels that job |
+
+**Maintenance windows**
+
+A window names the days it starts on and a start and end time, all in UTC:
+
+```json
+"maintenance_windows": [ { "days": ["SAT", "SUN"], "start_utc": "01:00", "end_utc": "05:00" } ]
+```
+
+- The key, the signing request and the order go ahead at any time. Only the install step waits for a window.
+- A window whose end is earlier than its start runs past midnight and belongs to the day it starts on.
+- Once the helper has started the switch, verify, roll back and cleanup run to the end, even if the window closes.
+- A waiting job is in state `ISSUED` and shows `waitingForWindowUntil`.
+- Windows apply to renewals started by hand as well. To install outside a window, the approver signs a new grant.
+- The server holds the job back, and the helper checks the window again against its own copy of the grant. A helper asked at the wrong time answers `outside_window` and installs nothing.
+
+Expected with a certificate that is already past its renewal point: within five minutes a job with `"trigger":"expiry"` and `"createdBy":"scheduler"` appears in `GET /api/clm/jobs`, and the audit log has `JOB_SCHEDULED` with actor `system`.
+
+To leave every renewal to be started by hand on a server, set `CLM_SCHEDULER=off` in its environment.
+
 ### Step 13. Tenant administrator: export the audit log
 
 ```bash
@@ -609,6 +666,8 @@ Ordering was tested against a pretend certificate authority and pretend Cloudfla
 
 Installing was tested with real Nginx 1.31.11 and real Apache 2.4.66 on macOS, run as an ordinary user on high ports, with the commands named in `helper.json`. It was **not** tested on Linux, as root, on port 443, or with the built-in `systemctl` commands.
 
+Automatic renewal was tested on the same local server with the real tools and a 30-second check: two certificates past their renewal point were renewed without anyone starting a job, one of them waited in `ISSUED` for a window three days away, a new certificate was left alone, and a cancelled renewal was not started again. The window arithmetic is checked with the same cases on the server and in the helper. It was **not** tested over days of real time, on a real server's five-minute timer, or with the helper refusing an install that the server offered outside a window (the two would have to disagree about the time).
+
 Not tested:
 
 - The switch and the details dialog were clicked through on a local server only, not on production.
@@ -621,16 +680,16 @@ Not tested:
 
 | Not built | Effect on testing |
 |---|---|
-| Starting a renewal by itself before a certificate expires, and maintenance windows | An administrator starts every job. |
 | Windows and IIS | The helper installs only on Nginx and Apache, on Linux. |
 | A check for revocation before a roll back | The helper goes back to the previous certificate unless it has expired. It cannot tell whether that certificate was revoked. |
 | DNS providers other than Cloudflare, Route 53, Azure DNS and Google Cloud DNS | Other DNS hosts need a CNAME from `_acme-challenge.<name>` into a zone at one of the four. On-premises DNS updates (RFC 2136) are not built. |
 | Route 53 through an assumed role in another AWS account, AWS SSO profiles, Azure certificate credentials, Azure and Google workload identity federation | The runner uses a credentials file or the machine's own identity only. |
 | Azure China, and clouds other than Azure public and Azure Government | Not supported. |
 | HTTP validation, account binding (EAB) for commercial certificate authorities, ML-DSA certificates from a private certificate authority | Only DNS validation with an ACME certificate authority that needs no account binding. ML-DSA profiles fail with a clear reason. |
+| Renewal timing from the certificate authority (ARI) | `use_ari` in the grant is read but not used. Renewals are timed by the lifetime fraction only. |
+| Starting the first certificate of a binding by itself | A binding with nothing installed and nothing adopted needs its first renewal started by hand. |
+| A warning when the next window is after the certificate's end date | The schedule shows both dates; nobody is told. |
 | Picking up an order after the runner stops part way | The step is tried again from the start, which places a new order. |
-| Automatic start before a certificate expires | A renewal starts only when an administrator starts it. |
-| Maintenance windows | The grant carries them; nothing enforces them. |
 | Console screens for the customer's CLM work | Sections 4 and 5 use `curl`. |
 | The two tools in the signed release download | Build them from the repository. |
 | Deleting a binding | A binding counts against the license for good. |

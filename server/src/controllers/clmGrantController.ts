@@ -7,6 +7,7 @@ import {
   ClmError, Grant, Signed, SIGNED_ALG, SIGNED_TYPE, parseGrant, parsePublicKey, parseSigned, verifyGrant,
   checkGrantTime, checkGrantSuccession,
 } from '../lib/clmAuthority';
+import { bindingSchedules } from '../lib/clmScheduler';
 import { appendClmEvent } from '../lib/clmEvents';
 import { tenantOf, refusePlatformRole, actorOf } from './clmController';
 import { clmDeviceOf } from './clmDeviceController';
@@ -63,7 +64,9 @@ export const listClmBindings = async (req: Request, res: Response) => {
        WHERE b.tenant_name = $1 ORDER BY b.created_at`, [tenant]);
     const g = await pool.query(`${LATEST_GRANTS} ORDER BY g.binding_id`, [tenant]);
     const grants = new Map(g.rows.map(row => [row.binding_id, grantView(row)]));
-    res.json({ tenant, bindings: r.rows.map(row => ({ ...bindingView(row), grant: grants.get(row.id) || null })) });
+    // When each binding renews on its own, and why not when it does not.
+    const schedules = await bindingSchedules(tenant);
+    res.json({ tenant, bindings: r.rows.map(row => ({ ...bindingView(row), grant: grants.get(row.id) || null, renewal: schedules.get(row.id) || null })) });
   } catch (err) {
     console.error('Error listing CLM bindings:', err);
     res.status(500).json({ error: 'Could not load the bindings.' });

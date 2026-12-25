@@ -108,3 +108,9 @@ func (c *Client) Lease() (*LeasedJob, error) {
 func (c *Client) Report(jobID string, result map[string]any) error {
 	return c.Do("POST", "/api/clm/device/jobs/"+jobID+"/result", result, nil)
 }
+
+// ReportInstalled tells the server which certificate is installed for a binding, so it
+// can work out when the next renewal is due.
+func (c *Client) ReportInstalled(bindingID, certPEM string) error {
+	return c.Do("POST", "/api/clm/device/bindings/"+bindingID+"/installed", map[string]any{"certificate_pem": certPEM}, nil)
+}

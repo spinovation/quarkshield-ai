@@ -26,6 +26,7 @@ import { attachUser, isWeakSecret } from './middleware/auth';
 import { logDownload } from './lib/downloadTracker';
 import { startPullScheduler } from './lib/pullScheduler';
 import { startCertExpiryAlertScheduler } from './lib/certExpiryAlertRunner';
+import { startClmScheduler } from './lib/clmScheduler';
 import { startThreatIntelScheduler } from './lib/threatIntel/feeds';
 import { scheduleRebuildForAllTenants } from './lib/threatGraph/store';
 
@@ -225,6 +226,8 @@ const startServers = () => {
   startPullScheduler();
   // Hourly certificate expiry alerts, for tenants that turned them on.
   startCertExpiryAlertScheduler();
+  // Certificate automation: starts a renewal once a certificate is due under its grant.
+  startClmScheduler();
   // Daily CISA KEV + FIRST EPSS sync; new intelligence re-scores every Risk Assurance tenant.
   startThreatIntelScheduler(() => scheduleRebuildForAllTenants('threat_intel_sync'));
 

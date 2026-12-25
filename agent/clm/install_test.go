@@ -163,6 +163,11 @@ func newInstallSetup(t *testing.T, action string, adopt bool, testFails, reloadF
 			t.Fatal(err)
 		}
 		s.svc.load() // the customer reloaded the service once after adopting
+		// The adopted certificate is what the helper reports as installed.
+		certPEM, fp, err := InstalledCertPEM(s.dir, s.job.BindingID)
+		if err != nil || len(fp) != 64 || strings.Count(certPEM, "BEGIN CERTIFICATE") != 1 {
+			t.Fatalf("installed certificate after adoption: %q %q %v", certPEM, fp, err)
+		}
 	}
 	if _, err := GenerateKeyAndCSR(s.dir, s.job, s.g); err != nil {
 		t.Fatal(err)

@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import pool from '../config/db';
 import { ClmError, Grant, parseGrant, stepRole } from './clmAuthority';
 import { appendClmEvent } from './clmEvents';
+import { nextWindowOpen, readInstalledCert, windowOpen } from './clmSchedule';
 import {
   JobState, LEASE_MS, MAX_ATTEMPTS, ResultInput, checkCsr, leasableStates, midSwitch, namesOutsideGrant, nextStep,
   readIssuedChain, retryDelayMs, transition,
@@ -57,12 +58,13 @@ export const leaseNextJob = async (d: JobDevice, now = new Date()): Promise<Leas
   try {
     await client.query('BEGIN');
     const c = await client.query(
-      `SELECT j.*, b.paused FROM clm_jobs j
+      `SELECT j.*, b.paused, g.body AS grant_body FROM clm_jobs j
          JOIN clm_bindings b ON b.id = j.binding_id
          JOIN clm_grants g ON g.binding_id = j.binding_id AND g.version = j.grant_version
         WHERE j.tenant_name = $1 AND j.active
           AND (j.lease_expires_at IS NULL OR j.lease_expires_at <= $2)
           AND (j.not_before IS NULL OR j.not_before <= $2)
+          AND (NOT b.paused OR j.state IN ('DEPLOYED', 'VERIFIED'))
           AND (CASE WHEN j.state = 'RETRY_WAIT' THEN j.resume_state ELSE j.state END) = ANY($3)
           AND (($4 = 'helper' AND b.device_id = $5) OR ($4 = 'runner' AND $6 = ANY(g.runner_keys)))
         ORDER BY j.created_at, j.id LIMIT 10 FOR UPDATE OF j SKIP LOCKED`,
@@ -86,6 +88,19 @@ export const leaseNextJob = async (d: JobDevice, now = new Date()): Promise<Leas
         if (j.paused) continue;
         const problem = await grantProblem(client as any, d.tenant, j.binding_id, Number(j.grant_version), now);
         if (problem) { await stop('FAILED', 'grant_not_usable', problem, 'JOB_FAILED'); continue; }
+      }
+      if (state === 'ISSUED') {
+        // The install step starts only inside a maintenance window of the grant. Outside one
+        // the job is set aside until the next window opens, so it does not hold up others.
+        let windows;
+        try { windows = parseGrant(Buffer.from(j.grant_body, 'latin1')).windows; } catch {
+          await stop('FAILED', 'grant_not_usable', 'the stored grant cannot be read', 'JOB_FAILED');
+          continue;
+        }
+        if (!windowOpen(windows, now)) {
+          await client.query(`UPDATE clm_jobs SET not_before = $2, updated_at = $3 WHERE id = $1`, [j.id, nextWindowOpen(windows, now), now]);
+          continue;
+        }
       }
       if (Number(j.attempts) >= MAX_ATTEMPTS) {
         const message = `${step} was started ${j.attempts} times without a result`;
@@ -189,6 +204,15 @@ export const reportJobResult = async (d: JobDevice, jobId: string, input: Result
         failedLike ? (input.errorCode || input.outcome) : null, failedLike ? (input.message || null) : null, now,
         // A device that hands a step back did not try it, so the hand-back is not an attempt.
         input.outcome === 'released']);
+    if (input.step === 'VERIFY' && input.outcome === 'done' && j.certificate_pem) {
+      // The service presents the new certificate, so the next renewal is counted from it.
+      try {
+        const c = readInstalledCert(j.certificate_pem);
+        await client.query(
+          `UPDATE clm_bindings SET installed_fingerprint = $2, installed_serial = $3, installed_not_before = $4, installed_not_after = $5, installed_reported_at = $6 WHERE id = $1`,
+          [j.binding_id, c.fingerprintSha256, c.serial, c.notBefore, c.notAfter, now]);
+      } catch (e) { if (!(e instanceof ClmError)) throw e; }
+    }
     if (t.event) await appendClmEvent(client, d.tenant, { eventType: t.event, actor: `device:${d.id}`, jobId: j.id, details }, now);
     await client.query('COMMIT');
     return { state: t.state, leaseExpiresAt: leaseExpires ? isoSeconds(leaseExpires) : null };
@@ -198,6 +222,51 @@ export const reportJobResult = async (d: JobDevice, jobId: string, input: Result
   } finally {
     client.release();
   }
+};
+
+/**
+ * Starts a renewal of a binding under its newest grant, or says why it may not start.
+ * A renewal started by hand and one started by the scheduler pass the same checks. The
+ * caller holds the transaction.
+ */
+export const startJob = async (
+  client: { query: typeof pool.query }, tenant: string, bindingId: string,
+  by: { trigger: 'manual' | 'expiry'; createdBy: string; actor: string }, now: Date,
+): Promise<{ job: any } | { refusal: [number, string] }> => {
+  const no = (status: number, message: string) => ({ refusal: [status, message] as [number, string] });
+  const b = await client.query(
+    `SELECT b.paused, d.status AS device_status FROM clm_bindings b JOIN clm_devices d ON d.id = b.device_id WHERE b.tenant_name = $1 AND b.id = $2 FOR UPDATE OF b`,
+    [tenant, bindingId]);
+  if (!b.rows.length) return no(404, 'No binding with that ID.');
+  if (b.rows[0].paused) return no(409, 'This binding is paused. Resume it before starting a renewal.');
+  if (b.rows[0].device_status !== 'active') return no(409, 'The helper device of this binding is revoked.');
+  const g = await client.query(`SELECT * FROM clm_grants WHERE binding_id = $1 ORDER BY version DESC LIMIT 1`, [bindingId]);
+  if (!g.rows.length) return no(409, 'This binding has no grant yet. The approver must sign one first.');
+  const problem = await grantProblem(client, tenant, bindingId, Number(g.rows[0].version), now);
+  if (problem) return no(409, `A renewal cannot start: ${problem}.`);
+  let grant: Grant;
+  try { grant = parseGrant(Buffer.from(g.rows[0].body, 'latin1')); } catch (e) {
+    if (e instanceof ClmError) return no(409, `A renewal cannot start: the stored grant cannot be read (${e.message}).`);
+    throw e;
+  }
+  const runners = await client.query(
+    `SELECT 1 FROM clm_devices WHERE tenant_name = $1 AND role = 'runner' AND status = 'active' AND key_sha256 = ANY($2) LIMIT 1`, [tenant, grant.runnerKeySha256]);
+  if (!runners.rows.length) return no(409, 'A renewal cannot start: none of the runners named in the grant is active.');
+  // The approver set how many orders a week this binding may place.
+  const recent = await client.query(`SELECT COUNT(*)::int AS n FROM clm_jobs WHERE binding_id = $1 AND created_at > $2::timestamptz - interval '7 days' AND state <> 'CANCELLED'`, [bindingId, now]);
+  if (recent.rows[0].n >= grant.renewal.maxOrdersPerSevenDays) {
+    return no(429, `A renewal cannot start: the grant allows ${grant.renewal.maxOrdersPerSevenDays} in 7 days, and ${recent.rows[0].n} were started.`);
+  }
+  const active = await client.query(`SELECT id FROM clm_jobs WHERE binding_id = $1 AND active`, [bindingId]);
+  if (active.rows.length) return no(409, `This binding already has a renewal in progress (${active.rows[0].id}).`);
+  const id = newJobId();
+  const row = await client.query(
+    `INSERT INTO clm_jobs (id, tenant_name, binding_id, grant_id, grant_version, trigger, created_by, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz, $8::timestamptz) RETURNING *`,
+    [id, tenant, bindingId, g.rows[0].grant_id, g.rows[0].version, by.trigger, by.createdBy, now]);
+  await appendClmEvent(client as any, tenant, { eventType: 'JOB_SCHEDULED', actor: by.actor, jobId: id,
+    details: { binding_id: bindingId, grant_id: g.rows[0].grant_id, grant_version: Number(g.rows[0].version), trigger: by.trigger } }, now);
+  return { job: row.rows[0] };
 };
 
 export { grantProblem };
