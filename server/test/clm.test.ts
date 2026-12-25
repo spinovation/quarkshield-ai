@@ -11,6 +11,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
+import { execFileSync } from 'child_process';
 import path from 'path';
 import {
   canonical, parseCanonical, parseSigned, parsePublicKey, verifyGrant, verifyEnrollment, verifyApproverKey,
@@ -24,6 +25,9 @@ import {
   JOB_STATES, JobState, OUTCOMES, cancellable, checkCsr, leasableStates, midSwitch, namesOutsideGrant, nextStep, parseResult,
   readIssuedChain, retryDelayMs, transition,
 } from '../src/lib/clmJobs';
+import {
+  CANCEL_HOLD_MS, ScheduleFacts, Window, decideSchedule, holdUntil, nextWindowOpen, readInstalledCert, renewalDueAt, windowOpen,
+} from '../src/lib/clmSchedule';
 
 interface Vectors {
   approver_public_key: string; helper_key_sha256: string; runner_key_sha256: string; now: string;
@@ -295,6 +299,87 @@ test('license: a grant request is read strictly and filled from the plan', () =>
   assert.equal(parseLicenseInput({}, ended, now).expiresAt.getTime(), now.getTime() + PLAN_DEFAULTS.pilot.days * day);
 });
 
+
+// The same cases are checked on the Go side (agent/clm/window_test.go, TestWindowOpen).
+test('maintenance windows: open, closed, past midnight, and when the next one opens', () => {
+  const night = [{ days: ['TUE', 'THU'], startUtc: '02:00', endUtc: '04:00' }];
+  const late = [{ days: ['SAT'], startUtc: '23:00', endUtc: '01:30' }];
+  const H = 3600 * 1000, M = 60 * 1000;
+  const cases: [string, Window[], string, boolean, number][] = [
+    ['no windows means any time', [], '2027-01-06T12:00:00Z', true, 0],
+    ['first minute', night, '2027-01-05T02:00:00Z', true, 0],
+    ['last minute', night, '2027-01-05T03:59:59Z', true, 0],
+    ['the end is not included', night, '2027-01-05T04:00:00Z', false, 46 * H],
+    ['just before', night, '2027-01-05T01:59:30Z', false, 30 * 1000],
+    ['wrong day', night, '2027-01-06T02:30:00Z', false, 23 * H + 30 * M],
+    ['after the last window of the week', night, '2027-01-07T04:00:00Z', false, 118 * H],
+    ['past midnight, before', late, '2027-01-09T22:59:00Z', false, M],
+    ['past midnight, evening part', late, '2027-01-09T23:10:00Z', true, 0],
+    ['past midnight, morning part belongs to the day it started', late, '2027-01-10T01:29:00Z', true, 0],
+    ['past midnight, over', late, '2027-01-10T01:30:00Z', false, 6 * 24 * H + 21 * H + 30 * M],
+    ['the nearest of several', [...night, ...late], '2027-01-08T00:00:00Z', false, 47 * H],
+  ];
+  for (const [name, windows, at, open, wait] of cases) {
+    const t = new Date(at);
+    assert.equal(windowOpen(windows, t), open, name);
+    assert.equal(nextWindowOpen(windows, t).getTime() - t.getTime(), wait, name);
+  }
+});
+
+test('schedule: a renewal is due by the grant\'s rule, and held back after trouble', () => {
+  const d = (s: string) => new Date(s);
+  // 90 days, a third left: due on day 60.
+  assert.equal(renewalDueAt(d('2027-01-01T00:00:00Z'), d('2027-04-01T00:00:00Z'), 1 / 3).toISOString(), '2027-03-02T00:00:00.000Z');
+  assert.equal(renewalDueAt(d('2027-01-01T00:00:00Z'), d('2027-01-07T00:00:00Z'), 0.5).toISOString(), '2027-01-04T00:00:00.000Z');
+
+  const at = d('2027-03-10T12:00:00Z');
+  const ago = (h: number) => new Date(at.getTime() - h * 3600 * 1000);
+  assert.equal(holdUntil([]), null);
+  assert.equal(holdUntil([{ state: 'CLOSED', closedAt: ago(1) }, { state: 'FAILED', closedAt: ago(2) }]), null, 'a success clears earlier failures');
+  assert.equal(holdUntil([{ state: 'FAILED', closedAt: ago(1) }])!.until.getTime(), at.getTime());
+  assert.equal(holdUntil([{ state: 'ROLLED_BACK', closedAt: ago(1) }, { state: 'FAILED', closedAt: ago(3) }, { state: 'CLOSED', closedAt: ago(9) }, { state: 'FAILED', closedAt: ago(20) }])!.until.getTime(),
+    at.getTime() + 3600 * 1000, 'two failures in a row wait two hours');
+  assert.equal(holdUntil(Array.from({ length: 12 }, () => ({ state: 'FAILED', closedAt: ago(1) })))!.until.getTime(), ago(1).getTime() + CANCEL_HOLD_MS, 'never more than a day');
+  assert.equal(holdUntil([{ state: 'CANCELLED', closedAt: ago(1) }, { state: 'CLOSED', closedAt: ago(5) }])!.until.getTime(), ago(1).getTime() + CANCEL_HOLD_MS);
+
+  const base: ScheduleFacts = {
+    licensed: true, paused: false, managedBy: 'clm', deviceActive: true, grantProblem: null, fraction: 1 / 3, maxOrdersPerSevenDays: 3, runnerActive: true,
+    installed: { notBefore: d('2027-01-01T00:00:00Z'), notAfter: d('2027-04-01T00:00:00Z') }, activeJobId: null, recentJobs: 0, ended: [],
+  };
+  const status = (over: Partial<ScheduleFacts>, t = at) => decideSchedule({ ...base, ...over }, t).status;
+  assert.equal(status({}), 'due');
+  assert.equal(status({}, d('2027-03-01T23:59:59Z')), 'scheduled');
+  assert.equal(status({}, d('2027-03-02T00:00:00Z')), 'due');
+  assert.equal(status({}, d('2027-05-01T00:00:00Z')), 'due', 'an expired certificate is still due');
+  assert.equal(decideSchedule(base, at).dueAt!.toISOString(), '2027-03-02T00:00:00.000Z');
+  for (const off of [{ licensed: false }, { paused: true }, { managedBy: 'tlm' }, { deviceActive: false }, { grantProblem: 'the grant was revoked' },
+    { runnerActive: false }, { installed: null }] as Partial<ScheduleFacts>[]) {
+    assert.equal(status(off), 'off', JSON.stringify(off));
+  }
+  assert.equal(status({ activeJobId: 'job_1' }), 'in_progress');
+  assert.equal(status({ recentJobs: 3 }), 'held');
+  assert.equal(status({ ended: [{ state: 'FAILED', closedAt: ago(0.5) }] }), 'held');
+  assert.equal(status({ ended: [{ state: 'FAILED', closedAt: ago(1.5) }] }), 'due');
+  assert.equal(status({ ended: [{ state: 'CANCELLED', closedAt: ago(23) }] }), 'held');
+  assert.equal(decideSchedule({ ...base, ended: [{ state: 'CANCELLED', closedAt: ago(23) }] }, at).heldUntil!.getTime(), at.getTime() + 3600 * 1000);
+  // Nothing about the dates is guessed when the grant cannot be used.
+  assert.equal(decideSchedule({ ...base, grantProblem: 'the grant has expired' }, at).dueAt, null);
+});
+
+const testCert = (days: number): string =>
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes', '-days', String(days), '-subj', '/CN=portal.example.com',
+    '-keyout', '/dev/null'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+
+test('an installed certificate is read for its dates only', () => {
+  const pem = testCert(90);
+  const c = readInstalledCert(pem + pem);
+  assert.match(c.fingerprintSha256, /^[0-9a-f]{64}$/);
+  assert.ok(Math.abs(c.notAfter.getTime() - c.notBefore.getTime() - 90 * 86400 * 1000) < 1000);
+  for (const bad of [undefined, 7, '', 'hello', '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n', pem.repeat(200)]) {
+    assert.ok(outcome_(() => readInstalledCert(bad)), 'a certificate was accepted that is not one');
+  }
+});
+
 const skip = process.env.CLM_TEST_DB ? false : 'set CLM_TEST_DB=1 and a throwaway database';
 if (!skip) after(async () => { await (await import('../src/config/db')).default.end(); });
 
@@ -442,5 +527,121 @@ test('jobs: one device gets a lease, and only it can report', { skip }, async ()
   verifyChain(x);
   const types = x.events.map(e => e.event_type);
   for (const want of ['JOB_LEASED', 'KEY_GENERATED', 'CERT_ORDERED', 'JOB_RETRY', 'JOB_FAILED']) assert.ok(types.includes(want), `no ${want} event`);
+  await wipe();
+});
+
+test('scheduler: starts a renewal when one is due, and the install step waits for a window', { skip }, async () => {
+  const { default: pool, initDb } = await import('../src/config/db');
+  const { leaseNextJob, reportJobResult } = await import('../src/lib/clmJobStore');
+  const { runClmScheduler, bindingSchedules } = await import('../src/lib/clmScheduler');
+  const { exportClmEvents } = await import('../src/lib/clmEvents');
+  await initDb();
+  const T = 'clmschedtest';
+  const wipe = async () => {
+    for (const t of ['clm_jobs', 'clm_grants', 'clm_bindings', 'clm_devices', 'clm_approver_keys', 'clm_job_events', 'clm_licenses']) await pool.query(`DELETE FROM ${t} WHERE tenant_name = $1`, [T]);
+  };
+  await wipe();
+  // The good grant of the shared cases: renew with 0.33 of the lifetime left, three renewals a week, windows on SAT and SUN 01:00 to 05:00 UTC.
+  const signed = V.cases.find(c => c.name === 'good grant')!.signed;
+  const body = Buffer.from(signed.body, 'base64').toString('latin1');
+  const H = { id: 'dev_st_h', tenant: T, role: 'helper' as const, keySha256: 'e'.repeat(64) };
+  // The runner is the one the signed grant names: the start check reads the grant itself, not the row beside it.
+  const R = { id: 'dev_st_r', tenant: T, role: 'runner' as const, keySha256: V.runner_key_sha256 };
+  await pool.query(`INSERT INTO clm_approver_keys (tenant_name, key_id, public_key, label, status, statement, registered_by) VALUES ($1, 'k1', 'x', 'Approver', 'active', 'x', 'test')`, [T]);
+  for (const d of [H, R]) {
+    await pool.query(`INSERT INTO clm_devices (id, tenant_name, role, host, public_key, key_sha256, key_protection, enrollment, approver_key_id) VALUES ($1, $2, $3, 'h', 'x', $4, 'software', 'x', 'k1')`,
+      [d.id, T, d.role, d.keySha256]);
+  }
+  const B = ['bnd_st_due', 'bnd_st_early', 'bnd_st_none', 'bnd_st_paused'];
+  for (const b of B) {
+    await pool.query(`INSERT INTO clm_bindings (id, tenant_name, device_id, label, created_by, paused) VALUES ($1, $2, $3, 'x', 'test', $4)`, [b, T, H.id, b === 'bnd_st_paused']);
+    await pool.query(`INSERT INTO clm_grants (binding_id, version, grant_id, tenant_name, body, body_sha256, signature, approver_key_id, runner_keys, expires_at, created_by)
+                      VALUES ($1, 3, 'grt_01', $2, $3, 'x', 'x', 'k1', $4, '2027-12-16T00:00:00Z', 'test')`, [b, T, body, [R.keySha256]]);
+  }
+  const installed = (b: string, from: string, to: string) => pool.query(
+    `UPDATE clm_bindings SET installed_fingerprint = $2, installed_not_before = $3, installed_not_after = $4, installed_reported_at = $3 WHERE id = $1`, [b, 'a'.repeat(64), from, to]);
+  // 90-day certificates: due a little after day 60.
+  await installed('bnd_st_due', '2027-01-01T00:00:00Z', '2027-04-01T00:00:00Z');
+  await installed('bnd_st_paused', '2027-01-01T00:00:00Z', '2027-04-01T00:00:00Z');
+  await installed('bnd_st_early', '2027-02-01T00:00:00Z', '2027-05-02T00:00:00Z');
+  const mine = (run: { started: { tenant: string; bindingId: string; jobId: string }[] }) => run.started.filter(s => s.tenant === T);
+
+  // Wednesday 2027-03-03 12:00 UTC: one binding is due. Without a license nothing starts.
+  const wed = new Date('2027-03-03T12:00:00Z');
+  assert.deepEqual(mine(await runClmScheduler(wed)), []);
+  assert.equal((await bindingSchedules(T, wed)).get('bnd_st_due')!.status, 'off');
+  await pool.query(`INSERT INTO clm_licenses (tenant_name, plan, status, max_bindings, max_devices, expires_at, granted_by, updated_by) VALUES ($1, 'pilot', 'active', 10, 10, '2028-01-01T00:00:00Z', 'test', 'test')`, [T]);
+  const view = await bindingSchedules(T, wed);
+  assert.deepEqual(B.map(b => view.get(b)!.status), ['due', 'scheduled', 'off', 'off']);
+  // 0.33 of 90 days is 29.7 days before the end.
+  assert.equal(view.get('bnd_st_due')!.dueAt!.toISOString(), '2027-03-02T07:12:00.000Z');
+  assert.match(view.get('bnd_st_none')!.reason, /has not reported an installed certificate/);
+  assert.deepEqual([view.get('bnd_st_due')!.windowOpenNow, view.get('bnd_st_due')!.nextWindowOpensAt!.toISOString()], [false, '2027-03-06T01:00:00.000Z']);
+
+  const first = mine(await runClmScheduler(wed));
+  assert.deepEqual(first.map(s => s.bindingId), ['bnd_st_due']);
+  const J = first[0].jobId;
+  const job = async () => (await pool.query(`SELECT state, trigger, created_by, active, not_before FROM clm_jobs WHERE id = $1`, [J])).rows[0];
+  assert.deepEqual([(await job()).trigger, (await job()).created_by], ['expiry', 'scheduler']);
+  // A second pass starts nothing more: the binding has a renewal in progress.
+  assert.deepEqual(mine(await runClmScheduler(new Date(wed.getTime() + 300000))), []);
+  assert.equal((await bindingSchedules(T, wed)).get('bnd_st_due')!.status, 'in_progress');
+
+  // The key and the order go ahead at once. The certificate then waits for Saturday 01:00.
+  const csr = '-----BEGIN CERTIFICATE REQUEST-----\nMIIB\n-----END CERTIFICATE REQUEST-----\n';
+  assert.equal((await leaseNextJob(H, wed))!.job.trigger, 'expiry');
+  await reportJobResult(H, J, { step: 'GENERATE_KEY_AND_CSR', outcome: 'done', csrPem: csr }, wed);
+  assert.equal((await leaseNextJob(R, wed))!.job.step, 'ORDER');
+  const pem = testCert(90);
+  const fp = readInstalledCert(pem).fingerprintSha256;
+  // The certificate of this test is not for the grant's names, so it is put in place directly.
+  await pool.query(`UPDATE clm_jobs SET state = 'ISSUED', attempts = 0, lease_device_id = NULL, lease_expires_at = NULL, certificate_pem = $2, cert_fingerprint = $3 WHERE id = $1`, [J, pem, fp]);
+  assert.equal(await leaseNextJob(H, wed), null, 'the install step is not offered outside a window');
+  assert.equal(new Date((await job()).not_before).toISOString(), '2027-03-06T01:00:00.000Z');
+  assert.equal(await leaseNextJob(H, new Date('2027-03-06T00:59:00Z')), null);
+  const sat = new Date('2027-03-06T01:00:30Z');
+  const deploy = await leaseNextJob(H, sat);
+  assert.deepEqual([deploy!.job.step, deploy!.data.certificate_pem], ['DEPLOY', pem]);
+  // Once the switch has started it runs to the end, window or not.
+  await reportJobResult(H, J, { step: 'DEPLOY', outcome: 'done', fingerprintSha256: fp }, sat);
+  const mon = new Date('2027-03-08T09:00:00Z');
+  assert.equal((await leaseNextJob(H, mon))!.job.step, 'VERIFY');
+  await reportJobResult(H, J, { step: 'VERIFY', outcome: 'done', fingerprintSha256: fp }, mon);
+  // The verified certificate becomes the installed one, and the next renewal is counted from it.
+  const b = (await pool.query(`SELECT installed_fingerprint FROM clm_bindings WHERE id = 'bnd_st_due'`)).rows[0];
+  assert.equal(b.installed_fingerprint, fp);
+  assert.equal((await leaseNextJob(H, mon))!.job.step, 'CLEANUP');
+  await reportJobResult(H, J, { step: 'CLEANUP', outcome: 'done' }, mon);
+  assert.equal((await job()).state, 'CLOSED');
+
+  // A failed automatic renewal is tried again after an hour, not at the next pass; a cancelled one after a day.
+  await installed('bnd_st_due', '2027-01-01T00:00:00Z', '2027-04-01T00:00:00Z');
+  const t0 = new Date('2027-03-08T10:00:00Z');
+  const J2 = mine(await runClmScheduler(t0))[0].jobId;
+  await leaseNextJob(H, t0);
+  await reportJobResult(H, J2, { step: 'GENERATE_KEY_AND_CSR', outcome: 'failed', errorCode: 'key_storage' }, t0);
+  assert.deepEqual(mine(await runClmScheduler(new Date(t0.getTime() + 59 * 60000))), []);
+  const held = (await bindingSchedules(T, new Date(t0.getTime() + 59 * 60000))).get('bnd_st_due')!;
+  assert.deepEqual([held.status, held.heldUntil!.toISOString()], ['held', '2027-03-08T11:00:00.000Z']);
+  const t1 = new Date(t0.getTime() + 61 * 60000);
+  const J3 = mine(await runClmScheduler(t1))[0].jobId;
+  await pool.query(`UPDATE clm_jobs SET state = 'CANCELLED', active = false, closed_at = $2 WHERE id = $1`, [J3, t1]);
+  assert.deepEqual(mine(await runClmScheduler(new Date(t1.getTime() + 23 * 3600000))), []);
+  // The grant allows three renewals in seven days; the first and the failed one count, the cancelled one does not.
+  const t2 = new Date(t1.getTime() + 25 * 3600000);
+  assert.equal(mine(await runClmScheduler(t2)).length, 1);
+  await pool.query(`UPDATE clm_jobs SET state = 'FAILED', active = false, closed_at = $1 WHERE tenant_name = $2 AND active`, [t2, T]);
+  const t3 = new Date(t2.getTime() + 5 * 3600000);
+  assert.deepEqual(mine(await runClmScheduler(t3)), []);
+  assert.match((await bindingSchedules(T, t3)).get('bnd_st_due')!.reason, /allows 3 renewals in 7 days/);
+
+  // A suspended license stops automatic starts.
+  await pool.query(`DELETE FROM clm_jobs WHERE tenant_name = $1`, [T]);
+  await pool.query(`UPDATE clm_licenses SET status = 'suspended' WHERE tenant_name = $1`, [T]);
+  assert.deepEqual(mine(await runClmScheduler(t3)), []);
+
+  const types = (await exportClmEvents(T)).events;
+  verifyChain(await exportClmEvents(T));
+  assert.ok(types.some(e => e.event_type === 'JOB_SCHEDULED' && e.actor === 'system' && e.body.includes('"trigger":"expiry"')));
   await wipe();
 });

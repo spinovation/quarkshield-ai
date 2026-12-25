@@ -207,6 +207,14 @@ func runOne(dir string, s *state, key ed25519.PrivateKey, approver ed25519.Publi
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 	defer cancel()
 	var out clm.Outcome
+	if job.Step == "DEPLOY" {
+		// The approver set when certificates may be switched on this host.
+		if open, wait := clm.WindowOpen(g.Windows, time.Now()); !open {
+			fmt.Printf("waiting  job %s: outside the maintenance windows of the grant; the next one opens in %s\n", job.JobID, wait.Round(time.Minute))
+			return true, report(client, job, map[string]any{"outcome": "retry", "error_code": "outside_window",
+				"message": "outside the maintenance windows of the grant", "retry_after_seconds": min(max(int(wait/time.Second), 60), 86400)})
+		}
+	}
 	switch job.Step {
 	case "DEPLOY":
 		out = clm.Deploy(ctx, dir, job, g, leased.Data.CertificatePEM, clm.InstallOptions{})
@@ -229,6 +237,31 @@ func runOne(dir string, s *state, key ed25519.PrivateKey, approver ed25519.Publi
 	}
 	fmt.Printf("%-8s job %s (%s): %s\n", out.Result, job.JobID, job.Step, out.Message)
 	return true, report(client, job, map[string]any{"outcome": out.Result, "error_code": out.Code, "message": out.Message})
+}
+
+// reportInstalled tells the server which certificate each binding has in use. A
+// certificate is sent again when it changes, and once an hour otherwise.
+func reportInstalled(dir string, s *state, client *clm.Client, sent map[string]string, last map[string]time.Time) {
+	for binding := range s.Grants {
+		certPEM, fingerprint, err := clm.InstalledCertPEM(dir, binding)
+		if err != nil || certPEM == "" {
+			continue
+		}
+		if sent[binding] == fingerprint && time.Since(last[binding]) < time.Hour {
+			continue
+		}
+		if err := client.ReportInstalled(binding, certPEM); err != nil {
+			if sent[binding] != "error:"+fingerprint {
+				fmt.Fprintf(os.Stderr, "quarkshield-clm: the installed certificate of %s could not be reported: %v\n", binding, err)
+			}
+			sent[binding], last[binding] = "error:"+fingerprint, time.Now().Add(-55*time.Minute) // tried again in five minutes
+			continue
+		}
+		if sent[binding] != fingerprint {
+			fmt.Printf("reported binding %s: installed certificate %s\n", binding, fingerprint)
+		}
+		sent[binding], last[binding] = fingerprint, time.Now()
+	}
 }
 
 func main() {
@@ -475,6 +508,7 @@ func main() {
 			die("state.json is damaged")
 		}
 		client := &clm.Client{Server: s.Server, Key: key}
+		sentCerts, sentAt := map[string]string{}, map[string]time.Time{}
 		for {
 			// Grants are read again each round, so a sync-grants in another process is seen.
 			s = loadState(*dir)
@@ -482,6 +516,7 @@ func main() {
 				for binding := range s.Grants {
 					_ = clm.PruneVersions(*dir, binding, time.Now())
 				}
+				reportInstalled(*dir, s, client, sentCerts, sentAt)
 			}
 			handled, err := runOne(*dir, s, key, approver, client)
 			if err != nil {
