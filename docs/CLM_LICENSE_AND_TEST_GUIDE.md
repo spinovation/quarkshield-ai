@@ -300,10 +300,151 @@ The runner reads `runner.json` in its directory. The customer writes it. Nothing
 - The connector name and `directory_url` must be the same as `ca.connector` and `ca.directory_url` in the grant. If they differ the runner refuses the job.
 - `terms_agreed` must be `true`. It records that the customer accepted the certificate authority's terms.
 - The token file holds a Cloudflare API token that can edit DNS in that one zone. Set its mode to `0600`; the runner refuses a file other users can read.
-- Cloudflare is the only DNS provider in this build.
+- The DNS provider is Cloudflare (above), Amazon Route 53 (Step 12-R53), Azure DNS (Step 12-AZ) or Google Cloud DNS (Step 12-GCP). A field that belongs to another provider is refused.
+- DNS hosted somewhere else: create a CNAME from `_acme-challenge.<name>` to a name in a zone at one of these four providers. The runner follows it and proves control there, so the main DNS credential never goes on the runner.
 - Optional: `ca_bundle_file` (roots for a private certificate authority), `dns_check` (`resolve`, the default, waits until the runner can see the record; `wait` sleeps for `dns_wait_seconds`), `no_follow_cname`.
 
 Use the certificate authority's staging address for tests, so no real certificate is issued and no production limit is used up.
+
+### Step 12-R53. Runner: use Amazon Route 53 for DNS
+
+For a name whose DNS is in Route 53, replace the `dns` part of the connector with one of these.
+
+With an access key in a file:
+
+```json
+"dns": {
+  "provider": "route53",
+  "zone_id": "<hosted zone ID, starts with Z>",
+  "credentials_file": "/etc/quarkshield-clm/route53.json"
+}
+```
+
+The credentials file is JSON. Set its mode to `0600`; the runner refuses a file other users can read.
+
+```json
+{ "access_key_id": "AKIA…", "secret_access_key": "…" }
+```
+
+With the role attached to the EC2 instance the runner is on (no key to store):
+
+```json
+"dns": {
+  "provider": "route53",
+  "zone_id": "<hosted zone ID, starts with Z>",
+  "instance_role": true
+}
+```
+
+- Set exactly one of `credentials_file` and `instance_role`.
+- The instance role is read from the instance metadata service, version 2. The hop limit must let the runner reach it (the default of 1 works when the runner is not in a container).
+- For AWS GovCloud (US) add `"region": "us-gov-west-1"`. The default is `us-east-1`, which is the commercial partition.
+- For a public certificate authority the hosted zone must be the public zone. See "Public and private zones" below.
+
+The key or role needs only this policy. Replace `<ZONE_ID>`; in GovCloud the ARNs start with `arn:aws-us-gov`.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["route53:ListResourceRecordSets", "route53:ChangeResourceRecordSets"],
+      "Resource": "arn:aws:route53:::hostedzone/<ZONE_ID>"
+    },
+    { "Effect": "Allow", "Action": "route53:GetChange", "Resource": "arn:aws:route53:::change/*" }
+  ]
+}
+```
+
+To limit the key to TXT records, add this condition to the first statement:
+
+```json
+"Condition": { "ForAllValues:StringEquals": { "route53:ChangeResourceRecordSetsRecordTypes": ["TXT"] } }
+```
+
+What the runner does in Route 53:
+
+| Moment | Action |
+|---|---|
+| Before validation | Reads the TXT record set at `_acme-challenge.<name>`, adds its value and writes the set back. Values already there are kept, and so is the set's TTL. A new set gets a TTL of 60 seconds. |
+| After the change | Waits up to two minutes for Route 53 to report the change as applied on all its servers, then checks the record as usual (`dns_check`). |
+| After validation, pass or fail | Removes only its own value. If it was the last value, the record set is deleted. |
+
+If the request is refused the job result names the AWS error, for example `AccessDenied` (the policy is missing an action or names another zone), `SignatureDoesNotMatch` (wrong secret key, or a GovCloud key without `region`) or `NoSuchHostedZone`.
+
+### Step 12-AZ. Runner: use Azure DNS
+
+With an app registration's secret in a file:
+
+```json
+"dns": {
+  "provider": "azure",
+  "zone": "example.com",
+  "subscription_id": "<subscription ID>",
+  "resource_group": "<resource group that holds the zone>",
+  "credentials_file": "/etc/quarkshield-clm/azure.json"
+}
+```
+
+The credentials file is JSON, mode `0600`:
+
+```json
+{ "tenant_id": "<tenant ID>", "client_id": "<application (client) ID>", "client_secret": "…" }
+```
+
+With the managed identity of the Azure VM the runner is on (no secret to store), replace `credentials_file` with:
+
+```json
+"managed_identity": true
+```
+
+- Set exactly one of `credentials_file` and `managed_identity`. For a user-assigned identity add `"identity_client_id": "<its client ID>"`.
+- For Azure Government add `"cloud": "usgovernment"`. The default is the public cloud.
+- For an Azure Private DNS zone add `"private_zone": true`.
+- `zone` is the zone's name in lower case. The name being proved must be inside it.
+- Give the app registration or identity the role **DNS Zone Contributor** on the zone only (**Private DNS Zone Contributor** for a private zone), not on the subscription.
+
+The runner reads the TXT record set, adds its value and writes it back only if nobody changed the set in between. Other values, the TTL and the set's metadata are kept. Afterwards it removes only its own value.
+
+Errors name the Azure code, for example `AuthorizationFailed` (the role is missing), `ResourceNotFound` (wrong subscription, resource group or zone, or `private_zone` set the wrong way) or `invalid_client` (wrong secret).
+
+### Step 12-GCP. Runner: use Google Cloud DNS
+
+With a service account key file, as downloaded from Google Cloud, mode `0600`:
+
+```json
+"dns": {
+  "provider": "google",
+  "project": "<project ID>",
+  "zone": "<managed zone name>",
+  "credentials_file": "/etc/quarkshield-clm/google-sa.json"
+}
+```
+
+With the service account of the Compute Engine VM the runner is on (no key to store), replace `credentials_file` with:
+
+```json
+"instance_service_account": true
+```
+
+- Set exactly one of `credentials_file` and `instance_service_account`.
+- `zone` is the managed zone's name (for example `example-zone`), not its DNS name.
+- The service account needs these permissions on the project: `dns.resourceRecordSets.list`, `.create`, `.update`, `.delete`, `dns.changes.create` and `dns.changes.get`. The predefined role **DNS Administrator** has them; a custom role with only these is narrower.
+- With the VM's service account, the VM's access scopes must also allow Cloud DNS read and write.
+- The same settings work for a private managed zone.
+
+The runner sends "remove the set as it is now, add it with my value" as one change, so a change made by someone else at the same moment makes it fail cleanly and try again. It waits up to two minutes for Cloud DNS to report the change done.
+
+### Public and private zones
+
+| Case | Works? |
+|---|---|
+| Public name, public certificate authority | Yes. The TXT record goes in the public zone. |
+| Internal host under a public domain (split DNS), public certificate authority | Yes. Only `_acme-challenge.<name>` has to be in the public zone. The host's address can stay in the private zone and is never published. Point the runner at the **public** zone. |
+| Name with no public zone at all (`corp.internal`, `.local`) and a public certificate authority | No. No public certificate authority issues for such names. Use a private one. |
+| Private ACME certificate authority that resolves names inside the network, with a private zone | Should work: Route 53 private hosted zones and Google private zones use the same settings, and Azure needs `private_zone`. Set `ca_bundle_file` for the authority. If the runner cannot resolve the private zone itself, set `dns_check` to `wait`. **Not tested** with a real private authority. |
+| Private certificate authority without ACME (Microsoft AD CS, AWS Private CA, Vault) | Not in this build. These need no DNS proof; they need their own connector. |
 
 ### Step 12a. Helper: create the key and signing request
 
@@ -464,7 +605,7 @@ Run these after section 4. "Refused" means HTTP 403 unless another code is given
 
 On a local server with a throwaway database, with the real `quarkshield-approver` and `quarkshield-clm` tools: every row of section 5 and steps 1 to 13 of section 4 passed. The automated server tests cover the license state rules and the reading of a grant request.
 
-Ordering was tested against a pretend certificate authority and a pretend Cloudflare API that run on the test machine. It was **not** tested against Let's Encrypt, any other real certificate authority, or the real Cloudflare API.
+Ordering was tested against a pretend certificate authority and pretend Cloudflare, Route 53, Azure DNS (public and private zones, with Microsoft Entra ID sign-in) and Google Cloud DNS (with Google's token service) that run on the test machine. The pretend Route 53 checks every request's signature with its own code, the pretend Google checks the signed statement, and the AWS signing code also reproduces the worked example in the AWS documentation. It was **not** tested against Let's Encrypt or any other real certificate authority, against any of the four real DNS services with a valid credential, or on a real EC2, Azure or Google VM using its machine identity.
 
 Installing was tested with real Nginx 1.31.11 and real Apache 2.4.66 on macOS, run as an ordinary user on high ports, with the commands named in `helper.json`. It was **not** tested on Linux, as root, on port 443, or with the built-in `systemctl` commands.
 
@@ -483,7 +624,9 @@ Not tested:
 | Starting a renewal by itself before a certificate expires, and maintenance windows | An administrator starts every job. |
 | Windows and IIS | The helper installs only on Nginx and Apache, on Linux. |
 | A check for revocation before a roll back | The helper goes back to the previous certificate unless it has expired. It cannot tell whether that certificate was revoked. |
-| DNS providers other than Cloudflare (Route 53 is next) | The runner can prove control of names only in a Cloudflare zone. |
+| DNS providers other than Cloudflare, Route 53, Azure DNS and Google Cloud DNS | Other DNS hosts need a CNAME from `_acme-challenge.<name>` into a zone at one of the four. On-premises DNS updates (RFC 2136) are not built. |
+| Route 53 through an assumed role in another AWS account, AWS SSO profiles, Azure certificate credentials, Azure and Google workload identity federation | The runner uses a credentials file or the machine's own identity only. |
+| Azure China, and clouds other than Azure public and Azure Government | Not supported. |
 | HTTP validation, account binding (EAB) for commercial certificate authorities, ML-DSA certificates from a private certificate authority | Only DNS validation with an ACME certificate authority that needs no account binding. ML-DSA profiles fail with a clear reason. |
 | Picking up an order after the runner stops part way | The step is tried again from the start, which places a new order. |
 | Automatic start before a certificate expires | A renewal starts only when an administrator starts it. |

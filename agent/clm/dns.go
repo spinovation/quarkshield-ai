@@ -49,13 +49,53 @@ type ConnectorConfig struct {
 	NoFollowCNAME bool `json:"no_follow_cname,omitempty"`
 }
 
-// DNSConfig selects the DNS provider and its credential.
+// DNSConfig selects the DNS provider and its credential. Each provider uses its own
+// fields; a field that belongs to another provider is refused.
 type DNSConfig struct {
-	Provider  string `json:"provider"` // cloudflare
-	ZoneID    string `json:"zone_id"`
-	TokenFile string `json:"token_file"`
-	// APIBase replaces the provider's public API address, for an API gateway or a test.
-	APIBase string `json:"api_base,omitempty"`
+	Provider string `json:"provider"` // cloudflare, route53, azure or google
+
+	// ZoneID is the Cloudflare zone ID (32 characters) or the Route 53 hosted zone ID
+	// (starts with Z).
+	ZoneID string `json:"zone_id,omitempty"`
+	// TokenFile holds the Cloudflare API token.
+	TokenFile string `json:"token_file,omitempty"`
+
+	// CredentialsFile holds the provider's credential as JSON: an AWS access key for
+	// route53, an app registration's secret for azure, a service account key for google.
+	CredentialsFile string `json:"credentials_file,omitempty"`
+
+	// InstanceRole makes the runner use the role attached to its EC2 instance for
+	// Route 53, in place of a credentials file.
+	InstanceRole bool `json:"instance_role,omitempty"`
+	// Region is the Route 53 signing region: us-east-1 (default) or us-gov-west-1.
+	Region string `json:"region,omitempty"`
+
+	// Zone is the Azure DNS zone name (example.com) or the Google Cloud DNS managed
+	// zone's name (not its DNS name).
+	Zone string `json:"zone,omitempty"`
+
+	// Azure: where the zone is.
+	SubscriptionID string `json:"subscription_id,omitempty"`
+	ResourceGroup  string `json:"resource_group,omitempty"`
+	// Cloud is public (default) or usgovernment.
+	Cloud string `json:"cloud,omitempty"`
+	// PrivateZone says the zone is an Azure Private DNS zone.
+	PrivateZone bool `json:"private_zone,omitempty"`
+	// ManagedIdentity makes the runner use the identity of its Azure VM, in place of a
+	// credentials file. IdentityClientID picks a user-assigned identity.
+	ManagedIdentity  bool   `json:"managed_identity,omitempty"`
+	IdentityClientID string `json:"identity_client_id,omitempty"`
+
+	// Google: the project that holds the managed zone.
+	Project string `json:"project,omitempty"`
+	// InstanceServiceAccount makes the runner use the service account of its Google
+	// Compute Engine VM, in place of a credentials file.
+	InstanceServiceAccount bool `json:"instance_service_account,omitempty"`
+
+	// APIBase replaces the provider's public API address, and AuthBase the address
+	// tokens are asked from (azure and google), for an API gateway or a test.
+	APIBase  string `json:"api_base,omitempty"`
+	AuthBase string `json:"auth_base,omitempty"`
 }
 
 var zoneIDRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
@@ -94,17 +134,8 @@ func LoadRunnerConfig(path string) (*RunnerConfig, error) {
 		if c.DNSWaitSeconds < 0 || c.DNSWaitSeconds > 3600 {
 			return nil, fmt.Errorf("%s: dns_wait_seconds must be from 0 to 3600", at)
 		}
-		if c.DNS.Provider != "cloudflare" {
-			return nil, fmt.Errorf("%s: dns.provider must be cloudflare (the only DNS provider in this build)", at)
-		}
-		if !zoneIDRe.MatchString(c.DNS.ZoneID) {
-			return nil, fmt.Errorf("%s: dns.zone_id must be the 32-character zone ID", at)
-		}
-		if c.DNS.TokenFile == "" {
-			return nil, fmt.Errorf("%s: dns.token_file is required", at)
-		}
-		if c.DNS.APIBase != "" && !urlRe.MatchString(c.DNS.APIBase) {
-			return nil, fmt.Errorf("%s: dns.api_base must be an https address", at)
+		if err := c.DNS.check(); err != nil {
+			return nil, fmt.Errorf("%s: %v", at, err)
 		}
 	}
 	return &cfg, nil
@@ -251,13 +282,4 @@ func (cf *Cloudflare) CleanUp(ctx context.Context, fqdn, value string) error {
 	}
 	_, err := cf.do(ctx, http.MethodDelete, "/zones/"+cf.ZoneID+"/dns_records/"+url.PathEscape(id), nil)
 	return err
-}
-
-// Solver builds the DNS provider for a connector.
-func (c *ConnectorConfig) Solver(client *http.Client) (DNSSolver, error) {
-	token, err := readSecretFile(c.DNS.TokenFile)
-	if err != nil {
-		return nil, err
-	}
-	return &Cloudflare{APIBase: c.DNS.APIBase, ZoneID: c.DNS.ZoneID, Token: token, HTTP: client}, nil
 }

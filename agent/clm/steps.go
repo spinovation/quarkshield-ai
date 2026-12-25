@@ -172,12 +172,10 @@ func Order(ctx context.Context, dir string, j *Job, g *Grant, csrPEM string, opt
 	if err != nil {
 		return nil, stepFail("runner_not_configured", "%v", err)
 	}
-	solver, err := conn.Solver(nil)
+	// A private gateway (dns.api_base) is reached with the connector's roots.
+	solver, err := conn.Solver(httpClient)
 	if err != nil {
 		return nil, stepFail("dns_credential", "the DNS credential could not be used: %v", err)
-	}
-	if cf, ok := solver.(*Cloudflare); ok && conn.DNS.APIBase != "" {
-		cf.HTTP = httpClient // a private gateway is reached with the connector's roots
 	}
 	account, err := loadAccountKey(dir, g.CA.Connector)
 	if err != nil {
