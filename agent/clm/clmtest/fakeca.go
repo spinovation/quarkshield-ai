@@ -1,6 +1,6 @@
 // Package clmtest holds a pretend certificate authority and DNS provider for tests.
 //
-// FakeCA speaks enough ACME (RFC 8555) and enough of the Cloudflare DNS API to run a
+// FakeCA speaks enough ACME (RFC 8555) and enough of the Cloudflare, Route 53, Azure and Google DNS APIs to run a
 // whole order on one machine. It checks what a real CA checks about a request: the
 // signature, the nonce, the address signed for, and the TXT record. It issues
 // certificates from a throwaway CA that nothing trusts. It is never part of a release.
@@ -11,6 +11,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -37,6 +38,45 @@ type FakeCA struct {
 	Server *httptest.Server
 	Token  string // the DNS API token it accepts
 	ZoneID string
+	// The pretend Route 53: its hosted zone and the access key it accepts.
+	R53ZoneID       string
+	R53Region       string // empty means us-east-1
+	AWSKeyID        string
+	AWSSecret       string
+	AWSSessionToken string // when set, requests must carry this session token
+	R53Deny         bool   // answer every signed request with AccessDenied
+	R53PendingPolls int    // how many times a change says PENDING first
+	R53Requests     int
+	R53ChangePolls  int
+	r53TTL          map[string]int
+	r53Pending      map[string]int
+
+	// The pretend Azure DNS and Microsoft Entra ID.
+	AzureTenant        string
+	AzureClientID      string
+	AzureSecret        string
+	AzureSub           string
+	AzureRG            string
+	AzureZone          string
+	AzurePrivate       bool // the zone is a private DNS zone
+	AzureDeny          bool
+	AzureTokenRequests int
+	AzureMetadata      map[string]map[string]string // record set metadata, by name
+
+	// The pretend Google Cloud DNS and token service.
+	GoogleProject       string
+	GoogleZone          string
+	GoogleEmail         string
+	GoogleDeny          bool
+	GooglePendingPolls  int
+	GoogleChangePolls   int
+	GoogleTokenRequests int
+	googleKey           *rsa.PrivateKey
+	gPending            map[string]int
+
+	accessTokens map[string]string // token -> "az" or "g"
+	cloudTTL     map[string]int    // "<provider>:<name>" -> TTL
+	cloudETag    map[string]string
 
 	mu sync.Mutex
 	// Knobs.
@@ -97,7 +137,14 @@ func mustCA(cn string, parent *x509.Certificate, parentKey *ecdsa.PrivateKey) (*
 
 // NewFakeCA starts the pretend CA on a local TLS port.
 func NewFakeCA() *FakeCA {
-	ca := &FakeCA{Token: "test-dns-token", ZoneID: strings.Repeat("ab", 16), nonces: map[string]bool{},
+	ca := &FakeCA{Token: "test-dns-token", ZoneID: strings.Repeat("ab", 16), R53ZoneID: "Z0TESTZONE0123456789",
+		AWSKeyID: "AKIATESTONLY00000000", AWSSecret: "testOnlySecret/notARealKey+0123456789abc", r53TTL: map[string]int{}, r53Pending: map[string]int{},
+		AzureTenant: "11111111-1111-4111-8111-111111111111", AzureClientID: "22222222-2222-4222-8222-222222222222",
+		AzureSecret: "test~Only.Secret_0123456789", AzureSub: "33333333-3333-4333-8333-333333333333", AzureRG: "dns-rg",
+		AzureZone: "example.com", AzureMetadata: map[string]map[string]string{},
+		GoogleProject: "pretend-project", GoogleZone: "example-zone", GoogleEmail: "clm-runner@pretend-project.iam.gserviceaccount.com",
+		gPending: map[string]int{}, accessTokens: map[string]string{}, cloudTTL: map[string]int{}, cloudETag: map[string]string{},
+		nonces:   map[string]bool{},
 		accounts: map[string]*ecdsa.PublicKey{}, orders: map[string]*order{}, txt: map[string]map[string]string{}, CNAMEs: map[string]string{}}
 	ca.root, ca.rootKey = mustCA("Pretend Root (tests only)", nil, nil)
 	ca.inter, ca.interKey = mustCA("Pretend Issuing CA (tests only)", ca.root, ca.rootKey)
@@ -288,6 +335,18 @@ func (ca *FakeCA) serve(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Path
 	if strings.HasPrefix(p, "/cf/") {
 		ca.serveDNS(w, r)
+		return
+	}
+	if strings.HasPrefix(p, "/az/") {
+		ca.serveAzure(w, r)
+		return
+	}
+	if strings.HasPrefix(p, "/g/") {
+		ca.serveGoogle(w, r)
+		return
+	}
+	if strings.HasPrefix(p, "/r53/") {
+		ca.serveRoute53(w, r)
 		return
 	}
 	switch {
