@@ -66,6 +66,15 @@ func strictEscape(s string) string {
 
 // checkSigV4 returns "" when the request is signed correctly for this server.
 func (ca *FakeCA) checkSigV4(r *http.Request, body []byte) (code, msg string) {
+	region := ca.R53Region
+	if region == "" {
+		region = "us-east-1"
+	}
+	return ca.checkSigV4For(r, body, region, "route53")
+}
+
+// checkSigV4For checks the signature for one region and service.
+func (ca *FakeCA) checkSigV4For(r *http.Request, body []byte, region, service string) (code, msg string) {
 	auth := r.Header.Get("Authorization")
 	const prefix = "AWS4-HMAC-SHA256 "
 	if !strings.HasPrefix(auth, prefix) {
@@ -82,17 +91,13 @@ func (ca *FakeCA) checkSigV4(r *http.Request, body []byte) (code, msg string) {
 	if len(cred) != 5 || cred[0] != ca.AWSKeyID {
 		return "InvalidClientTokenId", "The security token included in the request is invalid"
 	}
-	region := ca.R53Region
-	if region == "" {
-		region = "us-east-1"
-	}
 	stamp := r.Header.Get("X-Amz-Date")
 	when, err := time.Parse("20060102T150405Z", stamp)
 	if err != nil || time.Since(when) > 5*time.Minute || time.Since(when) < -5*time.Minute {
 		return "RequestExpired", "The request date is too far from the current time"
 	}
-	if cred[1] != stamp[:8] || cred[2] != region || cred[3] != "route53" || cred[4] != "aws4_request" {
-		return "SignatureDoesNotMatch", "Credential should be scoped to " + region + "/route53"
+	if cred[1] != stamp[:8] || cred[2] != region || cred[3] != service || cred[4] != "aws4_request" {
+		return "SignatureDoesNotMatch", "Credential should be scoped to " + region + "/" + service
 	}
 	if ca.AWSSessionToken != "" && r.Header.Get("X-Amz-Security-Token") != ca.AWSSessionToken {
 		return "InvalidClientTokenId", "The session token is not valid"

@@ -33,6 +33,12 @@ type RunnerConfig struct {
 // ConnectorConfig describes one CA the runner may order from. A grant names a connector
 // and its directory address; the runner orders only when both match an entry here.
 type ConnectorConfig struct {
+	// Type is acme (default), vault, aws-private-ca or adcs. The last three are private
+	// certificate authorities that issue without a DNS proof; see privateca.go.
+	Type string `json:"type,omitempty"`
+	// DirectoryURL is the CA's address, and must equal the address in the grant: the
+	// ACME directory, the Vault signing address, the AWS Private CA's address
+	// (AWSPrivateCAAddress) or the AD CS web enrollment address.
 	DirectoryURL string `json:"directory_url"`
 	// TermsAgreed records that the customer has read and accepted the CA's terms.
 	TermsAgreed  bool   `json:"terms_agreed"`
@@ -47,12 +53,17 @@ type ConnectorConfig struct {
 	DNSWaitSeconds int    `json:"dns_wait_seconds,omitempty"`
 	// NoFollowCNAME turns off publishing at the CNAME target of _acme-challenge.<name>.
 	NoFollowCNAME bool `json:"no_follow_cname,omitempty"`
+
+	// One of these goes with the private CA types.
+	Vault        *VaultConfig        `json:"vault,omitempty"`
+	AWSPrivateCA *AWSPrivateCAConfig `json:"aws_private_ca,omitempty"`
+	ADCS         *ADCSConfig         `json:"adcs,omitempty"`
 }
 
 // DNSConfig selects the DNS provider and its credential. Each provider uses its own
 // fields; a field that belongs to another provider is refused.
 type DNSConfig struct {
-	Provider string `json:"provider"` // cloudflare, route53, azure or google
+	Provider string `json:"provider"` // cloudflare, route53, azure, google or rfc2136
 
 	// ZoneID is the Cloudflare zone ID (32 characters) or the Route 53 hosted zone ID
 	// (starts with Z).
@@ -70,8 +81,9 @@ type DNSConfig struct {
 	// Region is the Route 53 signing region: us-east-1 (default) or us-gov-west-1.
 	Region string `json:"region,omitempty"`
 
-	// Zone is the Azure DNS zone name (example.com) or the Google Cloud DNS managed
-	// zone's name (not its DNS name).
+	// Zone is the Azure DNS zone name (example.com), the Google Cloud DNS managed
+	// zone's name (not its DNS name), or the zone's name on the customer's own name
+	// server (rfc2136).
 	Zone string `json:"zone,omitempty"`
 
 	// Azure: where the zone is.
@@ -91,6 +103,13 @@ type DNSConfig struct {
 	// InstanceServiceAccount makes the runner use the service account of its Google
 	// Compute Engine VM, in place of a credentials file.
 	InstanceServiceAccount bool `json:"instance_service_account,omitempty"`
+
+	// rfc2136: the zone's primary name server as host:port, and the TSIG key that signs
+	// the updates. The secret file holds the key's base64 secret.
+	Server         string `json:"server,omitempty"`
+	TSIGKeyName    string `json:"tsig_key_name,omitempty"`
+	TSIGAlgorithm  string `json:"tsig_algorithm,omitempty"`
+	TSIGSecretFile string `json:"tsig_secret_file,omitempty"`
 
 	// APIBase replaces the provider's public API address, and AuthBase the address
 	// tokens are asked from (azure and google), for an API gateway or a test.
@@ -127,6 +146,15 @@ func LoadRunnerConfig(path string) (*RunnerConfig, error) {
 		}
 		if c.ContactEmail != "" && !emailRe.MatchString(c.ContactEmail) {
 			return nil, fmt.Errorf("%s: contact_email is not an email address", at)
+		}
+		if c.Type != "" && c.Type != "acme" {
+			if err := c.checkPrivateCA(); err != nil {
+				return nil, fmt.Errorf("%s: %v", at, err)
+			}
+			continue
+		}
+		if c.Vault != nil || c.AWSPrivateCA != nil || c.ADCS != nil {
+			return nil, fmt.Errorf("%s: vault, aws_private_ca and adcs need the matching type", at)
 		}
 		if c.DNSCheck != "" && c.DNSCheck != "resolve" && c.DNSCheck != "wait" {
 			return nil, fmt.Errorf("%s: dns_check must be resolve or wait", at)
