@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"time"
@@ -165,21 +166,46 @@ func Order(ctx context.Context, dir string, j *Job, g *Grant, csrPEM string, opt
 	if conn.DirectoryURL != g.CA.DirectoryURL {
 		return nil, stepFail("connector_mismatch", "the grant names %s for connector %q, but this runner has %s", g.CA.DirectoryURL, g.CA.Connector, conn.DirectoryURL)
 	}
-	if !conn.TermsAgreed {
-		return nil, stepFail("terms_not_accepted", "connector %q has terms_agreed set to false in the runner's configuration", g.CA.Connector)
-	}
 	httpClient, err := conn.HTTPClientFor()
 	if err != nil {
 		return nil, stepFail("runner_not_configured", "%v", err)
 	}
+	var chain string
+	if conn.Type != "" && conn.Type != "acme" {
+		// A private CA: no account, no terms and no DNS proof. Its own policy and the
+		// runner's credential for it decide whether it issues.
+		chain, err = conn.issuePrivate(ctx, httpClient, j, g, csrPEM, csr, opt)
+		if err != nil {
+			var ce *CAError
+			if errors.As(err, &ce) {
+				return nil, &StepError{Code: ce.Code, Message: ce.Message, Retry: ce.Retry}
+			}
+			return nil, stepFail("order_failed", "%v", err)
+		}
+	} else if chain, err = orderACME(ctx, dir, g, conn, httpClient, csr, opt); err != nil {
+		return nil, err
+	}
+	issued, err := CheckIssued(chain, g, csr.PublicKey, time.Now())
+	if err != nil {
+		// The CA issued something the grant does not allow. It is not passed on.
+		return nil, stepFail("certificate_not_as_granted", "%v", err)
+	}
+	return issued, nil
+}
+
+// orderACME orders from an ACME CA and proves control of the names through DNS.
+func orderACME(ctx context.Context, dir string, g *Grant, conn *ConnectorConfig, httpClient *http.Client, csr *x509.CertificateRequest, opt OrderOptions) (string, error) {
+	if !conn.TermsAgreed {
+		return "", stepFail("terms_not_accepted", "connector %q has terms_agreed set to false in the runner's configuration", g.CA.Connector)
+	}
 	// A private gateway (dns.api_base) is reached with the connector's roots.
 	solver, err := conn.Solver(httpClient)
 	if err != nil {
-		return nil, stepFail("dns_credential", "the DNS credential could not be used: %v", err)
+		return "", stepFail("dns_credential", "the DNS credential could not be used: %v", err)
 	}
 	account, err := loadAccountKey(dir, g.CA.Connector)
 	if err != nil {
-		return nil, &StepError{Code: "account_key", Message: err.Error(), Retry: true}
+		return "", &StepError{Code: "account_key", Message: err.Error(), Retry: true}
 	}
 	resolver := opt.Resolver
 	if resolver == nil {
@@ -195,14 +221,9 @@ func Order(ctx context.Context, dir string, j *Job, g *Grant, csrPEM string, opt
 	if err != nil {
 		var ae *ACMEError
 		if errors.As(err, &ae) {
-			return nil, &StepError{Code: ae.Code(), Message: ae.Error(), Retry: ae.Temporary(), RetryAfter: ae.RetryAfter}
+			return "", &StepError{Code: ae.Code(), Message: ae.Error(), Retry: ae.Temporary(), RetryAfter: ae.RetryAfter}
 		}
-		return nil, stepFail("order_failed", "%v", err)
+		return "", stepFail("order_failed", "%v", err)
 	}
-	issued, err := CheckIssued(chain, g, csr.PublicKey, time.Now())
-	if err != nil {
-		// The CA issued something the grant does not allow. It is not passed on.
-		return nil, stepFail("certificate_not_as_granted", "%v", err)
-	}
-	return issued, nil
+	return chain, nil
 }

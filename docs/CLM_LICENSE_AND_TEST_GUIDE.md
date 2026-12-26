@@ -319,8 +319,9 @@ The runner reads `runner.json` in its directory. The customer writes it. Nothing
 - The connector name and `directory_url` must be the same as `ca.connector` and `ca.directory_url` in the grant. If they differ the runner refuses the job.
 - `terms_agreed` must be `true`. It records that the customer accepted the certificate authority's terms.
 - The token file holds a Cloudflare API token that can edit DNS in that one zone. Set its mode to `0600`; the runner refuses a file other users can read.
-- The DNS provider is Cloudflare (above), Amazon Route 53 (Step 12-R53), Azure DNS (Step 12-AZ) or Google Cloud DNS (Step 12-GCP). A field that belongs to another provider is refused.
-- DNS hosted somewhere else: create a CNAME from `_acme-challenge.<name>` to a name in a zone at one of these four providers. The runner follows it and proves control there, so the main DNS credential never goes on the runner.
+- The DNS provider is Cloudflare (above), Amazon Route 53 (Step 12-R53), Azure DNS (Step 12-AZ), Google Cloud DNS (Step 12-GCP) or your own name server (Step 12-DDNS). A field that belongs to another provider is refused.
+- A private certificate authority that does not speak ACME (Vault, AWS Private CA, Microsoft AD CS) uses a different kind of connector with no `dns` part: see Step 12-PCA.
+- DNS hosted somewhere else: create a CNAME from `_acme-challenge.<name>` to a name in a zone at one of these providers. The runner follows it and proves control there, so the main DNS credential never goes on the runner.
 - Optional: `ca_bundle_file` (roots for a private certificate authority), `dns_check` (`resolve`, the default, waits until the runner can see the record; `wait` sleeps for `dns_wait_seconds`), `no_follow_cname`.
 
 Use the certificate authority's staging address for tests, so no real certificate is issued and no production limit is used up.
@@ -455,6 +456,101 @@ With the service account of the Compute Engine VM the runner is on (no key to st
 
 The runner sends "remove the set as it is now, add it with my value" as one change, so a change made by someone else at the same moment makes it fail cleanly and try again. It waits up to two minutes for Cloud DNS to report the change done.
 
+### Step 12-DDNS. Runner: use your own name server (RFC 2136)
+
+For a zone on a name server you run (BIND, Knot, PowerDNS, Infoblox and others that take signed dynamic updates), replace the `dns` part of the connector with this.
+
+```json
+"dns": {
+  "provider": "rfc2136",
+  "zone": "example.com",
+  "server": "ns1.example.com:53",
+  "tsig_key_name": "clm-runner.keys.example.com",
+  "tsig_algorithm": "hmac-sha256",
+  "tsig_secret_file": "/etc/quarkshield-clm/tsig.secret"
+}
+```
+
+- `server` is the zone's primary name server, with its port. The update goes over TCP.
+- `tsig_secret_file` holds the key's base64 secret, at least 16 bytes, in a file with mode `0600`.
+- `tsig_algorithm` is `hmac-sha256` (the default), `hmac-sha384` or `hmac-sha512`. MD5 and SHA-1 keys are refused.
+- Give the key the least it needs. In BIND, for one host:
+
+```
+update-policy { grant clm-runner.keys.example.com name _acme-challenge.portal.example.com TXT; };
+```
+
+What the runner does on the name server:
+
+| When | What happens |
+|---|---|
+| Publish | Sends one update that adds its TXT value. Other values at the name stay. |
+| After the certificate is issued or the order fails | Sends one update that removes that value only. |
+| Every answer | Must be signed with the same key. An unsigned or wrongly signed answer is treated as a failure. |
+
+If other values are already at the name, some servers change their TTL to 60 seconds when the runner adds its value.
+
+Not built: updates signed with Kerberos (GSS-TSIG). Active Directory DNS zones set to "secure only" accept nothing else, so they cannot be used directly; delegate `_acme-challenge.<name>` with a CNAME to a zone that takes TSIG updates.
+
+### Step 12-PCA. Runner: use a private certificate authority (Vault, AWS Private CA, AD CS)
+
+These authorities issue without ACME and ask for no DNS proof. What decides whether a certificate is issued is the authority's own policy and the runner's credential for it. The grant still decides which authority is asked and for which names, and the runner still refuses a certificate that carries any other name or another key.
+
+The connector has a `type`, no `dns` part, and no `terms_agreed`. `directory_url` is the authority's address, and the grant must carry the same address in `ca.directory_url`. `ca_bundle_file` names the roots for the authority's own HTTPS address, when it is not publicly trusted.
+
+**HashiCorp Vault (PKI secrets engine).** The address is the signing address of one role.
+
+```json
+"vault-web": {
+  "type": "vault",
+  "directory_url": "https://vault.example.com:8200/v1/pki_int/sign/web-servers",
+  "ca_bundle_file": "/etc/quarkshield-clm/vault-ca.pem",
+  "vault": { "role_id": "<AppRole role ID>", "secret_id_file": "/etc/quarkshield-clm/vault.secret-id", "ttl": "720h" }
+}
+```
+
+- Sign in with an AppRole (`role_id` and `secret_id_file`, and `auth_mount` if the method is not mounted at `approle`), or with a token (`token_file`). A token ends; the runner does not renew it.
+- Optional: `namespace` (Vault Enterprise and HCP), `ttl` (otherwise the role's default).
+- The Vault policy needs only `update` on that one path: `path "pki_int/sign/web-servers" { capabilities = ["update"] }`. The role must allow the names in the grant.
+
+**AWS Private CA.** The address is the authority's ARN written as an address: `https://acm-pca.<region>.amazonaws.com/<account>/certificate-authority/<CA id>`.
+
+```json
+"aws-pca": {
+  "type": "aws-private-ca",
+  "directory_url": "https://acm-pca.us-east-1.amazonaws.com/123456789012/certificate-authority/11111111-2222-4333-8444-555555555555",
+  "aws_private_ca": {
+    "ca_arn": "arn:aws:acm-pca:us-east-1:123456789012:certificate-authority/11111111-2222-4333-8444-555555555555",
+    "credentials_file": "/etc/quarkshield-clm/aws-pca.json",
+    "signing_algorithm": "SHA256WITHRSA",
+    "validity_days": 90
+  }
+}
+```
+
+- `credentials_file` is the same shape as for Route 53; or set `instance_role` to `true` on an EC2 instance.
+- `signing_algorithm` must fit the authority's own key: `SHA256WITHRSA`, `SHA384WITHRSA`, `SHA512WITHRSA`, `SHA256WITHECDSA`, `SHA384WITHECDSA` or `SHA512WITHECDSA`.
+- `validity_days` is from 1 to 825. Optional: `template_arn` (the default is the server certificate template, `EndEntityServerAuthCertificate/V1`), `api_base` (a VPC endpoint).
+- The IAM policy needs `acm-pca:IssueCertificate` and `acm-pca:GetCertificate` on that one authority. AWS GovCloud ARNs (`arn:aws-us-gov:`) are accepted.
+- A step repeated within about five minutes gets the same certificate again, not a second one.
+
+**Microsoft AD CS (web enrollment).** The address is the web enrollment address.
+
+```json
+"corp-ca": {
+  "type": "adcs",
+  "directory_url": "https://ca01.corp.example.com/certsrv",
+  "ca_bundle_file": "/etc/quarkshield-clm/corp-root.pem",
+  "adcs": { "template": "WebServer", "credentials_file": "/etc/quarkshield-clm/adcs.json" }
+}
+```
+
+- The credentials file holds `{"username": "CORP\\svc-clm", "password": "..."}`, mode `0600`. The account needs Enroll on the template.
+- The Certification Authority Web Enrollment role must be installed, over HTTPS, with **Basic authentication** turned on for the `certsrv` site. The runner does not sign in with Kerberos or NTLM.
+- `template` is the template's name (`WebServer`), not its display name. The template must take the names from the request and must issue without a CA manager's approval. A request that is held for approval fails the job, because the runner cannot collect it later.
+
+For all three, the runner sends the certificate and the issuing authorities to the helper and leaves the root out.
+
 ### Public and private zones
 
 | Case | Works? |
@@ -463,7 +559,8 @@ The runner sends "remove the set as it is now, add it with my value" as one chan
 | Internal host under a public domain (split DNS), public certificate authority | Yes. Only `_acme-challenge.<name>` has to be in the public zone. The host's address can stay in the private zone and is never published. Point the runner at the **public** zone. |
 | Name with no public zone at all (`corp.internal`, `.local`) and a public certificate authority | No. No public certificate authority issues for such names. Use a private one. |
 | Private ACME certificate authority that resolves names inside the network, with a private zone | Should work: Route 53 private hosted zones and Google private zones use the same settings, and Azure needs `private_zone`. Set `ca_bundle_file` for the authority. If the runner cannot resolve the private zone itself, set `dns_check` to `wait`. **Not tested** with a real private authority. |
-| Private certificate authority without ACME (Microsoft AD CS, AWS Private CA, Vault) | Not in this build. These need no DNS proof; they need their own connector. |
+| Name with no public zone, on your own name server, with a private ACME certificate authority | Should work with the `rfc2136` provider (Step 12-DDNS). **Not tested** with a real private authority. |
+| Private certificate authority without ACME (Vault, AWS Private CA, Microsoft AD CS) | Built: Step 12-PCA. No DNS is involved. **Not tested** against a real Vault, AWS account or AD CS server. |
 
 ### Step 12a. Helper: create the key and signing request
 
@@ -680,6 +777,10 @@ On a local server with a throwaway database, with the real `quarkshield-approver
 
 Ordering was tested against a pretend certificate authority and pretend Cloudflare, Route 53, Azure DNS (public and private zones, with Microsoft Entra ID sign-in) and Google Cloud DNS (with Google's token service) that run on the test machine. The pretend Route 53 checks every request's signature with its own code, the pretend Google checks the signed statement, and the AWS signing code also reproduces the worked example in the AWS documentation. It was **not** tested against Let's Encrypt or any other real certificate authority, against any of the four real DNS services with a valid credential, or on a real EC2, Azure or Google VM using its machine identity.
 
+Updates to your own name server (RFC 2136) were tested against a pretend name server on the test machine that checks the TSIG signature, the key, the clock and the zone, and signs its answers. To check that the pretend server behaves like a real one, BIND's own `nsupdate` was run against it with SHA-256 and SHA-512 keys: it added and removed a record, accepted the pretend server's signed answers, and was refused with a wrong secret. The runner was **not** tested against a real BIND, Knot, PowerDNS or Infoblox server.
+
+The three private certificate authority connectors were tested against pretend Vault, AWS Private CA and AD CS services on the test machine: a full order through each, AppRole and token sign-in, a namespace, the AWS request signature and its wait for a certificate, the AD CS certificate chain format, and the refusals (wrong credential, sealed Vault, denied, held for approval, a certificate with an extra name or another key). The AWS and Vault request fields were checked against their published API references. They were **not** tested against a real Vault server, a real AWS account or a real AD CS server; the AD CS pages in particular are written from how web enrollment is known to behave, not from a run.
+
 Installing was tested with real Nginx 1.31.11 and real Apache 2.4.66 on macOS, run as an ordinary user on high ports, with the commands named in `helper.json`. It was **not** tested on Linux, as root, on port 443, or with the built-in `systemctl` commands.
 
 Automatic renewal was tested on the same local server with the real tools and a 30-second check: two certificates past their renewal point were renewed without anyone starting a job, one of them waited in `ISSUED` for a window three days away, a new certificate was left alone, and a cancelled renewal was not started again. The window arithmetic is checked with the same cases on the server and in the helper. It was **not** tested over days of real time, on a real server's five-minute timer, or with the helper refusing an install that the server offered outside a window (the two would have to disagree about the time).
@@ -700,7 +801,9 @@ Not tested:
 |---|---|
 | Windows and IIS | The helper installs only on Nginx and Apache, on Linux. |
 | A check for revocation before a roll back | The helper goes back to the previous certificate unless it has expired. It cannot tell whether that certificate was revoked. |
-| DNS providers other than Cloudflare, Route 53, Azure DNS and Google Cloud DNS | Other DNS hosts need a CNAME from `_acme-challenge.<name>` into a zone at one of the four. On-premises DNS updates (RFC 2136) are not built. |
+| DNS providers other than Cloudflare, Route 53, Azure DNS, Google Cloud DNS and a name server that takes TSIG-signed updates | Other DNS hosts need a CNAME from `_acme-challenge.<name>` into a zone at one of these. Kerberos-signed updates (GSS-TSIG, Active Directory "secure only" zones) are not built. |
+| AD CS with Kerberos or NTLM sign-in, AD CS requests that wait for a CA manager, AD CS enrollment web services (CEP/CES), Vault sign-in other than AppRole or a token, EJBCA and other private authorities | AD CS needs Basic authentication over HTTPS and a template that issues at once. |
+| Revoking the old certificate at a private authority after a renewal | The old certificate runs until it ends. |
 | Route 53 through an assumed role in another AWS account, AWS SSO profiles, Azure certificate credentials, Azure and Google workload identity federation | The runner uses a credentials file or the machine's own identity only. |
 | Azure China, and clouds other than Azure public and Azure Government | Not supported. |
 | HTTP validation, account binding (EAB) for commercial certificate authorities, ML-DSA certificates from a private certificate authority | Only DNS validation with an ACME certificate authority that needs no account binding. ML-DSA profiles fail with a clear reason. |

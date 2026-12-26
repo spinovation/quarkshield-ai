@@ -30,13 +30,14 @@ var dnsFields = map[string][]string{
 	"route53":    {"zone_id", "credentials_file", "instance_role", "region"},
 	"azure":      {"zone", "subscription_id", "resource_group", "cloud", "private_zone", "credentials_file", "managed_identity", "identity_client_id", "auth_base"},
 	"google":     {"zone", "project", "credentials_file", "instance_service_account", "auth_base"},
+	"rfc2136":    {"zone", "server", "tsig_key_name", "tsig_algorithm", "tsig_secret_file"},
 }
 
 // check refuses a dns block that is incomplete or that sets a field of another provider.
 func (d *DNSConfig) check() error {
 	allowed, ok := dnsFields[d.Provider]
 	if !ok {
-		return errors.New("dns.provider must be cloudflare, route53, azure or google")
+		return errors.New("dns.provider must be cloudflare, route53, azure, google or rfc2136")
 	}
 	set := map[string]bool{
 		"zone_id": d.ZoneID != "", "token_file": d.TokenFile != "", "credentials_file": d.CredentialsFile != "",
@@ -44,6 +45,8 @@ func (d *DNSConfig) check() error {
 		"subscription_id": d.SubscriptionID != "", "resource_group": d.ResourceGroup != "", "cloud": d.Cloud != "",
 		"private_zone": d.PrivateZone, "managed_identity": d.ManagedIdentity, "identity_client_id": d.IdentityClientID != "",
 		"project": d.Project != "", "instance_service_account": d.InstanceServiceAccount, "auth_base": d.AuthBase != "",
+		"server": d.Server != "", "tsig_key_name": d.TSIGKeyName != "", "tsig_algorithm": d.TSIGAlgorithm != "",
+		"tsig_secret_file": d.TSIGSecretFile != "",
 	}
 	names := make([]string, 0, len(set))
 	for name := range set {
@@ -106,6 +109,25 @@ func (d *DNSConfig) check() error {
 		if (d.CredentialsFile != "") == d.InstanceServiceAccount {
 			return errors.New("set exactly one of dns.credentials_file and dns.instance_service_account")
 		}
+	case "rfc2136":
+		if !dnsZoneNameRe.MatchString(d.Zone) {
+			return errors.New("dns.zone must be the zone's name in lower case, for example example.com")
+		}
+		if m := dnsServerRe.FindStringSubmatch(d.Server); m == nil || !validPort(m[3]) {
+			return errors.New("dns.server must be the zone's primary name server as host:port, for example ns1.example.com:53")
+		}
+		if _, err := packName(d.TSIGKeyName); err != nil || !tsigKeyRe.MatchString(d.TSIGKeyName) {
+			return errors.New("dns.tsig_key_name must be the TSIG key's name in lower case")
+		}
+		if _, ok := tsigHashes[d.TSIGAlgorithm]; d.TSIGAlgorithm != "" && !ok {
+			return errors.New("dns.tsig_algorithm must be hmac-sha256, hmac-sha384 or hmac-sha512")
+		}
+		if d.TSIGSecretFile == "" {
+			return errors.New("dns.tsig_secret_file is required")
+		}
+		if d.APIBase != "" {
+			return errors.New("dns.api_base is not used with the rfc2136 provider")
+		}
 	}
 	if d.APIBase != "" && !urlRe.MatchString(d.APIBase) {
 		return errors.New("dns.api_base must be an https address")
@@ -166,6 +188,12 @@ func (c *ConnectorConfig) Solver(client *http.Client) (DNSSolver, error) {
 		}
 		g.Tokens = GoogleServiceAccount(key, d.AuthBase, auth)
 		return g, nil
+	case "rfc2136":
+		secret, err := readTSIGSecret(d.TSIGSecretFile)
+		if err != nil {
+			return nil, err
+		}
+		return &RFC2136{Server: d.Server, Zone: d.Zone, KeyName: d.TSIGKeyName, Algorithm: d.TSIGAlgorithm, Secret: secret}, nil
 	default:
 		token, err := readSecretFile(d.TokenFile)
 		if err != nil {

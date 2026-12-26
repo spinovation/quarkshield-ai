@@ -1,6 +1,7 @@
 // Package clmtest holds a pretend certificate authority and DNS provider for tests.
 //
-// FakeCA speaks enough ACME (RFC 8555) and enough of the Cloudflare, Route 53, Azure and Google DNS APIs to run a
+// FakeCA speaks enough ACME (RFC 8555) and enough of the Cloudflare, Route 53, Azure and Google DNS APIs, of DNS dynamic
+// update, and of the Vault, AWS Private CA and AD CS issuing APIs to run a
 // whole order on one machine. It checks what a real CA checks about a request: the
 // signature, the nonce, the address signed for, and the TXT record. It issues
 // certificates from a throwaway CA that nothing trusts. It is never part of a release.
@@ -78,6 +79,11 @@ type FakeCA struct {
 	cloudTTL     map[string]int    // "<provider>:<name>" -> TTL
 	cloudETag    map[string]string
 
+	// The pretend private CAs (Vault, AWS Private CA, AD CS) and the pretend name server
+	// that takes signed updates. See fakeprivateca.go and fakerfc2136.go.
+	Private PrivateCA
+	Update  UpdateServer
+
 	mu sync.Mutex
 	// Knobs.
 	BadNonceOnce bool          // answer the first signed request with badNonce
@@ -149,11 +155,17 @@ func NewFakeCA() *FakeCA {
 	ca.root, ca.rootKey = mustCA("Pretend Root (tests only)", nil, nil)
 	ca.inter, ca.interKey = mustCA("Pretend Issuing CA (tests only)", ca.root, ca.rootKey)
 	ca.Server = httptest.NewTLSServer(http.HandlerFunc(ca.serve))
+	ca.initPrivate()
 	return ca
 }
 
 // Close stops the server.
-func (ca *FakeCA) Close() { ca.Server.Close() }
+func (ca *FakeCA) Close() {
+	ca.Server.Close()
+	if ca.Update.listener != nil {
+		ca.Update.listener.Close()
+	}
+}
 
 // URL is the server's base address. DirectoryURL and DNSAPIBase hang off it.
 func (ca *FakeCA) URL() string          { return ca.Server.URL }
@@ -343,6 +355,10 @@ func (ca *FakeCA) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.HasPrefix(p, "/g/") {
 		ca.serveGoogle(w, r)
+		return
+	}
+	if strings.HasPrefix(p, "/v1/") || strings.HasPrefix(p, "/pca/") || strings.HasPrefix(p, "/adcs/") {
+		ca.servePrivate(w, r)
 		return
 	}
 	if strings.HasPrefix(p, "/r53/") {
