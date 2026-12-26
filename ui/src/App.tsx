@@ -760,14 +760,6 @@ export default function App() {
     };
 
     if (attested) {
-      const rawSeed = `${serial}:${timestamp}:${totalAssets}:${vulnerableCount}:${cleanTenantName}`;
-      let hashNum = 0;
-      for (let i = 0; i < rawSeed.length; i++) {
-        hashNum = ((hashNum << 5) - hashNum) + rawSeed.charCodeAt(i);
-        hashNum |= 0;
-      }
-      const hexHash = Math.abs(hashNum).toString(16).padStart(16, '0') + '4a8b9c7e012356789abcdef012345678';
-
       tenantScopedBOM.declarations = {
         assessors: [
           {
@@ -827,16 +819,9 @@ export default function App() {
         ]
       };
 
-      tenantScopedBOM.signature = {
-        algorithm: "ML-DSA-65",
-        keyId: "urn:quarkshield:pqc:pki:mldsa65:root-ca",
-        publicKey: {
-          type: "ML-DSA-65 (NIST FIPS 204)",
-          fingerprint: `SHA256:${hexHash.substring(0, 32)}...`
-        },
-        value: btoa(hexHash + ':' + cleanTenantName),
-        timestamp
-      };
+      // No signature block: this document is assembled in the browser, which holds
+      // no signing key, so it is not signed. The server-built CBOM
+      // (/api/fleet/cbom?attestation=true) carries a real HMAC integrity seal.
     }
 
     const blob = new Blob([JSON.stringify(tenantScopedBOM, null, 2)], { type: 'application/json' });
@@ -2668,7 +2653,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                       onClick={() => downloadCBOMJson(true)}
                       className="btn-secondary"
                       style={{ padding: '0.4rem 0.75rem', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '0.35rem', borderColor: '#c084fc', color: '#c084fc', background: 'rgba(168, 85, 247, 0.15)' }}
-                      title="Download CycloneDX 1.6 with CDXA Attestation & ML-DSA-65 Signature"
+                      title="Download CycloneDX 1.6 with CDXA attestation declarations (not digitally signed)"
                     >
                       <ShieldCheck size={14} color="#c084fc" /> Export Attested (CDXA)
                     </button>
@@ -3038,7 +3023,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                       onClick={() => downloadCBOMJson(true)}
                       className="btn-primary"
                       style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.3rem', background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.4) 0%, rgba(56, 189, 248, 0.4) 100%)', borderColor: '#c084fc', color: '#ffffff' }}
-                      title="Download CycloneDX 1.6 with CDXA Attestation & ML-DSA-65 Signature"
+                      title="Download CycloneDX 1.6 with CDXA attestation declarations (not digitally signed)"
                     >
                       <ShieldCheck size={13} color="#ffffff" /> Download CDXA Attested
                     </button>

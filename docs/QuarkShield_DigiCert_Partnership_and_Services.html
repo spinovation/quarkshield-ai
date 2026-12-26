@@ -313,7 +313,7 @@ However, DigiCert’s discovery architecture is inherently <strong>network-centr
 │   • Local user SSH key auditing (~/.ssh/id_rsa, ed25519, authorized_keys)│
 │   • GitRepoAuditor: Static analysis of GitHub/GitLab/Bitbucket repos   │
 │   • 1-Click Automated Inoculation (OpenSSH 9.8+ ML-KEM, NGINX PQC)     │
-│   • CDXA Attestation Engine: Quantum-safe signed CBOM verification     │
+│   • CDXA Attestation Engine: CBOM compliance declarations (CDXA)      │
 └────────────────────────────────────────────────────────────────────────┘
 </pre>
 
@@ -353,7 +353,7 @@ However, DigiCert’s discovery architecture is inherently <strong>network-centr
   <span class="service-label">Service 4 • Regulatory Attestation</span>
   <h3>CDXA Cryptographic Bill of Materials Attestation &amp; Verification Engine</h3>
   <p><strong>The Gap:</strong> Regulators (NIST, OMB M-23-02, CNSA 2.0, DORA) require cryptographically verifiable, tamper-evident proof that an enterprise's cryptographic inventory has been validated.</p>
-  <p><strong>QuarkShield Solution:</strong> QuarkShield signs generated CycloneDX 1.6 CBOMs with <strong>CDXA (Cryptographic Dependency &amp; X.509 Attestation)</strong> using NIST FIPS 204 (ML-DSA-65) post-quantum digital signatures. This verifiable proof can be archived directly in DigiCert’s compliance portal.</p>
+  <p><strong>QuarkShield Solution:</strong> QuarkShield adds <strong>CDXA (CycloneDX Attestation)</strong> declarations to generated CycloneDX 1.6 CBOMs, with an HMAC-SHA384 integrity seal on server-generated exports (not a digital signature). This verifiable proof can be archived directly in DigiCert’s compliance portal.</p>
 </div>
 
 <h2>6. Integration Architecture &amp; Data Flow</h2>

@@ -997,7 +997,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
 
                 <button
                   onClick={() => handleDownloadCBOM(true)}
-                  title="Download CycloneDX 1.6 with CDXA Attestation Declarations (NIST SP 800-218, CNSA 2.0) and ML-DSA-65 Signature"
+                  title="Download CycloneDX 1.6 with CDXA Attestation Declarations (NIST SP 800-218, CNSA 2.0) and an HMAC-SHA384 integrity seal"
                   style={{
                     background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.25) 0%, rgba(56, 189, 248, 0.25) 100%)',
                     border: '1px solid rgba(168, 85, 247, 0.5)',
