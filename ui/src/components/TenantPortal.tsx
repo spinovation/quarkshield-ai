@@ -66,7 +66,8 @@ import {
   CreditCard,
   MapPin,
   ArrowUpCircle,
-  FileBadge
+  FileBadge,
+  RotateCw
 } from 'lucide-react';
 import { TenantUserManagement } from './TenantUserManagement';
 import { EnterprisePkiVaults } from './EnterprisePkiVaults';
@@ -76,6 +77,7 @@ import SbomInventory from './SbomInventory';
 import SigningKeysInventory from './SigningKeysInventory';
 import PkiHierarchyView from './PkiHierarchyView';
 import CertificateInventory from './CertificateInventory';
+import CertAutomation from './CertAutomation';
 import SupportAccessCard from './SupportAccessCard';
 import { SupportAccessRequired } from './SupportAccessGate';
 import ComplianceProjects from './ComplianceProjects';
@@ -995,12 +997,12 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
   });
 
   // 2. CBOM Inventory State
-  const [cbomSubTab, setCbomSubTab] = useState<'assets' | 'cyclonedx' | 'json' | 'drift' | 'sbom' | 'signing' | 'certs' | 'pki'>(() => {
+  const [cbomSubTab, setCbomSubTab] = useState<'assets' | 'cyclonedx' | 'json' | 'drift' | 'sbom' | 'signing' | 'certs' | 'automation' | 'pki'>(() => {
     try {
       const p = new URLSearchParams(window.location.search);
       const s = p.get('subtab');
       if (s === 'sbom' || p.get('tab') === 'sbom') return 'sbom';
-      if (s && ['assets', 'cyclonedx', 'json', 'drift', 'signing', 'certs', 'pki'].includes(s)) return s as any;
+      if (s && ['assets', 'cyclonedx', 'json', 'drift', 'signing', 'certs', 'automation', 'pki'].includes(s)) return s as any;
     } catch (e) {}
     return 'assets';
   });
@@ -4614,6 +4616,8 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       {/* Sub-Tabs Switcher */}
                       <div style={{
                         display: 'flex',
+                        flexWrap: 'wrap',
+                        maxWidth: '100%',
                         background: 'rgba(0, 0, 0, 0.35)',
                         border: '1px solid rgba(255, 255, 255, 0.1)',
                         borderRadius: '6px',
@@ -4754,6 +4758,25 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           }}
                         >
                           <FileBadge size={13} /> Certificates
+                        </button>
+                        <button
+                          onClick={() => setCbomSubTab('automation')}
+                          style={{
+                            padding: '0.4rem 0.8rem',
+                            borderRadius: '4px',
+                            border: 'none',
+                            fontSize: '0.78rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.4rem',
+                            background: cbomSubTab === 'automation' ? 'rgba(56, 189, 248, 0.2)' : 'transparent',
+                            color: cbomSubTab === 'automation' ? '#38bdf8' : 'var(--text-muted, #94a3b8)',
+                            transition: 'all 0.15s ease'
+                          }}
+                        >
+                          <RotateCw size={13} /> Cert Automation
                         </button>
                         <button
                           onClick={() => setCbomSubTab('pki')}
@@ -5847,6 +5870,14 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                 {cbomSubTab === 'certs' && (
                   <div style={{ marginTop: '0.5rem' }}>
                     <CertificateInventory tenant={client?.name || cleanSlug} />
+                  </div>
+                )}
+                {cbomSubTab === 'automation' && (
+                  <div style={{ marginTop: '0.5rem' }}>
+                    <CertAutomation
+                      tenant={client?.name || cleanSlug}
+                      canManage={!isSupportMirror && /admin|owner/i.test(currentUserRole || '')}
+                    />
                   </div>
                 )}
                 {cbomSubTab === 'pki' && (

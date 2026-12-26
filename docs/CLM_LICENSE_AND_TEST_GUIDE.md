@@ -113,6 +113,8 @@ curl -sS https://quarkshield.ai/api/clm/license -H "Authorization: Bearer $TOKEN
 
 This answers for every signed-in user of the customer, also when there is no license. It returns the state, plan, limits, end date and current use.
 
+In the console the customer opens **Cryptographic BOM (CBOM)** and then the **Cert Automation** tab. Without a license the tab says so and shows nothing else. With one it shows the license, its limits and its use, and four sections: Managed certificates, Renewals, Devices and Approver keys.
+
 ---
 
 ## 3. What you need to test the whole flow
@@ -151,6 +153,20 @@ Treat the token as a password. It stops working when the session ends.
 ## 4. Set up and run a renewal job
 
 Each step says who does it and what a correct result looks like.
+
+The tenant administrator's steps can be done in the console instead of with `curl`, on the **Cert Automation** tab:
+
+| Step | In the console |
+|---|---|
+| 2. Register the approver key | Approver keys, **Register an approver key**: choose or paste the statement file. |
+| 4. Create an enrollment code | Devices, **Create an enrollment code**. The code is shown once. |
+| 7. Create a binding | Managed certificates, **Add a certificate**. The values for the approver are shown, and stay available under the certificate (**Copy details for the approver**). |
+| 9. Upload the grant | Managed certificates, **Upload a signed grant**: choose or paste the signed file. |
+| 11. Start a renewal | Open the certificate, **Renew now**, then confirm. |
+| 12f. Watch automatic renewal | Each certificate shows Scheduled, Due now, Renewing, On hold or Off, with the reason, the renewal date and the maintenance windows. |
+| 13. Export the audit log | **Export audit log**, top right. |
+
+Pause, resume, cancel a renewal, revoke a device and revoke an approver key are there too. Revoke and cancel ask once more before they act. A user who is not a tenant administrator sees everything and can change nothing. The approver's and the devices' steps stay on the command line: the console never holds a signing key.
 
 ### Step 1. Approver: create the approver key
 
@@ -668,6 +684,8 @@ Installing was tested with real Nginx 1.31.11 and real Apache 2.4.66 on macOS, r
 
 Automatic renewal was tested on the same local server with the real tools and a 30-second check: two certificates past their renewal point were renewed without anyone starting a job, one of them waited in `ISSUED` for a window three days away, a new certificate was left alone, and a cancelled renewal was not started again. The window arithmetic is checked with the same cases on the server and in the helper. It was **not** tested over days of real time, on a real server's five-minute timer, or with the helper refusing an install that the server offered outside a window (the two would have to disagree about the time).
 
+The customer's Cert Automation tab was clicked through in a browser on the same local server, with the test data left by the runs above: the four sections, pause and resume, an enrollment code, Renew now and Cancel, the refusal of a file that is not a signed grant, the read-only view of a user who is not an administrator, a suspended license and a tenant with no license. Registering an approver key, adding a certificate and uploading a valid grant were **not** clicked through in the browser; the same server calls are covered by the runs above.
+
 Not tested:
 
 - The switch and the details dialog were clicked through on a local server only, not on production.
@@ -690,7 +708,9 @@ Not tested:
 | Starting the first certificate of a binding by itself | A binding with nothing installed and nothing adopted needs its first renewal started by hand. |
 | A warning when the next window is after the certificate's end date | The schedule shows both dates; nobody is told. |
 | Picking up an order after the runner stops part way | The step is tried again from the start, which places a new order. |
-| Console screens for the customer's CLM work | Sections 4 and 5 use `curl`. |
+| Writing or signing a grant in the console | By design. The approver writes and signs the grant with `quarkshield-approver`; the console only uploads the signed file. |
+| A console view of the audit log | The log can be exported as a file, not read on screen. |
+| The tenant console on a phone-sized screen | The console's side menu covers the page at that width. This is so for every tab. |
 | The two tools in the signed release download | Build them from the repository. |
 | Deleting a binding | A binding counts against the license for good. |
 | Second approver for production | The plan name does not change what is required. |

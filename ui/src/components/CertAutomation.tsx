@@ -1,0 +1,621 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, ChevronDown, ChevronRight, Copy, Download, KeyRound, Pause, Play, Plus, RefreshCw, RotateCw, Server, ShieldCheck, Upload, X } from 'lucide-react';
+
+/**
+ * Certificate automation (CLM) for one tenant: the license, the certificates under
+ * automation and when each renews, renewals, devices and approver keys.
+ *
+ * The console proposes and passes things on. It cannot approve: enrollments and grants
+ * are signed by the tenant's approver with a key QuarkShield never holds, so every form
+ * here either creates something that still needs a signature, or uploads a signed file.
+ * Status, timing and every refusal come from the server; this view displays them.
+ */
+
+type LicenseState = 'none' | 'active' | 'expired' | 'suspended' | 'revoked';
+interface License {
+  state: LicenseState; plan: string | null; maxBindings: number; maxDevices: number; expiresAt: string | null;
+  usage?: { bindings: number; devices: number; pendingCodes: number }; message: string;
+}
+interface Device {
+  id: string; role: 'helper' | 'runner'; host: string; keySha256: string; keyProtection: string | null; status: 'active' | 'revoked';
+  createdAt: string; lastSeenAt: string | null; revokedAt: string | null; revokedBy: string | null;
+}
+interface ApproverKey { keyId: string; label: string; status: 'active' | 'revoked'; registeredBy: string; createdAt: string; revokedAt: string | null; revokedBy: string | null }
+interface Window { days: string[]; startUtc: string; endUtc: string }
+type RenewalStatus = 'scheduled' | 'due' | 'in_progress' | 'held' | 'off';
+interface Renewal {
+  status: RenewalStatus; reason: string; dueAt: string | null; heldUntil: string | null;
+  installed: { fingerprintSha256: string; serial: string | null; notBefore: string; notAfter: string; reportedAt: string } | null;
+  windows: Window[] | null; windowOpenNow: boolean | null; nextWindowOpensAt: string | null;
+}
+interface Binding {
+  id: string; deviceId: string; host: string; deviceStatus: string; label: string; paused: boolean; createdBy: string; createdAt: string;
+  grant: { grantId: string; version: number; expiresAt: string; names: string[]; ca: string | null; action: string | null } | null;
+  renewal: Renewal | null;
+}
+interface Job {
+  id: string; bindingId: string; grantVersion: number; trigger: string; state: string; inProgress: boolean; attempts: number;
+  retryAt: string | null; waitingForWindowUntil: string | null;
+  certificate: { fingerprintSha256: string; serial: string | null; notAfter: string } | null;
+  errorCode: string | null; errorMessage: string | null; createdBy: string; createdAt: string; updatedAt: string; closedAt: string | null;
+}
+interface Data { license: License; bindings: Binding[]; jobs: Job[]; devices: Device[]; keys: ApproverKey[]; maxKeys: number }
+
+type Section = 'certs' | 'jobs' | 'devices' | 'keys';
+
+const GREEN = '#4ade80', AMBER = '#fbbf24', ORANGE = '#fb923c', RED = '#f87171', CYAN = '#67e8f9', GREY = '#94a3b8';
+
+const RENEWAL: Record<RenewalStatus, { label: string; color: string }> = {
+  scheduled: { label: 'Scheduled', color: GREEN }, due: { label: 'Due now', color: AMBER },
+  in_progress: { label: 'Renewing', color: CYAN }, held: { label: 'On hold', color: ORANGE }, off: { label: 'Off', color: GREY },
+};
+const JOB: Record<string, { label: string; color: string }> = {
+  SCHEDULED: { label: 'Waiting to start', color: CYAN }, KEY_READY: { label: 'Key created', color: CYAN },
+  ORDERED: { label: 'Ordered', color: CYAN }, ISSUED: { label: 'Certificate issued', color: CYAN },
+  DEPLOYED: { label: 'Installed', color: CYAN }, VERIFIED: { label: 'Verified', color: CYAN },
+  RETRY_WAIT: { label: 'Waiting to retry', color: AMBER }, NEEDS_ATTENTION: { label: 'Needs attention', color: RED },
+  CLOSED: { label: 'Done', color: GREEN }, FAILED: { label: 'Failed', color: RED },
+  ROLLED_BACK: { label: 'Rolled back', color: ORANGE }, CANCELLED: { label: 'Cancelled', color: GREY },
+};
+const LICENSE: Record<LicenseState, { label: string; color: string }> = {
+  active: { label: 'Licensed', color: GREEN }, expired: { label: 'License ended', color: RED }, suspended: { label: 'License suspended', color: ORANGE },
+  revoked: { label: 'License withdrawn', color: RED }, none: { label: 'Not licensed', color: GREY },
+};
+
+const card = (bg = 'rgba(0,0,0,0.22)'): React.CSSProperties => ({ background: bg, border: '1px solid rgba(255,255,255,0.1)', borderRadius: 10, padding: '0.9rem 1rem' });
+const button: React.CSSProperties = { background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 6, color: '#e2e8f0', padding: '0.45rem 0.8rem', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, font: 'inherit' };
+const primary: React.CSSProperties = { ...button, background: 'rgba(56,189,248,0.18)', borderColor: 'rgba(56,189,248,0.5)', color: '#e0f2fe' };
+const danger: React.CSSProperties = { ...button, background: 'rgba(239,68,68,0.14)', borderColor: 'rgba(239,68,68,0.45)', color: '#fecaca' };
+const field: React.CSSProperties = { width: '100%', boxSizing: 'border-box', background: '#0b1120', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 6, color: '#e2e8f0', padding: '0.5rem 0.65rem', fontSize: '0.82rem', font: 'inherit' };
+const mono: React.CSSProperties = { fontFamily: 'monospace', fontSize: '0.74rem', overflowWrap: 'anywhere' };
+const muted: React.CSSProperties = { color: GREY };
+
+const Chip: React.FC<{ label: string; color: string }> = ({ label, color }) => (
+  <span style={{ fontSize: '0.66rem', fontWeight: 800, padding: '2px 7px', borderRadius: 4, color, background: `${color}1f`, border: `1px solid ${color}33`, whiteSpace: 'nowrap' }}>{label}</span>
+);
+
+const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+const day = (iso: string | null | undefined) => (iso ? String(iso).slice(0, 10) : 'Unknown');
+/** Date and time in UTC, the clock that maintenance windows use. */
+const when = (iso: string | null | undefined) => (iso ? `${new Date(iso).toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'Unknown');
+const sentence = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) + (/[.!?]$/.test(s) ? '' : '.') : '');
+const daysUntil = (iso: string) => Math.floor((new Date(iso).getTime() - Date.now()) / 86400000);
+const ago = (iso: string | null) => {
+  if (!iso) return 'never';
+  const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${plural(m, 'minute')} ago`;
+  if (m < 1440) return `${plural(Math.floor(m / 60), 'hour')} ago`;
+  return `${plural(Math.floor(m / 1440), 'day')} ago`;
+};
+const DAY_NAME: Record<string, string> = { MON: 'Mon', TUE: 'Tue', WED: 'Wed', THU: 'Thu', FRI: 'Fri', SAT: 'Sat', SUN: 'Sun' };
+const windowText = (w: Window) => `${w.days.map(d => DAY_NAME[d] || d).join(', ')} ${w.startUtc} to ${w.endUtc} UTC`;
+
+/** What the helper does to the service after the files are in place, e.g. "nginx.reload". */
+const actionText = (a: string | null) => {
+  if (!a) return 'Unknown';
+  if (a === 'none') return 'Nothing (the files are replaced, the service is left alone)';
+  const [service, verb] = a.split('.');
+  return verb ? `${verb.charAt(0).toUpperCase()}${verb.slice(1)} ${service}` : a;
+};
+
+const Copyable: React.FC<{ text: string; label: string; show?: string }> = ({ text, label, show = 'Copy' }) => {
+  const [done, setDone] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); } catch { /* the text stays selectable */ }
+  };
+  return <button type="button" style={{ ...button, padding: '0.25rem 0.55rem', fontSize: '0.74rem' }} onClick={copy} aria-label={label}><Copy size={12} /> {done ? 'Copied' : show}</button>;
+};
+
+/** A change that cannot be undone asks once more, in place. */
+const ConfirmButton: React.FC<{ label: string; confirm: string; busy: boolean; onConfirm: () => void; icon?: React.ReactNode }> = ({ label, confirm, busy, onConfirm, icon }) => {
+  const [asking, setAsking] = useState(false);
+  if (!asking) return <button type="button" style={button} disabled={busy} onClick={() => setAsking(true)}>{icon}{label}</button>;
+  return (
+    <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+      <button type="button" style={danger} disabled={busy} onClick={() => { setAsking(false); onConfirm(); }}>{confirm}</button>
+      <button type="button" style={button} disabled={busy} onClick={() => setAsking(false)}>Keep</button>
+    </span>
+  );
+};
+
+const readJsonFile = (file: File | undefined, into: (text: string) => void) => {
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => into(String(r.result || ''));
+  r.readAsText(file);
+};
+
+export const CertAutomation: React.FC<{ tenant: string; canManage: boolean }> = ({ tenant, canManage }) => {
+  const [data, setData] = useState<Data | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [section, setSection] = useState<Section>('certs');
+  const [open, setOpen] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [form, setForm] = useState<null | 'binding' | 'grant' | 'code' | 'key'>(null);
+  const [jobBinding, setJobBinding] = useState('');
+  // Results that are shown once and are needed by someone else.
+  const [forGrant, setForGrant] = useState<{ label: string; json: string } | null>(null);
+  const [code, setCode] = useState<{ code: string; role: string; host: string; expiresAt: string } | null>(null);
+  // Form values.
+  const [bindingDevice, setBindingDevice] = useState('');
+  const [bindingLabel, setBindingLabel] = useState('');
+  const [signedText, setSignedText] = useState('');
+  const [codeRole, setCodeRole] = useState<'helper' | 'runner'>('helper');
+  const [codeHost, setCodeHost] = useState('');
+  const alive = useRef(true);
+  // The message about a change is shown at the top, so bring it into view.
+  const noticeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (notice) noticeRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [notice]);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+
+  const call = useCallback(async (method: string, path: string, body?: unknown) => {
+    const sep = path.includes('?') ? '&' : '?';
+    const res = await fetch(`/api/clm${path}${sep}tenant=${encodeURIComponent(tenant)}`, {
+      method, credentials: 'include',
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error || `The server answered ${res.status}.`);
+    return json;
+  }, [tenant]);
+
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
+    try {
+      const license: License = await call('GET', '/license');
+      if (license.state === 'none') {
+        if (alive.current) { setData({ license, bindings: [], jobs: [], devices: [], keys: [], maxKeys: 0 }); setError(null); }
+      } else {
+        const [b, j, d, k] = await Promise.all([call('GET', '/bindings'), call('GET', '/jobs'), call('GET', '/devices'), call('GET', '/approver-keys')]);
+        if (alive.current) { setData({ license, bindings: b.bindings, jobs: j.jobs, devices: d.devices, keys: k.keys, maxKeys: k.maxActive }); setError(null); }
+      }
+    } catch (err: any) {
+      if (alive.current) setError(err.message || 'Could not load certificate automation.');
+    }
+    if (alive.current) setLoading(false);
+  }, [call]);
+
+  useEffect(() => { setData(null); load(); }, [load]);
+
+  // While a renewal is running, the page follows it.
+  const running = !!data?.jobs.some(j => j.inProgress);
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => { if (!document.hidden) load(true); }, 15000);
+    return () => clearInterval(t);
+  }, [running, load]);
+
+  /** Runs one change, says what happened, and reloads. */
+  const act = async (done: string, fn: () => Promise<unknown>, after?: (result: any) => void) => {
+    setBusy(true); setNotice(null);
+    try {
+      const result = await fn();
+      if (!alive.current) return;
+      setNotice({ ok: true, text: done });
+      after?.(result);
+      await load(true);
+    } catch (err: any) {
+      if (alive.current) setNotice({ ok: false, text: err.message || 'That did not work.' });
+    }
+    if (alive.current) setBusy(false);
+  };
+
+  const parseSigned = (): unknown | null => {
+    try { const v = JSON.parse(signedText); if (v && typeof v === 'object') return v; } catch { /* reported below */ }
+    setNotice({ ok: false, text: 'That is not a signed file. Paste the whole file the approver tool wrote, or choose the file.' });
+    return null;
+  };
+
+  const exportAudit = async () => {
+    setBusy(true); setNotice(null);
+    try {
+      const out = await call('GET', '/audit/export');
+      const url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = `clm-audit-${tenant}-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err: any) {
+      setNotice({ ok: false, text: err.message || 'Could not export the audit log.' });
+    }
+    setBusy(false);
+  };
+
+  const bindingById = useMemo(() => new Map((data?.bindings || []).map(b => [b.id, b])), [data]);
+  const deviceById = useMemo(() => new Map((data?.devices || []).map(d => [d.id, d])), [data]);
+
+  if (loading && !data) return <div role="status" style={{ color: GREY, padding: '1.5rem', textAlign: 'center' }}><RefreshCw size={16} className="spin" style={{ verticalAlign: '-3px', marginRight: 8 }} />Loading certificate automation…</div>;
+  if (error && !data) return (
+    <div role="alert" style={{ ...card('rgba(239,68,68,0.08)'), color: '#fca5a5', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+      {error}<button style={button} onClick={() => load()}><RefreshCw size={13} /> Try again</button>
+    </div>
+  );
+  if (!data) return null;
+
+  const { license, bindings, jobs, devices, keys } = data;
+  const lic = LICENSE[license.state];
+  const active = license.state === 'active';
+  const mayAdd = canManage && active;
+  const helpers = devices.filter(d => d.role === 'helper' && d.status === 'active');
+  const activeKeys = keys.filter(k => k.status === 'active').length;
+  const shownJobs = jobBinding ? jobs.filter(j => j.bindingId === jobBinding) : jobs;
+  const toggleForm = (f: typeof form) => { setForm(form === f ? null : f); setSignedText(''); setNotice(null); };
+
+  const header = (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.8rem' }}>
+      <div>
+        <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.05rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+          <RotateCw size={18} color={CYAN} /> Certificate automation <Chip {...lic} />
+        </h3>
+        <div style={{ ...muted, fontSize: '0.78rem' }}>
+          {license.state === 'none' ? 'Renews and installs certificates on your web servers, under rules your own approver signs.' : (
+            <>
+              {license.plan ? `${license.plan.charAt(0).toUpperCase()}${license.plan.slice(1)} license` : 'License'}
+              {license.usage && ` · ${license.usage.bindings} of ${plural(license.maxBindings, 'certificate')} · ${license.usage.devices} of ${plural(license.maxDevices, 'device')}`}
+              {license.expiresAt && ` · ${active ? 'ends' : 'ended'} ${day(license.expiresAt)}`}
+            </>
+          )}
+        </div>
+      </div>
+      {license.state !== 'none' && (
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button style={button} onClick={() => load()} disabled={loading}><RefreshCw size={13} className={loading ? 'spin' : undefined} /> Refresh</button>
+          <button style={button} onClick={exportAudit} disabled={busy}><Download size={13} /> Export audit log</button>
+        </div>
+      )}
+    </div>
+  );
+
+  if (license.state === 'none') return (
+    <div style={{ marginTop: '0.5rem', color: '#cbd5e1', fontSize: '0.85rem', lineHeight: 1.55 }}>
+      {header}
+      <div style={card()}>
+        <p style={{ margin: '0 0 0.5rem' }}>{license.message}</p>
+        <p style={{ margin: 0, ...muted }}>
+          Certificate automation is licensed separately from the scanner. The Certificates tab still lists every certificate found and when it ends.
+          To try automation, ask your QuarkShield contact for a pilot license.
+        </p>
+      </div>
+    </div>
+  );
+
+  const sections: [Section, string, number][] = [
+    ['certs', 'Managed certificates', bindings.length], ['jobs', 'Renewals', jobs.length],
+    ['devices', 'Devices', devices.filter(d => d.status === 'active').length], ['keys', 'Approver keys', activeKeys],
+  ];
+
+  return (
+    <div style={{ marginTop: '0.5rem', color: '#cbd5e1', fontSize: '0.85rem', lineHeight: 1.55 }}>
+      {header}
+
+      {!active && <div role="status" style={{ ...card('rgba(251,146,60,0.08)'), color: '#fed7aa', marginBottom: '0.8rem' }}>{license.message} You can still read everything here, pause a certificate, cancel a renewal, revoke a device and export the audit log. Nothing new can be added or started.</div>}
+      {!canManage && <div style={{ ...card(), ...muted, marginBottom: '0.8rem' }}>Only a tenant administrator can change certificate automation. You can read everything here.</div>}
+      {error && <div role="alert" style={{ ...card('rgba(239,68,68,0.08)'), color: '#fca5a5', marginBottom: '0.8rem' }}>Could not refresh: {error}</div>}
+      {notice && (
+        <div ref={noticeRef} role={notice.ok ? 'status' : 'alert'} style={{ ...card(notice.ok ? 'rgba(74,222,128,0.08)' : 'rgba(239,68,68,0.08)'), color: notice.ok ? '#bbf7d0' : '#fca5a5', marginBottom: '0.8rem', display: 'flex', justifyContent: 'space-between', gap: '0.75rem', alignItems: 'flex-start' }}>
+          <span>{notice.text}</span>
+          <button type="button" aria-label="Dismiss" onClick={() => setNotice(null)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0 }}><X size={14} /></button>
+        </div>
+      )}
+
+      <div role="tablist" aria-label="Certificate automation" style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
+        {sections.map(([id, label, count]) => (
+          <button key={id} role="tab" aria-selected={section === id} onClick={() => { setSection(id); setForm(null); setOpen(null); }}
+            style={{ ...button, background: section === id ? 'rgba(56,189,248,0.14)' : 'transparent', borderColor: section === id ? '#38bdf8' : 'rgba(255,255,255,0.1)', color: section === id ? '#38bdf8' : GREY }}>
+            {label} <span style={{ fontWeight: 800 }}>{count}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* MANAGED CERTIFICATES */}
+      {section === 'certs' && (
+        <>
+          {mayAdd && (
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.8rem' }}>
+              <button style={button} onClick={() => toggleForm('binding')} aria-expanded={form === 'binding'}><Plus size={13} /> Add a certificate</button>
+              <button style={button} onClick={() => toggleForm('grant')} aria-expanded={form === 'grant'}><Upload size={13} /> Upload a signed grant</button>
+            </div>
+          )}
+
+          {form === 'binding' && (
+            <form style={{ ...card(), marginBottom: '0.8rem' }} onSubmit={e => {
+              e.preventDefault();
+              act(`Added "${bindingLabel.trim()}". Nothing happens for it until your approver signs a grant.`,
+                () => call('POST', '/bindings', { deviceId: bindingDevice, label: bindingLabel.trim() }),
+                r => { setForGrant({ label: r.binding.label, json: JSON.stringify(r.forGrant, null, 2) }); setForm(null); setBindingLabel(''); });
+            }}>
+              <div style={{ fontWeight: 700, color: '#e2e8f0', marginBottom: '0.5rem' }}>Add a certificate to automation</div>
+              {helpers.length === 0 ? (
+                <div style={muted}>Enroll a helper device first. A helper is the web server that holds the certificate. Open the Devices section to create an enrollment code.</div>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.7rem', alignItems: 'end' }}>
+                  <label>Web server (helper)
+                    <select required value={bindingDevice} onChange={e => setBindingDevice(e.target.value)} style={field}>
+                      <option value="">Choose a helper</option>
+                      {helpers.map(d => <option key={d.id} value={d.id}>{d.host}</option>)}
+                    </select>
+                  </label>
+                  <label>Name for this certificate
+                    <input required maxLength={80} value={bindingLabel} onChange={e => setBindingLabel(e.target.value)} placeholder="portal on web04" style={field} />
+                  </label>
+                  <button type="submit" style={primary} disabled={busy}>Add</button>
+                </div>
+              )}
+            </form>
+          )}
+
+          {form === 'grant' && (
+            <form style={{ ...card(), marginBottom: '0.8rem' }} onSubmit={e => {
+              e.preventDefault();
+              const grant = parseSigned();
+              if (grant) act('The grant was accepted. Each device picks it up the next time it fetches its grants.', () => call('POST', '/grants', { grant }), () => { setForm(null); setSignedText(''); });
+            }}>
+              <div style={{ fontWeight: 700, color: '#e2e8f0' }}>Upload a signed grant</div>
+              <div style={{ ...muted, marginBottom: '0.5rem' }}>The approver writes this file with <span style={mono}>quarkshield-approver sign-grant</span>. The console checks the signature and stores it. It cannot change it.</div>
+              <input type="file" accept=".json,application/json" aria-label="Signed grant file" onChange={e => readJsonFile(e.target.files?.[0], setSignedText)} style={{ marginBottom: '0.5rem', color: GREY }} />
+              <textarea required rows={5} value={signedText} onChange={e => setSignedText(e.target.value)} aria-label="Signed grant" placeholder="Or paste the contents of grant.signed.json" style={{ ...field, ...mono }} />
+              <button type="submit" style={{ ...primary, marginTop: '0.5rem' }} disabled={busy}><Upload size={13} /> Upload</button>
+            </form>
+          )}
+
+          {forGrant && (
+            <div style={{ ...card('rgba(56,189,248,0.07)'), marginBottom: '0.8rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                <span style={{ fontWeight: 700, color: '#e2e8f0' }}>Send this to your approver for "{forGrant.label}"</span>
+                <span style={{ display: 'inline-flex', gap: 6 }}>
+                  <Copyable text={forGrant.json} label="Copy the details for the approver" />
+                  <button type="button" style={{ ...button, padding: '0.25rem 0.55rem', fontSize: '0.74rem' }} onClick={() => setForGrant(null)}>Close</button>
+                </span>
+              </div>
+              <div style={muted}>The approver puts these three values in the grant, signs it, and gives you the signed file to upload here. They stay available under the certificate below.</div>
+              <pre style={{ ...mono, margin: '0.5rem 0 0', color: '#e2e8f0', whiteSpace: 'pre-wrap' }}>{forGrant.json}</pre>
+            </div>
+          )}
+
+          {bindings.length === 0 ? (
+            <div style={{ ...card(), ...muted }}>
+              No certificates under automation yet. The order is: register an approver key, enroll a helper and a runner, add a certificate here, then upload the grant your approver signs for it.
+            </div>
+          ) : bindings.map(b => {
+            const r = b.renewal;
+            const chip = b.grant ? (r ? RENEWAL[r.status] : { label: 'Unknown', color: GREY }) : { label: 'Needs a grant', color: AMBER };
+            const isOpen = open === b.id;
+            const left = r?.installed ? daysUntil(r.installed.notAfter) : null;
+            const current = jobs.find(j => j.bindingId === b.id && j.inProgress);
+            const helperKey = deviceById.get(b.deviceId)?.keySha256;
+            return (
+              <div key={b.id} style={{ ...card(), padding: 0, marginBottom: '0.45rem', borderLeft: `3px solid ${chip.color}` }}>
+                <button onClick={() => setOpen(isOpen ? null : b.id)} aria-expanded={isOpen}
+                  style={{ width: '100%', background: 'none', border: 'none', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer', padding: '0.6rem 0.8rem', display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                  {isOpen ? <ChevronDown size={14} color="#64748b" /> : <ChevronRight size={14} color="#64748b" />}
+                  <span style={{ flex: '1 1 220px', minWidth: 0 }}>
+                    <span style={{ fontWeight: 700, color: '#e2e8f0', overflowWrap: 'anywhere' }}>{b.label}</span>
+                    <span style={{ display: 'block', fontSize: '0.74rem', ...muted, overflowWrap: 'anywhere' }}>
+                      {b.grant?.names.length ? b.grant.names.slice(0, 3).join(', ') + (b.grant.names.length > 3 ? ` and ${b.grant.names.length - 3} more` : '') : 'No names yet'} · on {b.host}
+                    </span>
+                  </span>
+                  <span style={{ flex: '1 1 200px', minWidth: 0, fontSize: '0.78rem' }}>
+                    {r?.installed ? (
+                      <>
+                        <span style={{ color: left! < 0 ? RED : '#e2e8f0', fontWeight: 700 }}>{left! < 0 ? `Expired ${day(r.installed.notAfter)}` : `Ends ${day(r.installed.notAfter)}`}</span>
+                        <span style={{ display: 'block', ...muted }}>{r.dueAt ? `Renewal ${new Date(r.dueAt).getTime() <= Date.now() ? 'was due' : 'due'} ${day(r.dueAt)}` : 'No renewal date'}</span>
+                      </>
+                    ) : <span style={muted}>No installed certificate reported</span>}
+                  </span>
+                  <span style={{ flex: '0 0 auto', display: 'flex', gap: 6, alignItems: 'center' }}>
+                    {current?.state === 'NEEDS_ATTENTION' && <AlertTriangle size={15} color={RED} aria-label="A renewal needs attention" />}
+                    <Chip {...chip} />
+                  </span>
+                </button>
+                {isOpen && (
+                  <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', padding: '0.7rem 0.9rem 0.8rem', fontSize: '0.78rem' }}>
+                    <div style={{ color: '#e2e8f0', marginBottom: '0.5rem' }}>
+                      {!b.grant ? 'Waiting for a signed grant. Send the details below to your approver, then upload the signed file.' : r ? sentence(r.reason) : 'The renewal status could not be worked out.'}
+                      {r?.status === 'held' && r.heldUntil && ` The next automatic try is after ${when(r.heldUntil)}.`}
+                    </div>
+                    <dl style={{ display: 'grid', gridTemplateColumns: 'minmax(130px, max-content) 1fr', gap: '0.2rem 1rem', margin: '0 0 0.7rem' }}>
+                      {([
+                        ['Installed certificate', r?.installed ? `Valid ${day(r.installed.notBefore)} to ${day(r.installed.notAfter)} · reported ${ago(r.installed.reportedAt)}` : 'Not reported by the helper'],
+                        r?.installed && ['SHA-256', <span style={mono}>{r.installed.fingerprintSha256}</span>],
+                        b.grant && ['Grant', `Version ${b.grant.version} · ends ${day(b.grant.expiresAt)}${daysUntil(b.grant.expiresAt) < 30 ? ' (ask your approver for a new one)' : ''}`],
+                        b.grant && ['Certificate authority', b.grant.ca || 'Unknown'],
+                        b.grant && ['After install', actionText(b.grant.action)],
+                        r?.windows && ['Maintenance windows', r.windows.length === 0 ? 'Any time' : (
+                          <>
+                            {r.windows.map(windowText).join('; ')}
+                            <span style={{ display: 'block', ...muted }}>{r.windowOpenNow ? 'A window is open now.' : r.nextWindowOpensAt ? `The next window opens ${when(r.nextWindowOpensAt)}.` : ''} Only the install step waits for a window.</span>
+                          </>
+                        )],
+                        ['Binding ID', <span style={mono}>{b.id}</span>],
+                        helperKey && ['Helper key thumbprint', <span style={mono}>{helperKey}</span>],
+                      ].filter(Boolean) as [string, React.ReactNode][]).map(([k, v]) => (
+                        <React.Fragment key={k}>
+                          <dt style={muted}>{k}</dt>
+                          <dd style={{ margin: 0, color: '#e2e8f0', overflowWrap: 'anywhere' }}>{v}</dd>
+                        </React.Fragment>
+                      ))}
+                    </dl>
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      {mayAdd && b.grant && !current && !b.paused && (
+                        <ConfirmButton label="Renew now" confirm="Start the renewal" busy={busy} icon={<Play size={13} />}
+                          onConfirm={() => act(`A renewal of "${b.label}" has started.`, () => call('POST', '/jobs', { bindingId: b.id }), () => { setJobBinding(b.id); setSection('jobs'); })} />
+                      )}
+                      {canManage && (b.paused
+                        ? <button style={button} disabled={busy} onClick={() => act(`Automation is on again for "${b.label}".`, () => call('POST', `/bindings/${b.id}/pause`, { paused: false }))}><Play size={13} /> Resume automation</button>
+                        : <button style={button} disabled={busy} onClick={() => act(`Automation is paused for "${b.label}". A renewal that is switching certificates still finishes.`, () => call('POST', `/bindings/${b.id}/pause`, { paused: true }))}><Pause size={13} /> Pause automation</button>)}
+                      <button style={button} onClick={() => { setJobBinding(b.id); setSection('jobs'); }}>Show renewals ({jobs.filter(j => j.bindingId === b.id).length})</button>
+                      {helperKey && <Copyable label="Copy the details for the approver" show="Copy details for the approver" text={JSON.stringify({ tenant, binding_id: b.id, device_key_sha256: helperKey }, null, 2)} />}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </>
+      )}
+
+      {/* RENEWALS */}
+      {section === 'jobs' && (
+        <>
+          {bindings.length > 0 && (
+            <label style={{ display: 'block', marginBottom: '0.8rem', maxWidth: 360 }}>Show renewals for
+              <select value={jobBinding} onChange={e => setJobBinding(e.target.value)} style={field}>
+                <option value="">All certificates</option>
+                {bindings.map(b => <option key={b.id} value={b.id}>{b.label}</option>)}
+              </select>
+            </label>
+          )}
+          {jobs.length === 200 && <div style={{ color: AMBER, marginBottom: '0.6rem' }}>Showing the newest 200 renewals.</div>}
+          {shownJobs.length === 0 ? (
+            <div style={{ ...card(), ...muted }}>
+              {jobBinding ? 'No renewals for this certificate yet.' : 'No renewals yet. One starts by itself when a certificate reaches the renewal point in its grant, or when an administrator chooses Renew now.'}
+            </div>
+          ) : shownJobs.map(j => {
+            const s = j.waitingForWindowUntil ? { label: 'Waiting for a window', color: AMBER } : JOB[j.state] || { label: j.state, color: GREY };
+            const b = bindingById.get(j.bindingId);
+            return (
+              <div key={j.id} style={{ ...card(), marginBottom: '0.45rem', borderLeft: `3px solid ${s.color}`, display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap', padding: '0.6rem 0.8rem' }}>
+                <span style={{ flex: '1 1 220px', minWidth: 0 }}>
+                  <span style={{ fontWeight: 700, color: '#e2e8f0', overflowWrap: 'anywhere' }}>{b?.label || j.bindingId}</span>
+                  <span style={{ display: 'block', fontSize: '0.74rem', ...muted }}>
+                    {j.trigger === 'expiry' ? 'Started automatically' : `Started by ${j.createdBy}`} · {when(j.createdAt)}
+                  </span>
+                </span>
+                <span style={{ flex: '2 1 260px', minWidth: 0, fontSize: '0.78rem', overflowWrap: 'anywhere' }}>
+                  {j.waitingForWindowUntil ? `The certificate is issued. It is installed when the maintenance window opens, ${when(j.waitingForWindowUntil)}.`
+                    : j.state === 'RETRY_WAIT' ? `Attempt ${j.attempts} did not finish. The next try is after ${when(j.retryAt)}.`
+                    : j.state === 'NEEDS_ATTENTION' ? 'The helper could not finish or undo the switch. Check the web server, then cancel this renewal to close it.'
+                    : j.state === 'CLOSED' && j.certificate ? `New certificate installed. It ends ${day(j.certificate.notAfter)}.`
+                    : j.inProgress ? 'In progress.' : j.closedAt ? `Ended ${when(j.closedAt)}.` : ''}
+                  {j.errorMessage && <span style={{ display: 'block', color: j.inProgress && j.state !== 'NEEDS_ATTENTION' ? AMBER : '#fca5a5' }}>{sentence(j.errorMessage)}</span>}
+                  <span style={{ display: 'block', ...mono, ...muted }}>{j.id}</span>
+                </span>
+                <span style={{ flex: '0 0 auto', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <Chip {...s} />
+                  {canManage && j.inProgress && (
+                    <ConfirmButton label="Cancel" confirm="Cancel this renewal" busy={busy}
+                      onConfirm={() => act('The renewal was cancelled. The certificate is not renewed automatically for one day.', () => call('POST', `/jobs/${j.id}/cancel`))} />
+                  )}
+                </span>
+              </div>
+            );
+          })}
+        </>
+      )}
+
+      {/* DEVICES */}
+      {section === 'devices' && (
+        <>
+          <div style={{ ...muted, marginBottom: '0.7rem' }}>
+            A helper runs on the web server and holds the private key. A runner talks to the certificate authority and never sees a private key. Each needs a code from here and an enrollment signed by your approver.
+          </div>
+          {mayAdd && <button style={{ ...button, marginBottom: '0.8rem' }} onClick={() => toggleForm('code')} aria-expanded={form === 'code'}><Plus size={13} /> Create an enrollment code</button>}
+          {form === 'code' && (
+            <form style={{ ...card(), marginBottom: '0.8rem' }} onSubmit={e => {
+              e.preventDefault();
+              act(`Enrollment code created for ${codeHost.trim()}.`, () => call('POST', '/enroll-codes', { role: codeRole, host: codeHost.trim() }), r => { setCode(r); setForm(null); setCodeHost(''); });
+            }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.7rem', alignItems: 'end' }}>
+                <label>Role
+                  <select value={codeRole} onChange={e => setCodeRole(e.target.value as 'helper' | 'runner')} style={field}>
+                    <option value="helper">Helper (web server)</option>
+                    <option value="runner">Runner (talks to the CA)</option>
+                  </select>
+                </label>
+                <label>Host name of the device
+                  <input required maxLength={253} pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" title="Letters, digits, dots, dashes and underscores" value={codeHost} onChange={e => setCodeHost(e.target.value)} placeholder="web04" style={field} />
+                </label>
+                <button type="submit" style={primary} disabled={busy}>Create code</button>
+              </div>
+            </form>
+          )}
+          {code && (
+            <div style={{ ...card('rgba(56,189,248,0.07)'), marginBottom: '0.8rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                <span style={{ fontWeight: 700, color: '#e2e8f0' }}>Enrollment code for {code.role} "{code.host}"</span>
+                <span style={{ display: 'inline-flex', gap: 6 }}>
+                  <Copyable text={code.code} label="Copy the enrollment code" />
+                  <button type="button" style={{ ...button, padding: '0.25rem 0.55rem', fontSize: '0.74rem' }} onClick={() => setCode(null)}>Close</button>
+                </span>
+              </div>
+              <div style={{ ...mono, color: '#e2e8f0', margin: '0.4rem 0' }}>{code.code}</div>
+              <div style={muted}>Copy it now: it is shown once. It works once, until {when(code.expiresAt)}, and only together with an enrollment your approver signs for this host and role.</div>
+            </div>
+          )}
+          {devices.length === 0 ? <div style={{ ...card(), ...muted }}>No devices enrolled yet.</div> : devices.map(d => (
+            <div key={d.id} style={{ ...card(), marginBottom: '0.45rem', borderLeft: `3px solid ${d.status === 'active' ? GREEN : GREY}`, display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap', padding: '0.6rem 0.8rem' }}>
+              <Server size={15} color="#64748b" />
+              <span style={{ flex: '1 1 200px', minWidth: 0 }}>
+                <span style={{ fontWeight: 700, color: '#e2e8f0', overflowWrap: 'anywhere' }}>{d.host}</span>
+                <span style={{ display: 'block', fontSize: '0.74rem', ...muted }}>
+                  {d.role === 'helper' ? 'Helper' : 'Runner'} · {d.status === 'active' ? `last seen ${ago(d.lastSeenAt)}` : `revoked ${day(d.revokedAt)}${d.revokedBy ? ` by ${d.revokedBy}` : ''}`}
+                  {d.role === 'helper' && ` · ${plural(bindings.filter(b => b.deviceId === d.id).length, 'certificate')}`}
+                </span>
+              </span>
+              <span style={{ flex: '2 1 240px', minWidth: 0, fontSize: '0.74rem', ...muted }}>
+                Key thumbprint <span style={{ ...mono, display: 'block', color: '#cbd5e1' }}>{d.keySha256}</span>
+              </span>
+              <span style={{ flex: '0 0 auto', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <Chip label={d.status === 'active' ? 'Active' : 'Revoked'} color={d.status === 'active' ? GREEN : GREY} />
+                {canManage && d.status === 'active' && (
+                  <ConfirmButton label="Revoke" confirm={`Revoke ${d.host} for good`} busy={busy}
+                    onConfirm={() => act(`${d.host} was revoked. It can no longer sign in. To use the host again, create a new device key and enroll it.`, () => call('POST', `/devices/${d.id}/revoke`))} />
+                )}
+              </span>
+            </div>
+          ))}
+        </>
+      )}
+
+      {/* APPROVER KEYS */}
+      {section === 'keys' && (
+        <>
+          <div style={{ ...muted, marginBottom: '0.7rem' }}>
+            The approver key signs every enrollment and every grant. Its private half stays with your approver and never reaches QuarkShield. Up to {data.maxKeys} keys can be active.
+          </div>
+          {mayAdd && activeKeys < data.maxKeys && <button style={{ ...button, marginBottom: '0.8rem' }} onClick={() => toggleForm('key')} aria-expanded={form === 'key'}><Plus size={13} /> Register an approver key</button>}
+          {form === 'key' && (
+            <form style={{ ...card(), marginBottom: '0.8rem' }} onSubmit={e => {
+              e.preventDefault();
+              const statement = parseSigned();
+              if (statement) act('The approver key is registered.', () => call('POST', '/approver-keys', { statement }), () => { setForm(null); setSignedText(''); });
+            }}>
+              <div style={{ fontWeight: 700, color: '#e2e8f0' }}>Register an approver key</div>
+              <div style={{ ...muted, marginBottom: '0.5rem' }}>The approver writes this statement with <span style={mono}>quarkshield-approver register --tenant {tenant}</span>. It holds the public key only, and must be less than 7 days old.</div>
+              <input type="file" accept=".json,application/json" aria-label="Approver key statement file" onChange={e => readJsonFile(e.target.files?.[0], setSignedText)} style={{ marginBottom: '0.5rem', color: GREY }} />
+              <textarea required rows={5} value={signedText} onChange={e => setSignedText(e.target.value)} aria-label="Approver key statement" placeholder="Or paste the statement" style={{ ...field, ...mono }} />
+              <button type="submit" style={{ ...primary, marginTop: '0.5rem' }} disabled={busy}><ShieldCheck size={13} /> Register</button>
+            </form>
+          )}
+          {keys.length === 0 ? <div style={{ ...card(), ...muted }}>No approver key registered yet. This is the first step: nothing else can be enrolled or granted without one.</div> : keys.map(k => (
+            <div key={k.keyId} style={{ ...card(), marginBottom: '0.45rem', borderLeft: `3px solid ${k.status === 'active' ? GREEN : GREY}`, display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap', padding: '0.6rem 0.8rem' }}>
+              <KeyRound size={15} color="#64748b" />
+              <span style={{ flex: '1 1 200px', minWidth: 0 }}>
+                <span style={{ fontWeight: 700, color: '#e2e8f0', overflowWrap: 'anywhere' }}>{k.label || 'Approver key'}</span>
+                <span style={{ display: 'block', fontSize: '0.74rem', ...muted }}>
+                  Registered {day(k.createdAt)} by {k.registeredBy}{k.status === 'revoked' ? ` · revoked ${day(k.revokedAt)}${k.revokedBy ? ` by ${k.revokedBy}` : ''}` : ''}
+                </span>
+              </span>
+              <span style={{ flex: '2 1 240px', minWidth: 0, fontSize: '0.74rem', ...muted }}>
+                Key ID <span style={{ ...mono, display: 'block', color: '#cbd5e1' }}>{k.keyId}</span>
+              </span>
+              <span style={{ flex: '0 0 auto', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <Chip label={k.status === 'active' ? 'Active' : 'Revoked'} color={k.status === 'active' ? GREEN : GREY} />
+                {canManage && k.status === 'active' && (
+                  <ConfirmButton label="Revoke" confirm="Revoke this key for good" busy={busy}
+                    onConfirm={() => act('The approver key was revoked. The console accepts nothing more signed with it, and it cannot be registered again. Devices that pinned it keep trusting it until they are enrolled again.', () => call('DELETE', `/approver-keys/${k.keyId}`))} />
+                )}
+              </span>
+            </div>
+          ))}
+        </>
+      )}
+    </div>
+  );
+};
+
+export default CertAutomation;
