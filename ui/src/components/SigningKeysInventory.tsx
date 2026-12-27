@@ -32,8 +32,8 @@ const CHIP: Record<FipsStatus, { label: string; color: string; bg: string }> = {
   restricted:     { label: 'Legacy only', color: '#fb923c', bg: 'rgba(251, 146, 60, 0.12)' },
   disallowed:     { label: 'Disallowed', color: '#dc2626', bg: 'rgba(239, 68, 68, 0.12)' },
   non_fips:       { label: 'Not approved', color: '#dc2626', bg: 'rgba(239, 68, 68, 0.12)' },
-  not_applicable: { label: 'N/A', color: '#64748b', bg: 'rgba(255, 255, 255, 0.05)' },
-  unknown:        { label: 'Unknown', color: '#64748b', bg: 'rgba(255, 255, 255, 0.05)' },
+  not_applicable: { label: 'N/A', color: '#475569', bg: 'rgba(255, 255, 255, 0.05)' },
+  unknown:        { label: 'Unknown', color: '#475569', bg: 'rgba(255, 255, 255, 0.05)' },
 };
 
 const card = (bg = '#0d1322'): React.CSSProperties => ({ background: bg, border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.9rem 1rem' });
@@ -66,8 +66,8 @@ export const SigningKeysInventory: React.FC<{ tenant: string }> = ({ tenant }) =
 
   useEffect(() => load(), [load]);
 
-  if (loading) return <div style={{ color: '#64748b', padding: '1.5rem', textAlign: 'center' }}><RefreshCw size={16} className="spin" style={{ verticalAlign: '-3px', marginRight: 8 }} />Loading signing-key inventory…</div>;
-  if (error) return <div style={{ ...card('rgba(239,68,68,0.08)'), borderColor: 'rgba(220, 38, 38, 0.4)', color: '#fca5a5' }}>{error}</div>;
+  if (loading) return <div style={{ color: '#475569', padding: '1.5rem', textAlign: 'center' }}><RefreshCw size={16} className="spin" style={{ verticalAlign: '-3px', marginRight: 8 }} />Loading signing-key inventory…</div>;
+  if (error) return <div style={{ ...card('rgba(239,68,68,0.08)'), borderColor: 'rgba(220, 38, 38, 0.4)', color: '#dc2626' }}>{error}</div>;
   if (!inv) return null;
 
   return (
@@ -83,10 +83,10 @@ export const SigningKeysInventory: React.FC<{ tenant: string }> = ({ tenant }) =
 
       {inv.measured && (
         <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
-          {[['Signing keys', inv.totalKeys, '#e2e8f0'], ['Shor-forgeable', inv.forgeableKeys, inv.forgeableKeys > 0 ? '#f87171' : '#64748b'], ['Post-quantum', inv.pqKeys, inv.pqKeys > 0 ? '#4ade80' : '#64748b']].map(([l, v, col]) => (
+          {[['Signing keys', inv.totalKeys, '#e2e8f0'], ['Shor-forgeable', inv.forgeableKeys, inv.forgeableKeys > 0 ? '#f87171' : '#475569'], ['Post-quantum', inv.pqKeys, inv.pqKeys > 0 ? '#4ade80' : '#475569']].map(([l, v, col]) => (
             <div key={String(l)} style={{ ...card('rgba(0,0,0,0.25)'), padding: '0.5rem 0.9rem' }}>
               <div style={{ fontSize: '1.3rem', fontWeight: 800, color: col as string }}>{v as number}</div>
-              <div style={{ fontSize: '0.64rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.03em' }}>{l as string}</div>
+              <div style={{ fontSize: '0.64rem', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.03em' }}>{l as string}</div>
             </div>
           ))}
         </div>
@@ -104,7 +104,7 @@ export const SigningKeysInventory: React.FC<{ tenant: string }> = ({ tenant }) =
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                 <ChevronRight size={15} style={{ transform: expanded ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s', color: '#0f172a' }} />
                 <span style={{ fontWeight: 700 }}>{g.label}</span>
-                <span style={{ fontSize: '0.72rem', color: '#64748b' }}>{g.count} key{g.count === 1 ? '' : 's'}</span>
+                <span style={{ fontSize: '0.72rem', color: '#475569' }}>{g.count} key{g.count === 1 ? '' : 's'}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 {g.forgeableCount > 0 && <span style={{ fontSize: '0.68rem', color: '#dc2626', fontWeight: 600 }}>{g.forgeableCount} forgeable</span>}
@@ -118,14 +118,14 @@ export const SigningKeysInventory: React.FC<{ tenant: string }> = ({ tenant }) =
                   <div key={k.id} style={{ padding: '0.7rem 1rem 0.7rem 2.1rem', borderBottom: '1px solid #e2e8f0' }}>
                     <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.6rem', flexWrap: 'wrap' }}>
                       <div style={{ fontWeight: 600, color: '#0f172a', wordBreak: 'break-word' }}>
-                        {k.name} <span style={{ color: '#64748b', fontWeight: 400, fontSize: '0.76rem' }}>· {k.algorithm}{k.keyBits ? ` ${k.keyBits}` : ''}{k.source ? ` · ${k.source}` : ''}</span>
+                        {k.name} <span style={{ color: '#475569', fontWeight: 400, fontSize: '0.76rem' }}>· {k.algorithm}{k.keyBits ? ` ${k.keyBits}` : ''}{k.source ? ` · ${k.source}` : ''}</span>
                       </div>
                       <Chip s={k.status} />
                     </div>
                     <div style={{ fontSize: '0.76rem', color: k.pqSignature ? '#0f172a' : '#fca5a5', marginTop: '0.25rem' }}>
                       {k.pqSignature ? 'Post-quantum signature — not forgeable by Shor.' : `Shor-forgeable — ${k.forgery}`}
                     </div>
-                    <div style={{ fontSize: '0.64rem', color: '#64748b', marginTop: '0.2rem' }}>
+                    <div style={{ fontSize: '0.64rem', color: '#475569', marginTop: '0.2rem' }}>
                       role rule: {k.rule_id} ({k.confidence} confidence)
                     </div>
                   </div>
@@ -137,7 +137,7 @@ export const SigningKeysInventory: React.FC<{ tenant: string }> = ({ tenant }) =
       })}
 
       {/* Honesty: scope note */}
-      <div style={{ ...card('rgba(0,0,0,0.2)'), marginTop: '0.8rem', fontSize: '0.74rem', color: '#64748b', fontStyle: 'italic' }}>
+      <div style={{ ...card('rgba(0,0,0,0.2)'), marginTop: '0.8rem', fontSize: '0.74rem', color: '#475569', fontStyle: 'italic' }}>
         {inv.scopeNote}
       </div>
     </div>

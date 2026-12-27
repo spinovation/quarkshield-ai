@@ -37,7 +37,7 @@ export const card: React.CSSProperties = {
   minWidth: 0,
 };
 
-export const muted: React.CSSProperties = { color: 'var(--text-muted, #64748b)', fontSize: '0.78rem' };
+export const muted: React.CSSProperties = { color: 'var(--text-muted, #475569)', fontSize: '0.78rem' };
 
 export const LevelBadge: React.FC<{ level?: string; score?: number }> = ({ level, score }) => {
   const m = LEVEL_META[level || 'low'] || LEVEL_META.low;
@@ -79,13 +79,13 @@ export const InfoTip: React.FC<{ tip: TipContent; size?: number }> = ({ tip, siz
   const hide = () => setPos(null);
   const row = (label: string, body: React.ReactNode) => body ? (
     <div style={{ marginTop: 6 }}>
-      <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#7dd3fc', marginBottom: 2 }}>{label}</div>
+      <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#0284c7', marginBottom: 2 }}>{label}</div>
       <div>{body}</div>
     </div>
   ) : null;
   return (
     <span ref={ref} tabIndex={0} role="button" aria-label="What is this?" onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}
-      style={{ display: 'inline-flex', alignItems: 'center', cursor: 'help', color: 'var(--text-muted, #64748b)', verticalAlign: 'middle', outline: 'none' }}>
+      style={{ display: 'inline-flex', alignItems: 'center', cursor: 'help', color: 'var(--text-muted, #475569)', verticalAlign: 'middle', outline: 'none' }}>
       <Info size={size} />
       {pos && (
         <span role="tooltip" style={{
@@ -125,7 +125,7 @@ export const Empty: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 
 export const tableStyle: React.CSSProperties = { width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' };
 export const th: React.CSSProperties = {
-  textAlign: 'left', padding: '0.45rem 0.6rem', color: 'var(--text-muted, #64748b)', fontWeight: 600,
+  textAlign: 'left', padding: '0.45rem 0.6rem', color: 'var(--text-muted, #475569)', fontWeight: 600,
   fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.04em', borderBottom: '1px solid #e2e8f0',
 };
 export const td: React.CSSProperties = {
@@ -163,13 +163,13 @@ export const PathChain: React.FC<{ hops: any[]; onAsset?: (id: string) => void }
     <span style={{ color: '#ff8a3d' }}>Threat actor</span>
     {hops.map((h, i) => (
       <React.Fragment key={`${h.asset_id}-${i}`}>
-        <span style={{ color: 'var(--text-muted, #64748b)' }}>→</span>
+        <span style={{ color: 'var(--text-muted, #475569)' }}>→</span>
         {onAsset
           ? <LinkButton onClick={() => onAsset(h.asset_id)}>{h.name || h.asset_id}</LinkButton>
           : <span>{h.name || h.asset_id}</span>}
       </React.Fragment>
     ))}
-    <span style={{ color: 'var(--text-muted, #64748b)' }}>→</span>
+    <span style={{ color: 'var(--text-muted, #475569)' }}>→</span>
     <span style={{ color: '#dc2626' }}>Impact</span>
   </div>
 );

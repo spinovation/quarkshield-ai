@@ -340,7 +340,7 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
         </div>
 
         <p style={{ margin: 0, fontSize: '0.96rem', color: 'var(--text-secondary)', lineHeight: 1.65, maxWidth: '880px' }}>
-          Formulated by Dr. Michele Mosca, <strong>Mosca&apos;s Theorem</strong> mathematically proves when an organization is already compromised today. If your data shelf-life (<code style={{ color: '#7c3aed' }}>X</code>) plus your migration time (<code style={{ color: 'var(--accent-cyan)' }}>Y</code>) exceeds the quantum threat horizon (<code style={{ color: '#dc2626' }}>Z</code>), adversaries capturing your encrypted traffic today will decrypt it offline while it remains sensitive.
+          Formulated by Dr. Michele Mosca, <strong>Mosca&apos;s Theorem</strong> mathematically proves when an organization is already compromised today. If your data shelf-life (<code style={{ color: '#7c3aed', fontWeight: 600 }}>X</code>) plus your migration time (<code style={{ color: 'var(--accent-cyan)' }}>Y</code>) exceeds the quantum threat horizon (<code style={{ color: '#dc2626' }}>Z</code>), adversaries capturing your encrypted traffic today will decrypt it offline while it remains sensitive.
         </p>
 
         {/* Expandable Explanation of Formula */}
@@ -454,8 +454,8 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.5rem' }}>
               <div>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.92rem', fontWeight: 700, color: '#0f172a' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '22px', height: '22px', borderRadius: '50%', background: 'rgba(124, 58, 237, 0.16)', color: '#7c3aed', fontSize: '0.78rem' }}>1</span>
-                  How many years must your data remain secret? (<code style={{ color: '#7c3aed' }}>X</code>)
+                  <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '22px', height: '22px', borderRadius: '50%', background: 'rgba(124, 58, 237, 0.16)', color: '#7c3aed', fontWeight: 600, fontSize: '0.78rem' }}>1</span>
+                  How many years must your data remain secret? (<code style={{ color: '#7c3aed', fontWeight: 600 }}>X</code>)
                 </label>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
                   Data Secrecy Shelf-Life (e.g., patient EHR, defense specs, financial PII)
@@ -628,7 +628,7 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
             <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
               {isAtRisk ? (
                 <>
-                  Your required secrecy (<code style={{ color: '#7c3aed' }}>{shelfLifeX} yrs</code>) + migration transition (<code style={{ color: 'var(--accent-cyan)' }}>{migrationTimeY} yrs</code>) exceeds the arrival of a cryptanalytically relevant quantum computer (<code style={{ color: '#dc2626' }}>{crqcHorizonZ} yrs / {crqcYear}</code>). <strong>Adversaries tapping network connections today can harvest your traffic now and decrypt it in {crqcYear} while your data is still sensitive!</strong>
+                  Your required secrecy (<code style={{ color: '#7c3aed', fontWeight: 600 }}>{shelfLifeX} yrs</code>) + migration transition (<code style={{ color: 'var(--accent-cyan)' }}>{migrationTimeY} yrs</code>) exceeds the arrival of a cryptanalytically relevant quantum computer (<code style={{ color: '#dc2626' }}>{crqcHorizonZ} yrs / {crqcYear}</code>). <strong>Adversaries tapping network connections today can harvest your traffic now and decrypt it in {crqcYear} while your data is still sensitive!</strong>
                 </>
               ) : (
                 <>
@@ -780,7 +780,7 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
                 gap: '0.75rem'
               }}>
                 <ShieldAlert size={20} color="#dc2626" style={{ flexShrink: 0 }} />
-                <div style={{ fontSize: '0.82rem', color: '#fca5a5', lineHeight: 1.5 }}>
+                <div style={{ fontSize: '0.82rem', color: '#dc2626', lineHeight: 1.5 }}>
                   <strong>HNDL Retroactive Decryption Exposure:</strong> Any encrypted data generated between <strong>{retroactiveExposureYear}</strong> and <strong>{migrationCompletionYear}</strong> will be decrypted by adversaries before its {shelfLifeX}-year confidentiality requirement expires!
                 </div>
               </div>
@@ -897,7 +897,7 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
             <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
               Transition internal Certificate Authorities to dual-signature roots using NIST FIPS 204 (ML-DSA) and FIPS 205 (SLH-DSA). Re-sign internal microservice mTLS identities, code-signing certificates, and corporate VPN profiles.
             </p>
-            <div style={{ marginTop: 'auto', paddingTop: '0.5rem', fontSize: '0.76rem', color: '#7c3aed', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+            <div style={{ marginTop: 'auto', paddingTop: '0.5rem', fontSize: '0.76rem', color: '#7c3aed', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
               <Key size={13} /> Dual-Signature Root Trust
             </div>
           </div>

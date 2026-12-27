@@ -97,7 +97,7 @@ export const ThreatRiskGraph: React.FC<{ tenant?: string }> = ({ tenant }) => {
             {offer.purchasable ? (
               <button onClick={subscribe} disabled={checkingOut} style={{
                 display: 'inline-flex', alignItems: 'center', gap: 6, padding: '0.6rem 1.2rem', borderRadius: 8, cursor: 'pointer',
-                background: 'var(--accent-purple, #7c3aed)', border: 'none', color: '#0f172a', fontWeight: 600,
+                background: 'var(--accent-purple, #7c3aed)', border: 'none', color: '#ffffff', fontWeight: 600,
               }}>
                 {checkingOut && <Loader2 size={14} className="spin" />} Subscribe to Risk Assurance
               </button>
@@ -160,7 +160,7 @@ export const ThreatRiskGraph: React.FC<{ tenant?: string }> = ({ tenant }) => {
             display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.5rem 0.9rem', borderRadius: 7, cursor: 'pointer',
             background: view === id ? 'rgba(2, 132, 199, 0.108)' : 'transparent',
             border: view === id ? '1px solid rgba(2, 132, 199, 0.3)' : '1px solid #e2e8f0',
-            color: view === id ? 'var(--accent-cyan, #0284c7)' : 'var(--text-secondary, #64748b)', fontSize: '0.82rem', fontWeight: view === id ? 600 : 500,
+            color: view === id ? 'var(--accent-cyan, #0284c7)' : 'var(--text-secondary, #475569)', fontSize: '0.82rem', fontWeight: view === id ? 600 : 500,
           }}>
             <Icon size={15} /> {label}
           </button>

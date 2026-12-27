@@ -409,7 +409,7 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
           <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#dc2626', marginTop: '0.35rem' }}>
             {totalVulnerable}
           </div>
-          <div style={{ fontSize: '0.76rem', color: '#fca5a5', marginTop: '0.3rem' }}>
+          <div style={{ fontSize: '0.76rem', color: '#dc2626', marginTop: '0.3rem' }}>
             Classical RSA/ECC breakable on CRQC
           </div>
         </div>
@@ -484,7 +484,7 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
                 </div>
 
                 {c.last_error && c.sync_status !== 'active' && (
-                  <div style={{ marginTop: '0.6rem', fontSize: '0.7rem', color: '#fca5a5', background: 'rgba(220, 38, 38, 0.072)', border: '1px solid rgba(220, 38, 38, 0.25)', borderRadius: '5px', padding: '0.4rem 0.55rem', lineHeight: 1.45, display: 'flex', gap: '0.35rem', alignItems: 'flex-start', wordBreak: 'break-word' }}>
+                  <div style={{ marginTop: '0.6rem', fontSize: '0.7rem', color: '#dc2626', background: 'rgba(220, 38, 38, 0.072)', border: '1px solid rgba(220, 38, 38, 0.25)', borderRadius: '5px', padding: '0.4rem 0.55rem', lineHeight: 1.45, display: 'flex', gap: '0.35rem', alignItems: 'flex-start', wordBreak: 'break-word' }}>
                     <AlertTriangle size={12} style={{ flexShrink: 0, marginTop: '0.1rem' }} />
                     <span>{c.last_error}</span>
                   </div>

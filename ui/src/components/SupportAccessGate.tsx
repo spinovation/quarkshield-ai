@@ -40,7 +40,7 @@ export const SupportAccessActive: React.FC<{ tenantLabel: string; expiresAt: str
   </div>
 );
 
-const th: React.CSSProperties = { textAlign: 'left', padding: '0.6rem 0.75rem', fontSize: '0.7rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 700, whiteSpace: 'nowrap' };
+const th: React.CSSProperties = { textAlign: 'left', padding: '0.6rem 0.75rem', fontSize: '0.7rem', color: 'var(--text-muted, #475569)', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 700, whiteSpace: 'nowrap' };
 const td: React.CSSProperties = { padding: '0.65rem 0.75rem', fontSize: '0.84rem', color: 'var(--text-primary, #0f172a)', borderTop: '1px solid #e2e8f0', verticalAlign: 'top' };
 
 /** Per-tenant aggregates: counts, risk, seats, last-seen, agent versions. No host rows. */
@@ -93,7 +93,7 @@ export const TenantAggregateTable: React.FC<{
                     Granted · until {formatExpiry(t.supportAccess.expiresAt)}
                   </span>
                 ) : (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: '#b45309', fontSize: '0.78rem' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: '#b45309', fontWeight: 600, fontSize: '0.78rem' }}>
                     <Lock size={11} /> Not granted
                   </span>
                 )}

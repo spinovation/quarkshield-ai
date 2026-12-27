@@ -75,22 +75,22 @@ export default function SupportAccessCard({ apiUrl = '', canManage = true, viewT
       borderRadius: '12px', padding: '1.2rem 1.4rem'
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.5rem' }}>
-        {active ? <ShieldCheck size={18} color="#059669" /> : <ShieldAlert size={18} color="#64748b" />}
+        {active ? <ShieldCheck size={18} color="#059669" /> : <ShieldAlert size={18} color="#475569" />}
         <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: '#0f172a' }}>QuarkShield Support Access</h4>
         <span style={{
           fontSize: '0.66rem', padding: '0.12rem 0.5rem', borderRadius: '10px', fontWeight: 700,
           background: active ? 'rgba(5, 150, 105, 0.16)' : '#e2e8f0',
-          color: active ? '#059669' : '#64748b'
+          color: active ? '#059669' : '#475569'
         }}>{active ? 'ACTIVE' : 'OFF'}</span>
       </div>
-      <p style={{ margin: '0 0 0.9rem', fontSize: '0.8rem', color: 'var(--text-muted, #64748b)', lineHeight: 1.5, maxWidth: '640px' }}>
+      <p style={{ margin: '0 0 0.9rem', fontSize: '0.8rem', color: 'var(--text-muted, #475569)', lineHeight: 1.5, maxWidth: '640px' }}>
         By default QuarkShield support (super-admin) sees only aggregate metrics for your tenant — never your package
         names, versions, hosts or CVE detail. Enable a time-boxed window to let them view component-level data while
         troubleshooting. It auto-expires, you can revoke anytime, and every access is audit-logged.
       </p>
 
       {loading ? (
-        <div style={{ fontSize: '0.8rem', color: '#64748b' }}>Loading…</div>
+        <div style={{ fontSize: '0.8rem', color: '#475569' }}>Loading…</div>
       ) : active ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem', color: '#0f172a' }}>
@@ -99,7 +99,7 @@ export default function SupportAccessCard({ apiUrl = '', canManage = true, viewT
           </span>
           {canManage && (
             <button onClick={revoke} disabled={busy} style={{
-              background: 'rgba(220, 38, 38, 0.108)', border: '1px solid rgba(220, 38, 38, 0.4)', color: '#fca5a5',
+              background: 'rgba(220, 38, 38, 0.108)', border: '1px solid rgba(220, 38, 38, 0.4)', color: '#dc2626',
               padding: '0.4rem 0.9rem', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 600,
               cursor: busy ? 'not-allowed' : 'pointer'
             }}>{busy ? 'Revoking…' : 'Revoke now'}</button>
@@ -126,14 +126,14 @@ export default function SupportAccessCard({ apiUrl = '', canManage = true, viewT
           }}>{busy ? 'Enabling…' : 'Enable support access'}</button>
         </div>
       ) : (
-        <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+        <div style={{ fontSize: '0.8rem', color: '#475569' }}>
           {viewTenant
             ? 'Not granted. Only this tenant\'s own administrator can enable support access — ask them to open a window from this card.'
             : 'Only a tenant administrator can enable support access.'}
         </div>
       )}
 
-      {error && <div style={{ marginTop: '0.6rem', fontSize: '0.78rem', color: '#fca5a5' }}>{error}</div>}
+      {error && <div style={{ marginTop: '0.6rem', fontSize: '0.78rem', color: '#dc2626' }}>{error}</div>}
     </div>
   );
 }

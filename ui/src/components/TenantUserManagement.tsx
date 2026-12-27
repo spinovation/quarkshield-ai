@@ -431,7 +431,7 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
               <input type="radio" checked={twoFactorPolicy === 'admins_only'} readOnly />
-              <strong style={{ color: '#7c3aed', fontSize: '0.92rem' }}>Enforced for Admins & SecOps</strong>
+              <strong style={{ color: '#7c3aed', fontWeight: 600, fontSize: '0.92rem' }}>Enforced for Admins & SecOps</strong>
             </div>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', margin: 0 }}>
               Users with <code>admin</code> or <code>secops</code> roles must configure 2FA before accessing the CBOM or Admin tools.
@@ -475,7 +475,7 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
         </div>
 
         {loadError && (
-          <div style={{ padding: '0.7rem 1rem', marginBottom: '1rem', background: 'rgba(220, 38, 38, 0.09)', border: '1px solid rgba(220, 38, 38, 0.35)', borderRadius: '8px', color: '#fca5a5', fontSize: '0.85rem' }}>
+          <div style={{ padding: '0.7rem 1rem', marginBottom: '1rem', background: 'rgba(220, 38, 38, 0.09)', border: '1px solid rgba(220, 38, 38, 0.35)', borderRadius: '8px', color: '#dc2626', fontSize: '0.85rem' }}>
             {loadError}
           </div>
         )}
@@ -579,7 +579,7 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
                           style={{
                             background: 'none',
                             border: '1px solid rgba(217, 119, 6, 0.3)',
-                            color: '#b45309',
+                            color: '#b45309', fontWeight: 600,
                             borderRadius: '4px',
                             padding: '0.25rem 0.5rem',
                             fontSize: '0.75rem',
@@ -839,7 +839,7 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
               flexDirection: 'column',
               gap: '0.5rem'
             }}>
-              <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: '#64748b', letterSpacing: '0.05em', fontWeight: 600 }}>
+              <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: '#475569', letterSpacing: '0.05em', fontWeight: 600 }}>
                 Generated Temporary Password
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
@@ -879,7 +879,7 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
               borderRadius: '6px',
               padding: '0.65rem 0.85rem',
               fontSize: '0.8rem',
-              color: '#fca5a5',
+              color: '#dc2626',
               display: 'flex',
               alignItems: 'flex-start',
               gap: '0.5rem'

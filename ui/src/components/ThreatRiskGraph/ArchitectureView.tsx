@@ -60,12 +60,12 @@ const AssetNode: React.FC<NodeProps> = ({ data }) => {
         {d.badge > 0 && (
           <span style={{
             position: 'absolute', top: -7, right: -9, minWidth: 18, height: 18, borderRadius: 9, padding: '0 4px',
-            background: '#dc2626', color: '#0f172a', fontSize: 10, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center',
+            background: '#dc2626', color: '#ffffff', fontSize: 10, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}>{d.badge}</span>
         )}
       </div>
       <div style={{ fontSize: 11, color: '#0f172a', lineHeight: 1.2, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.label}</div>
-      <div style={{ fontSize: 9, color: '#64748b' }}>{d.sub}</div>
+      <div style={{ fontSize: 9, color: '#475569' }}>{d.sub}</div>
       <Handle type="source" position={Position.Right} style={{ opacity: 0 }} />
     </div>
   );
@@ -80,7 +80,7 @@ const ListBox: React.FC<NodeProps> = ({ data }) => {
     }}>
       {d.side === 'right' && <Handle type="target" position={Position.Left} style={{ opacity: 0 }} />}
       <div style={{ fontSize: 11, fontWeight: 700, color: d.color, marginBottom: 6 }}>{d.title}</div>
-      {d.items.length === 0 && <div style={{ fontSize: 10, color: '#64748b' }}>None derived</div>}
+      {d.items.length === 0 && <div style={{ fontSize: 10, color: '#475569' }}>None derived</div>}
       {d.items.map((it: any) => {
         const Icon = it.Icon as React.ElementType;
         return (
@@ -291,7 +291,7 @@ export const ArchitectureView: React.FC<Props> = ({ api, data, onOpenAsset, focu
   const tab = (m: Mode, label: string) => (
     <button key={m} onClick={() => setMode(m)} style={{
       padding: '0.3rem 0.7rem', fontSize: '0.75rem', borderRadius: 6, cursor: 'pointer',
-      background: mode === m ? 'rgba(2, 132, 199, 0.16)' : 'transparent', color: mode === m ? '#0f172a' : 'var(--text-muted, #64748b)',
+      background: mode === m ? 'rgba(2, 132, 199, 0.16)' : 'transparent', color: mode === m ? '#0f172a' : 'var(--text-muted, #475569)',
       border: mode === m ? '1px solid rgba(2, 132, 199, 0.45)' : '1px solid transparent',
     }}>{label}</button>
   );
@@ -342,7 +342,7 @@ const LineagePanel: React.FC<{ node: any | null }> = ({ node }) => {
     flex: '0 1 250px', minWidth: 220, maxHeight: 360, overflowY: 'auto', borderRadius: 8, padding: '10px 12px',
     background: 'rgba(15, 23, 42, 0.015)', border: '1px solid #e2e8f0', fontSize: '0.76rem', lineHeight: 1.45,
   };
-  const h = (t: string) => <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#7dd3fc', margin: '8px 0 2px' }}>{t}</div>;
+  const h = (t: string) => <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#0284c7', margin: '8px 0 2px' }}>{t}</div>;
   if (!node) return <div style={{ ...box, ...muted }}>Hover any box to see what it is, where its data comes from and which correlation rules connected it.</div>;
   if (node.id === 'threats') return (
     <div style={box}>
@@ -408,7 +408,7 @@ const SourcePanel: React.FC<{ sourceId: string; label?: string; nodes: Node[]; o
     flex: '0 1 250px', minWidth: 220, maxHeight: 360, overflowY: 'auto', borderRadius: 8, padding: '10px 12px',
     background: 'rgba(2, 132, 199, 0.045)', border: '1px solid rgba(2, 132, 199, 0.35)', fontSize: '0.76rem', lineHeight: 1.45,
   };
-  const h = (t: string) => <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#7dd3fc', margin: '8px 0 2px' }}>{t}</div>;
+  const h = (t: string) => <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#0284c7', margin: '8px 0 2px' }}>{t}</div>;
   return (
     <div style={box}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>

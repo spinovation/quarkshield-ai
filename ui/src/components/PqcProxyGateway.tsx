@@ -262,7 +262,7 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
                       padding: '0.2rem 0.55rem',
                       borderRadius: '12px',
                       background: p.status === 'deployed' ? 'rgba(5, 150, 105, 0.135)' : '#e2e8f0',
-                      color: p.status === 'deployed' ? '#059669' : '#64748b',
+                      color: p.status === 'deployed' ? '#059669' : '#475569',
                       border: `1px solid ${p.status === 'deployed' ? 'rgba(5, 150, 105, 0.3)' : '#e2e8f0'}`
                     }}>
                       <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: p.status === 'deployed' ? '#059669' : '#e2e8f0' }} />

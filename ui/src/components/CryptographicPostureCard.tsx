@@ -196,7 +196,7 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
           fontSize: '0.76rem',
           fontWeight: 700,
           letterSpacing: '0.08em',
-          color: '#64748b',
+          color: '#475569',
           textTransform: 'uppercase'
         }}>
           CRYPTOGRAPHIC POSTURE &mdash; {tenantName.replace(/\s+FLEET$/i, '')}
@@ -229,7 +229,7 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
             display: 'flex',
             gap: '4px',
             alignItems: 'center',
-            color: '#64748b'
+            color: '#475569'
           }}>
             <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#e2e8f0' }} />
             <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#e2e8f0' }} />
@@ -268,7 +268,7 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
               fontWeight: 600,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
-              color: '#64748b'
+              color: '#475569'
             }}>
               TOTAL ASSETS
             </div>
@@ -304,7 +304,7 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
               fontWeight: 600,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
-              color: '#64748b'
+              color: '#475569'
             }}>
               QUANTUM-VULN
             </div>
@@ -340,7 +340,7 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
               fontWeight: 600,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
-              color: '#64748b'
+              color: '#475569'
             }}>
               HNDL EXPOSED
             </div>
@@ -376,7 +376,7 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
               fontWeight: 600,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
-              color: '#64748b'
+              color: '#475569'
             }}>
               CONFIG FINDINGS
             </div>
@@ -412,7 +412,7 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
               fontWeight: 600,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
-              color: '#64748b'
+              color: '#475569'
             }}>
               PQC READY
             </div>
@@ -448,7 +448,7 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
               fontWeight: 600,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
-              color: '#64748b'
+              color: '#475569'
             }}>
               RISK GRADE
             </div>
@@ -511,7 +511,7 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
               <span style={{
                 fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
                 fontSize: '0.68rem',
-                color: '#64748b',
+                color: '#475569',
                 fontWeight: 700,
                 letterSpacing: '0.06em',
                 textTransform: 'uppercase'
@@ -527,7 +527,7 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
               <span style={{
                 fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
                 fontSize: '0.68rem',
-                color: '#64748b',
+                color: '#475569',
                 fontWeight: 700,
                 letterSpacing: '0.06em',
                 textTransform: 'uppercase'
@@ -543,7 +543,7 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
               <span style={{
                 fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
                 fontSize: '0.68rem',
-                color: '#64748b',
+                color: '#475569',
                 fontWeight: 700,
                 letterSpacing: '0.06em',
                 textTransform: 'uppercase'

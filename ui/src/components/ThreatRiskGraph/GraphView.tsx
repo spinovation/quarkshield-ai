@@ -18,10 +18,10 @@ interface Props {
 type Mode = { kind: 'overview' } | { kind: 'path'; id: string } | { kind: 'focus'; id: string; depth: number };
 
 const KIND_COLOR: Record<string, string> = {
-  actor: '#ff8a3d', impact: '#ff3366', vuln: '#ff5c7a', crypto: '#a78bfa', component: '#94a3b8', asset: '#00f2fe',
+  actor: '#ff8a3d', impact: '#ff3366', vuln: '#ff5c7a', crypto: '#a78bfa', component: '#64748b', asset: '#00f2fe',
 };
 const CONF_EDGE: Record<string, { stroke: string; dash?: string }> = {
-  high: { stroke: '#0284c7' }, medium: { stroke: '#0284c7', dash: '6 3' }, low: { stroke: '#64748b', dash: '2 4' },
+  high: { stroke: '#0284c7' }, medium: { stroke: '#0284c7', dash: '6 3' }, low: { stroke: '#475569', dash: '2 4' },
 };
 
 /** Layered left-to-right layout: rank = BFS distance from the threat actor over asset edges. */
@@ -108,7 +108,7 @@ export const GraphView: React.FC<Props> = ({ api, paths, initialPath, initialFoc
     if (!graph) return { rfNodes: [] as Node[], rfEdges: [] as Edge[] };
     const pos = layout(graph.nodes, graph.edges);
     const rfNodes: Node[] = graph.nodes.map(n => {
-      const accent = n.kind === 'asset' ? (n.level ? LEVEL_META[n.level]?.color : KIND_COLOR.asset) : KIND_COLOR[n.kind] || '#64748b';
+      const accent = n.kind === 'asset' ? (n.level ? LEVEL_META[n.level]?.color : KIND_COLOR.asset) : KIND_COLOR[n.kind] || '#475569';
       const isWeakness = n.kind === 'vuln' || n.kind === 'crypto' || n.kind === 'component';
       return {
         id: n.id, position: pos[n.id], data: { label: nodeLabel(n) },
@@ -210,7 +210,7 @@ export const GraphView: React.FC<Props> = ({ api, paths, initialPath, initialFoc
                   if (g.kind === 'actor') return KIND_COLOR.actor;
                   if (g.kind === 'impact') return KIND_COLOR.impact;
                   if (g.kind === 'asset') return g.level ? LEVEL_META[g.level]?.color || KIND_COLOR.asset : KIND_COLOR.asset;
-                  return KIND_COLOR[g.kind] || '#94a3b8';
+                  return KIND_COLOR[g.kind] || '#64748b';
                 }} />
             </ReactFlow>
           )}
