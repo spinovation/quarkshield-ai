@@ -4,10 +4,10 @@ import { Info } from 'lucide-react';
 /** Shared look for the Threat & Risk Graph screens (matches the console's dark/cyan theme). */
 
 export const LEVEL_META: Record<string, { label: string; color: string; bg: string }> = {
-  critical: { label: 'Critical', color: '#ff3366', bg: 'rgba(255,51,102,0.14)' },
+  critical: { label: 'Critical', color: '#dc2626', bg: 'rgba(255,51,102,0.14)' },
   high: { label: 'High', color: '#ff8a3d', bg: 'rgba(255,138,61,0.14)' },
-  medium: { label: 'Medium', color: '#ffaa00', bg: 'rgba(255,170,0,0.12)' },
-  low: { label: 'Low', color: '#4ade80', bg: 'rgba(74,222,128,0.12)' },
+  medium: { label: 'Medium', color: '#b45309', bg: 'rgba(255,170,0,0.12)' },
+  low: { label: 'Low', color: '#059669', bg: 'rgba(74,222,128,0.12)' },
 };
 
 export const levelOf = (score: number): string =>
@@ -30,14 +30,14 @@ export const REM_STATUS: { id: string; label: string }[] = [
 ];
 
 export const card: React.CSSProperties = {
-  background: 'var(--bg-card, rgba(13,19,33,0.75))',
-  border: '1px solid var(--border-normal, rgba(255,255,255,0.07))',
+  background: 'var(--bg-card, #ffffff)',
+  border: '1px solid var(--border-normal, #e2e8f0)',
   borderRadius: 10,
   padding: '1rem 1.1rem',
   minWidth: 0,
 };
 
-export const muted: React.CSSProperties = { color: 'var(--text-muted, #94a3b8)', fontSize: '0.78rem' };
+export const muted: React.CSSProperties = { color: 'var(--text-muted, #64748b)', fontSize: '0.78rem' };
 
 export const LevelBadge: React.FC<{ level?: string; score?: number }> = ({ level, score }) => {
   const m = LEVEL_META[level || 'low'] || LEVEL_META.low;
@@ -54,7 +54,7 @@ export const LevelBadge: React.FC<{ level?: string; score?: number }> = ({ level
 export const Chip: React.FC<{ children: React.ReactNode; title?: string; color?: string }> = ({ children, title, color }) => (
   <span title={title} style={{
     display: 'inline-block', padding: '0.1rem 0.45rem', borderRadius: 6, fontSize: '0.7rem',
-    border: `1px solid ${color || 'rgba(255,255,255,0.12)'}`, color: color || 'var(--text-secondary, #cbd5e1)',
+    border: `1px solid ${color || '#e2e8f0'}`, color: color || 'var(--text-secondary, #0f172a)',
     fontFamily: 'var(--font-mono, monospace)', whiteSpace: 'nowrap',
   }}>{children}</span>
 );
@@ -85,13 +85,13 @@ export const InfoTip: React.FC<{ tip: TipContent; size?: number }> = ({ tip, siz
   ) : null;
   return (
     <span ref={ref} tabIndex={0} role="button" aria-label="What is this?" onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}
-      style={{ display: 'inline-flex', alignItems: 'center', cursor: 'help', color: 'var(--text-muted, #94a3b8)', verticalAlign: 'middle', outline: 'none' }}>
+      style={{ display: 'inline-flex', alignItems: 'center', cursor: 'help', color: 'var(--text-muted, #64748b)', verticalAlign: 'middle', outline: 'none' }}>
       <Info size={size} />
       {pos && (
         <span role="tooltip" style={{
           position: 'fixed', left: pos.left, top: pos.top, transform: pos.above ? 'translateY(-100%)' : undefined, zIndex: 1000,
-          width: 320, padding: '10px 12px', borderRadius: 8, background: '#0b1224', border: '1px solid rgba(56,189,248,0.35)',
-          boxShadow: '0 10px 30px rgba(0,0,0,0.5)', color: '#e2e8f0', fontSize: 12, lineHeight: 1.45, fontWeight: 400,
+          width: 320, padding: '10px 12px', borderRadius: 8, background: '#ffffff', border: '1px solid rgba(2, 132, 199, 0.35)',
+          boxShadow: '0 10px 30px rgba(15, 23, 42, 0.12)', color: '#0f172a', fontSize: 12, lineHeight: 1.45, fontWeight: 400,
           textTransform: 'none', letterSpacing: 'normal', whiteSpace: 'normal', textAlign: 'left', pointerEvents: 'none',
         }}>
           {row('What it is', tip.what)}
@@ -105,7 +105,7 @@ export const InfoTip: React.FC<{ tip: TipContent; size?: number }> = ({ tip, siz
 
 export const SectionTitle: React.FC<{ children: React.ReactNode; right?: React.ReactNode; info?: TipContent }> = ({ children, right, info }) => (
   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: '0.7rem' }}>
-    <h3 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-primary, #f8fafc)', display: 'flex', alignItems: 'center', gap: 6 }}>
+    <h3 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-primary, #0f172a)', display: 'flex', alignItems: 'center', gap: 6 }}>
       {children}{info && <InfoTip tip={info} />}
     </h3>
     {right}
@@ -114,7 +114,7 @@ export const SectionTitle: React.FC<{ children: React.ReactNode; right?: React.R
 
 export const LinkButton: React.FC<{ onClick: () => void; children: React.ReactNode }> = ({ onClick, children }) => (
   <button onClick={onClick} style={{
-    background: 'none', border: 'none', padding: 0, color: 'var(--accent-cyan, #00f2fe)', cursor: 'pointer',
+    background: 'none', border: 'none', padding: 0, color: 'var(--accent-cyan, #0284c7)', cursor: 'pointer',
     font: 'inherit', textAlign: 'left',
   }}>{children}</button>
 );
@@ -125,11 +125,11 @@ export const Empty: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 
 export const tableStyle: React.CSSProperties = { width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' };
 export const th: React.CSSProperties = {
-  textAlign: 'left', padding: '0.45rem 0.6rem', color: 'var(--text-muted, #94a3b8)', fontWeight: 600,
-  fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.04em', borderBottom: '1px solid rgba(255,255,255,0.08)',
+  textAlign: 'left', padding: '0.45rem 0.6rem', color: 'var(--text-muted, #64748b)', fontWeight: 600,
+  fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.04em', borderBottom: '1px solid #e2e8f0',
 };
 export const td: React.CSSProperties = {
-  padding: '0.5rem 0.6rem', borderBottom: '1px solid rgba(255,255,255,0.05)', color: 'var(--text-secondary, #cbd5e1)', verticalAlign: 'top',
+  padding: '0.5rem 0.6rem', borderBottom: '1px solid #e2e8f0', color: 'var(--text-secondary, #0f172a)', verticalAlign: 'top',
 };
 
 /** Residual path risk, with the inherent score in the tooltip. */
@@ -145,7 +145,7 @@ export const IntelBadges: React.FC<{ kev?: boolean; ransomware?: boolean; epss?:
     // Two decimals at the extremes so 0.9996 reads 99.96%, not a misleading 100.0%.
     const pct = (n: number) => `${(n * 100).toFixed(n < 0.01 || n >= 0.995 ? 2 : 1)}%`;
     const pill = (bg: string, text: string, title: string) => (
-      <span title={title} style={{ background: bg, color: '#fff', fontSize: '0.64rem', fontWeight: 700, borderRadius: 4, padding: '1px 5px', whiteSpace: 'nowrap' }}>{text}</span>
+      <span title={title} style={{ background: bg, color: '#0f172a', fontSize: '0.64rem', fontWeight: 700, borderRadius: 4, padding: '1px 5px', whiteSpace: 'nowrap' }}>{text}</span>
     );
     return (
       <span style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap', verticalAlign: 'middle' }}>
@@ -163,18 +163,18 @@ export const PathChain: React.FC<{ hops: any[]; onAsset?: (id: string) => void }
     <span style={{ color: '#ff8a3d' }}>Threat actor</span>
     {hops.map((h, i) => (
       <React.Fragment key={`${h.asset_id}-${i}`}>
-        <span style={{ color: 'var(--text-muted, #94a3b8)' }}>→</span>
+        <span style={{ color: 'var(--text-muted, #64748b)' }}>→</span>
         {onAsset
           ? <LinkButton onClick={() => onAsset(h.asset_id)}>{h.name || h.asset_id}</LinkButton>
           : <span>{h.name || h.asset_id}</span>}
       </React.Fragment>
     ))}
-    <span style={{ color: 'var(--text-muted, #94a3b8)' }}>→</span>
-    <span style={{ color: '#ff3366' }}>Impact</span>
+    <span style={{ color: 'var(--text-muted, #64748b)' }}>→</span>
+    <span style={{ color: '#dc2626' }}>Impact</span>
   </div>
 );
 
 export const selectStyle: React.CSSProperties = {
-  background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6,
-  color: 'var(--text-primary, #f8fafc)', padding: '0.3rem 0.45rem', fontSize: '0.78rem',
+  background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', borderRadius: 6,
+  color: 'var(--text-primary, #0f172a)', padding: '0.3rem 0.45rem', fontSize: '0.78rem',
 };

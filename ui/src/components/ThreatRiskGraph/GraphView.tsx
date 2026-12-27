@@ -21,7 +21,7 @@ const KIND_COLOR: Record<string, string> = {
   actor: '#ff8a3d', impact: '#ff3366', vuln: '#ff5c7a', crypto: '#a78bfa', component: '#94a3b8', asset: '#00f2fe',
 };
 const CONF_EDGE: Record<string, { stroke: string; dash?: string }> = {
-  high: { stroke: '#00f2fe' }, medium: { stroke: '#38bdf8', dash: '6 3' }, low: { stroke: '#64748b', dash: '2 4' },
+  high: { stroke: '#0284c7' }, medium: { stroke: '#0284c7', dash: '6 3' }, low: { stroke: '#64748b', dash: '2 4' },
 };
 
 /** Layered left-to-right layout: rank = BFS distance from the threat actor over asset edges. */
@@ -108,14 +108,14 @@ export const GraphView: React.FC<Props> = ({ api, paths, initialPath, initialFoc
     if (!graph) return { rfNodes: [] as Node[], rfEdges: [] as Edge[] };
     const pos = layout(graph.nodes, graph.edges);
     const rfNodes: Node[] = graph.nodes.map(n => {
-      const accent = n.kind === 'asset' ? (n.level ? LEVEL_META[n.level]?.color : KIND_COLOR.asset) : KIND_COLOR[n.kind] || '#94a3b8';
+      const accent = n.kind === 'asset' ? (n.level ? LEVEL_META[n.level]?.color : KIND_COLOR.asset) : KIND_COLOR[n.kind] || '#64748b';
       const isWeakness = n.kind === 'vuln' || n.kind === 'crypto' || n.kind === 'component';
       return {
         id: n.id, position: pos[n.id], data: { label: nodeLabel(n) },
         // Left-to-right layout: enter on the left, leave on the right; findings hang below.
         sourcePosition: Position.Right, targetPosition: isWeakness ? Position.Top : Position.Left,
         style: {
-          width: 210, background: 'rgba(13,19,33,0.95)', color: '#eef1fa', borderRadius: 8, padding: '6px 9px',
+          width: 210, background: '#ffffff', color: '#0f172a', borderRadius: 8, padding: '6px 9px',
           border: `1.5px solid ${accent}`, boxShadow: n.exposed ? `0 0 12px ${accent}55` : 'none', cursor: 'pointer',
         },
       };
@@ -130,8 +130,8 @@ export const GraphView: React.FC<Props> = ({ api, paths, initialPath, initialFoc
         animated: pathEdgeIds.has(e.id) || e.source === 'actor',
         markerEnd: weak ? undefined : { type: MarkerType.ArrowClosed, color: c.stroke },
         style: { stroke: weak ? '#ff5c7a88' : c.stroke, strokeDasharray: weak ? '3 3' : c.dash, strokeWidth: 1.6 },
-        labelStyle: { fill: '#cbd5e1', fontSize: 10 },
-        labelBgStyle: { fill: '#0c1122' },
+        labelStyle: { fill: '#0f172a', fontSize: 10 },
+        labelBgStyle: { fill: '#0f172a' },
         data: e,
       };
     });
@@ -197,11 +197,11 @@ export const GraphView: React.FC<Props> = ({ api, paths, initialPath, initialFoc
               nodesDraggable nodesConnectable={false} onNodeClick={onNodeClick} onEdgeClick={onEdgeClick}
               proOptions={{ hideAttribution: true }}
             >
-              <Background gap={22} color="#1c2540" />
+              <Background gap={22} color="#0f172a" />
               <Controls showInteractive={false} />
               {/* Minimap: thumbnail of the whole graph; drag it to pan, scroll to zoom. */}
               <MiniMap pannable zoomable ariaLabel="Graph overview map — drag to pan"
-                style={{ background: '#0c1122', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, width: 160, height: 110 }}
+                style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 6, width: 160, height: 110 }}
                 maskColor="rgba(6, 8, 13, 0.55)" maskStrokeColor="#38bdf8" maskStrokeWidth={2}
                 nodeBorderRadius={4}
                 nodeColor={n => {

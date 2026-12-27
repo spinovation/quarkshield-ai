@@ -97,7 +97,7 @@ export const ThreatRiskGraph: React.FC<{ tenant?: string }> = ({ tenant }) => {
             {offer.purchasable ? (
               <button onClick={subscribe} disabled={checkingOut} style={{
                 display: 'inline-flex', alignItems: 'center', gap: 6, padding: '0.6rem 1.2rem', borderRadius: 8, cursor: 'pointer',
-                background: 'var(--accent-purple, #7f00ff)', border: 'none', color: '#fff', fontWeight: 600,
+                background: 'var(--accent-purple, #7c3aed)', border: 'none', color: '#0f172a', fontWeight: 600,
               }}>
                 {checkingOut && <Loader2 size={14} className="spin" />} Subscribe to Risk Assurance
               </button>
@@ -119,7 +119,7 @@ export const ThreatRiskGraph: React.FC<{ tenant?: string }> = ({ tenant }) => {
             <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700 }}>
               Threat Model — {overview?.scope?.label || 'Entire environment'}
             </h1>
-            <span style={{ border: '1px solid rgba(74,222,128,0.5)', background: 'rgba(74,222,128,0.12)', color: '#4ade80', borderRadius: 999, padding: '2px 10px', fontSize: '0.72rem', fontWeight: 600 }}>
+            <span style={{ border: '1px solid rgba(5, 150, 105, 0.45)', background: 'rgba(5, 150, 105, 0.108)', color: '#059669', borderRadius: 999, padding: '2px 10px', fontSize: '0.72rem', fontWeight: 600 }}>
               Active
             </span>
           </div>
@@ -128,17 +128,17 @@ export const ThreatRiskGraph: React.FC<{ tenant?: string }> = ({ tenant }) => {
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'stretch', gap: 10, flexWrap: 'wrap' }}>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '0.35rem 0.7rem', borderRadius: 8, border: '1px solid rgba(255,255,255,0.12)', minWidth: 210 }}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '0.35rem 0.7rem', borderRadius: 8, border: '1px solid #e2e8f0', minWidth: 210 }}>
             <span style={{ ...muted, fontSize: '0.68rem' }}>Scope</span>
             <select value={scope} onChange={e => setScope(e.target.value)} style={{
-              background: 'transparent', border: 'none', color: 'var(--text-primary, #f8fafc)', fontSize: '0.85rem', outline: 'none', padding: 0,
+              background: 'transparent', border: 'none', color: 'var(--text-primary, #0f172a)', fontSize: '0.85rem', outline: 'none', padding: 0,
             }}>
               {(overview?.scopes || [{ id: 'all', label: 'Entire environment' }]).map((s: any) => (
-                <option key={s.id} value={s.id} style={{ background: '#0c1122' }}>{s.label}</option>
+                <option key={s.id} value={s.id} style={{ background: '#ffffff' }}>{s.label}</option>
               ))}
             </select>
           </label>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '0.35rem 0.7rem', borderRadius: 8, border: '1px solid rgba(255,255,255,0.12)' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '0.35rem 0.7rem', borderRadius: 8, border: '1px solid #e2e8f0' }}>
             <span style={{ ...muted, fontSize: '0.68rem' }}>Last Updated</span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem' }}>
               <CalendarClock size={14} color="var(--text-muted)" />
@@ -147,20 +147,20 @@ export const ThreatRiskGraph: React.FC<{ tenant?: string }> = ({ tenant }) => {
           </div>
           <button onClick={rebuild} disabled={rebuilding} title="Rebuild the threat model now" aria-label="Rebuild now" style={{
             display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, borderRadius: 8, cursor: 'pointer',
-            background: 'rgba(0,242,254,0.08)', border: '1px solid rgba(0,242,254,0.3)', color: 'var(--accent-cyan, #00f2fe)',
+            background: 'rgba(2, 132, 199, 0.072)', border: '1px solid rgba(2, 132, 199, 0.3)', color: 'var(--accent-cyan, #0284c7)',
           }}>
             {rebuilding ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
           </button>
         </div>
       </div>
 
-      <div role="tablist" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '0.75rem' }}>
+      <div role="tablist" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.75rem' }}>
         {TABS.map(({ id, label, Icon }) => (
           <button key={id} role="tab" aria-selected={view === id} onClick={() => setView(id)} style={{
             display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.5rem 0.9rem', borderRadius: 7, cursor: 'pointer',
-            background: view === id ? 'rgba(0, 242, 254, 0.12)' : 'transparent',
-            border: view === id ? '1px solid rgba(0, 242, 254, 0.3)' : '1px solid rgba(255, 255, 255, 0.1)',
-            color: view === id ? 'var(--accent-cyan, #38bdf8)' : 'var(--text-secondary, #94a3b8)', fontSize: '0.82rem', fontWeight: view === id ? 600 : 500,
+            background: view === id ? 'rgba(2, 132, 199, 0.108)' : 'transparent',
+            border: view === id ? '1px solid rgba(2, 132, 199, 0.3)' : '1px solid #e2e8f0',
+            color: view === id ? 'var(--accent-cyan, #0284c7)' : 'var(--text-secondary, #64748b)', fontSize: '0.82rem', fontWeight: view === id ? 600 : 500,
           }}>
             <Icon size={15} /> {label}
           </button>
