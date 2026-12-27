@@ -14,7 +14,7 @@ import { getCertInventory } from '../controllers/certInventoryController';
 import { getCertAlertSettings, saveCertAlertSettings, testCertAlert } from '../controllers/certAlertController';
 import { listApproverKeys, registerApproverKey, revokeApproverKey, exportClmAudit } from '../controllers/clmController';
 import { requireClmDevice, listClmDevices, createEnrollCode, enrollClmDevice, revokeClmDevice, getClmDeviceSelf } from '../controllers/clmDeviceController';
-import { listClmJobs, createClmJob, cancelClmJob, leaseClmJob, reportClmJobResult, reportClmInstalled } from '../controllers/clmJobController';
+import { listClmJobs, createClmJob, cancelClmJob, leaseClmJob, reportClmJobResult, reportClmInstalled, getClmRenewalChecks, reportClmRenewalInfo } from '../controllers/clmJobController';
 import { getOwnClmLicense, listClmLicenses, putClmLicense, changeClmLicenseStatus } from '../controllers/clmLicenseController';
 import { listClmBindings, createClmBinding, pauseClmBinding, uploadClmGrant, getClmDeviceGrants } from '../controllers/clmGrantController';
 import { getPkiHierarchy, getPkiReadiness, getCaBlastRadius, probePkiChain } from '../controllers/pkiHierarchyController';
@@ -237,6 +237,8 @@ router.get('/clm/device/grants', requireClmDevice, getClmDeviceGrants);
 router.post('/clm/device/lease', requireClmDevice, leaseClmJob);
 router.post('/clm/device/jobs/:id/result', requireClmDevice, reportClmJobResult);
 router.post('/clm/device/bindings/:id/installed', requireClmDevice, reportClmInstalled);
+router.get('/clm/device/renewal-info', requireClmDevice, getClmRenewalChecks);
+router.post('/clm/device/bindings/:id/renewal-info', requireClmDevice, reportClmRenewalInfo);
 router.get('/pki/readiness', requireAuth, requireTenantAccess, getPkiReadiness);
 router.get('/pki/ca/:id/blast-radius', requireAuth, requireTenantAccess, getCaBlastRadius);
 // Agentless PKI ingestion: probe a public TLS target and persist its chain into the

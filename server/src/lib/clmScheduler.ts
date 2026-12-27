@@ -18,10 +18,12 @@ export interface BindingSchedule extends Schedule {
   windows: Window[] | null;
   windowOpenNow: boolean | null;
   nextWindowOpensAt: Date | null;
+  /** What the certificate authority said about the installed certificate, when the grant asks for it. */
+  renewalInfo: { windowStart: Date; windowEnd: Date; checkedAt: Date; explanationUrl: string | null } | null;
 }
 
 const FACTS = `
-  SELECT b.id, b.paused, b.managed_by, b.installed_fingerprint, b.installed_serial, b.installed_not_before, b.installed_not_after, b.installed_reported_at,
+  SELECT b.id, b.paused, b.managed_by, b.ari_fingerprint, b.ari_window_start, b.ari_window_end, b.ari_explanation_url, b.ari_checked_at, b.installed_fingerprint, b.installed_serial, b.installed_not_before, b.installed_not_after, b.installed_reported_at,
          d.status AS device_status, g.version, g.body, g.revoked_at, g.expires_at, k.status AS key_status,
          (SELECT j.id FROM clm_jobs j WHERE j.binding_id = b.id AND j.active LIMIT 1) AS active_job,
          (SELECT COUNT(*)::int FROM clm_jobs j WHERE j.binding_id = b.id AND j.created_at > $2::timestamptz - interval '7 days' AND j.state <> 'CANCELLED') AS recent,
@@ -43,7 +45,7 @@ export const bindingSchedules = async (tenant: string, now = new Date(), license
   const out = new Map<string, BindingSchedule>();
   for (const row of r.rows) {
     let problem: string | null = null;
-    let fraction = 0, maxOrders = 0;
+    let fraction = 0, maxOrders = 0, useAri = false;
     let windows: Window[] | null = null;
     if (row.version === null) problem = 'the binding has no grant yet';
     else if (row.revoked_at) problem = 'the grant was revoked';
@@ -52,7 +54,7 @@ export const bindingSchedules = async (tenant: string, now = new Date(), license
     else {
       try {
         const g = parseGrant(Buffer.from(row.body, 'latin1'));
-        fraction = g.renewal.fallbackFraction; maxOrders = g.renewal.maxOrdersPerSevenDays; windows = g.windows;
+        useAri = g.renewal.useAri; fraction = g.renewal.fallbackFraction; maxOrders = g.renewal.maxOrdersPerSevenDays; windows = g.windows;
       } catch (e) {
         if (!(e instanceof ClmError)) throw e;
         problem = 'the stored grant cannot be read';
@@ -62,14 +64,19 @@ export const bindingSchedules = async (tenant: string, now = new Date(), license
       ? { fingerprintSha256: row.installed_fingerprint as string, serial: row.installed_serial as string | null,
         notBefore: new Date(row.installed_not_before), notAfter: new Date(row.installed_not_after), reportedAt: new Date(row.installed_reported_at) }
       : null;
+    // The authority's answer counts only for the certificate that is installed now.
+    const renewalInfo = useAri && installed && row.ari_fingerprint === installed.fingerprintSha256 && row.ari_window_start && row.ari_window_end && row.ari_checked_at
+      ? { windowStart: new Date(row.ari_window_start), windowEnd: new Date(row.ari_window_end), checkedAt: new Date(row.ari_checked_at), explanationUrl: (row.ari_explanation_url as string | null) || null }
+      : null;
     const facts: ScheduleFacts = {
+      ari: renewalInfo ? { windowStart: renewalInfo.windowStart, windowEnd: renewalInfo.windowEnd, checkedAt: renewalInfo.checkedAt, seed: row.id } : null,
       licensed: isLicensed, paused: row.paused, managedBy: row.managed_by, deviceActive: row.device_status === 'active',
       grantProblem: problem, fraction, maxOrdersPerSevenDays: maxOrders, runnerActive: row.runner_active, installed,
       activeJobId: row.active_job, recentJobs: row.recent,
       ended: (row.ended as { state: string; closed_at: string | null }[]).map(e => ({ state: e.state, closedAt: e.closed_at ? new Date(e.closed_at) : null })),
     };
     out.set(row.id, {
-      ...decideSchedule(facts, now), installed, windows,
+      ...decideSchedule(facts, now), installed, windows, renewalInfo,
       windowOpenNow: windows ? windowOpen(windows, now) : null,
       nextWindowOpensAt: windows ? nextWindowOpen(windows, now) : null,
     });
@@ -92,7 +99,7 @@ export const runClmScheduler = async (now = new Date()): Promise<SchedulerRun> =
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
-        const started = await startJob(client as any, tenant, bindingId, { trigger: 'expiry', createdBy: 'scheduler', actor: 'system' }, now);
+        const started = await startJob(client as any, tenant, bindingId, { trigger: s.timedBy === 'ari' ? 'ari' : 'expiry', createdBy: 'scheduler', actor: 'system' }, now);
         if ('refusal' in started) {
           await client.query('ROLLBACK');
           run.notStarted.push({ tenant, bindingId, why: started.refusal[1] });

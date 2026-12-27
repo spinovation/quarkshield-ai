@@ -482,7 +482,7 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean }> = 
                 <span style={{ flex: '1 1 220px', minWidth: 0 }}>
                   <span style={{ fontWeight: 700, color: '#e2e8f0', overflowWrap: 'anywhere' }}>{b?.label || j.bindingId}</span>
                   <span style={{ display: 'block', fontSize: '0.74rem', ...muted }}>
-                    {j.trigger === 'expiry' ? 'Started automatically' : `Started by ${j.createdBy}`} · {when(j.createdAt)}
+                    {j.trigger === 'expiry' || j.trigger === 'ari' ? 'Started automatically' : `Started by ${j.createdBy}`} · {when(j.createdAt)}
                   </span>
                 </span>
                 <span style={{ flex: '2 1 260px', minWidth: 0, fontSize: '0.78rem', overflowWrap: 'anywhere' }}>

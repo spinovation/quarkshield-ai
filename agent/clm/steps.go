@@ -145,6 +145,9 @@ type OrderOptions struct {
 	Resolver     Resolver
 	PollInterval time.Duration
 	Progress     func(stage string)
+	// ReplacesPEM is the certificate in use that this order renews, when the server
+	// sent it. It is only used to tell the CA which certificate is being replaced.
+	ReplacesPEM string
 }
 
 // Order is the runner's step. It checks the signing request against the grant, orders
@@ -183,7 +186,7 @@ func Order(ctx context.Context, dir string, j *Job, g *Grant, csrPEM string, opt
 			}
 			return nil, stepFail("order_failed", "%v", err)
 		}
-	} else if chain, err = orderACME(ctx, dir, g, conn, httpClient, csr, opt); err != nil {
+	} else if chain, err = orderACME(ctx, dir, j, g, conn, httpClient, csr, opt); err != nil {
 		return nil, err
 	}
 	issued, err := CheckIssued(chain, g, csr.PublicKey, time.Now())
@@ -195,7 +198,7 @@ func Order(ctx context.Context, dir string, j *Job, g *Grant, csrPEM string, opt
 }
 
 // orderACME orders from an ACME CA and proves control of the names through DNS or HTTP.
-func orderACME(ctx context.Context, dir string, g *Grant, conn *ConnectorConfig, httpClient *http.Client, csr *x509.CertificateRequest, opt OrderOptions) (string, error) {
+func orderACME(ctx context.Context, dir string, j *Job, g *Grant, conn *ConnectorConfig, httpClient *http.Client, csr *x509.CertificateRequest, opt OrderOptions) (string, error) {
 	if !conn.TermsAgreed {
 		return "", stepFail("terms_not_accepted", "connector %q has terms_agreed set to false in the runner's configuration", g.CA.Connector)
 	}
@@ -234,7 +237,22 @@ func orderACME(ctx context.Context, dir string, g *Grant, conn *ConnectorConfig,
 		CheckDNS: conn.DNSCheck != "wait", Wait: time.Duration(conn.DNSWaitSeconds) * time.Second,
 		FollowCNAME: !conn.NoFollowCNAME, Progress: opt.Progress, PollInterval: opt.PollInterval,
 	}
+	if g.Renewal.UseARI && opt.ReplacesPEM != "" {
+		// A certificate that cannot be read only costs the link, not the renewal.
+		client.Replaces, _ = firstCertificate(opt.ReplacesPEM)
+	}
+	// The order's address is kept while it is open, so a step that is tried again
+	// picks the same order up and no second certificate is issued.
+	note := savedOrder{DirectoryURL: conn.DirectoryURL, CSRSHA256: csrDigest(csr), Account: JWKThumbprint(&account.PublicKey)}
+	client.ResumeURL = loadSavedOrder(dir, j, note.DirectoryURL, note.CSRSHA256, note.Account)
+	client.OnOrder = func(orderURL string) {
+		note.OrderURL, note.SavedAt = orderURL, time.Now().UTC().Format(time.RFC3339)
+		saveOrder(dir, j, note)
+	}
 	chain, err := client.Obtain(ctx, csr)
+	if err == nil {
+		forgetOrder(dir, j, time.Now())
+	}
 	if err != nil {
 		var ae *ACMEError
 		if errors.As(err, &ae) {

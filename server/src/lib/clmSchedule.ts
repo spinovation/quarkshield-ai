@@ -2,15 +2,19 @@
  * CLM schedule rules: when a renewal starts on its own, and when the install step may
  * run. Nothing here touches the database.
  *
- * Both rules come from the grant the approver signed:
+ * The rules come from the grant the approver signed:
  *
  *   renewal.fallback_lifetime_fraction_remaining   a renewal is due once this share of the
  *                                                  certificate's lifetime is all that is left
+ *   renewal.use_ari                                when true, and the certificate authority
+ *                                                  has said when to renew (ARI, RFC 9773),
+ *                                                  its window is used in place of the share
  *   maintenance_windows                            the install step (DEPLOY) starts only inside
  *                                                  one of these; an empty list means any time
  *
- * The console adds nothing of its own. It cannot renew earlier, or install outside a
- * window; the helper checks the window again against its own copy of the grant.
+ * The console adds nothing of its own. It cannot renew earlier than these rules say, or
+ * install outside a window; the helper checks the window again against its own copy of
+ * the grant. The certificate authority's window is passed on by a runner the grant names.
  */
 import crypto from 'crypto';
 import { ClmError } from './clmAuthority';
@@ -51,6 +55,34 @@ export const nextWindowOpen = (windows: Window[], now: Date): Date => {
 export const renewalDueAt = (notBefore: Date, notAfter: Date, fraction: number): Date =>
   new Date(notAfter.getTime() - Math.max(0, notAfter.getTime() - notBefore.getTime()) * fraction);
 
+/** What the certificate authority said about the installed certificate. */
+export interface AriFacts { windowStart: Date; windowEnd: Date; checkedAt: Date; seed: string }
+
+/** An answer older than this is not used: the runner has stopped asking, so the share of lifetime decides. */
+export const ARI_FRESH_MS = 3 * 24 * HOUR_MS;
+/** The certificate authority's window never puts a renewal later than this share of lifetime left. */
+export const ARI_LATEST_FRACTION = 0.1;
+
+/**
+ * The moment inside the certificate authority's window at which this binding renews.
+ * RFC 9773 asks for a random moment so that not every certificate renews at the start;
+ * this one is spread the same way but is the same every time it is worked out.
+ */
+export const ariRenewAt = (seed: string, start: Date, end: Date): Date => {
+  const h = crypto.createHash('sha256').update(`${seed}|${start.toISOString()}|${end.toISOString()}`).digest();
+  return new Date(start.getTime() + Math.floor(Math.max(0, end.getTime() - start.getTime()) * (h.readUInt32BE(0) / 2 ** 32)));
+};
+
+/** When a renewal is due, and which rule said so. */
+export const renewalTiming = (installed: { notBefore: Date; notAfter: Date }, fraction: number, ari: AriFacts | null | undefined, now: Date): { dueAt: Date; timedBy: 'ari' | 'lifetime' } => {
+  if (ari && now.getTime() - ari.checkedAt.getTime() <= ARI_FRESH_MS && ari.windowEnd.getTime() > ari.windowStart.getTime()) {
+    const latest = renewalDueAt(installed.notBefore, installed.notAfter, ARI_LATEST_FRACTION);
+    const at = ariRenewAt(ari.seed, ari.windowStart, ari.windowEnd);
+    return { dueAt: at.getTime() < latest.getTime() ? at : latest, timedBy: 'ari' };
+  }
+  return { dueAt: renewalDueAt(installed.notBefore, installed.notAfter, fraction), timedBy: 'lifetime' };
+};
+
 export interface EndedJob { state: string; closedAt: Date | null }
 
 /** After a cancelled automatic start, nothing starts on its own for this long. */
@@ -85,6 +117,8 @@ export interface ScheduleFacts {
   maxOrdersPerSevenDays: number;
   runnerActive: boolean;
   installed: { notBefore: Date; notAfter: Date } | null;
+  /** Set only when the grant asks for renewal information and the answer is for the installed certificate. */
+  ari?: AriFacts | null;
   activeJobId: string | null;
   /** Jobs started in the last seven days, not counting cancelled ones. */
   recentJobs: number;
@@ -101,6 +135,8 @@ export interface Schedule {
   dueAt: Date | null;
   /** For 'held': the earliest moment an automatic start is tried again, when known. */
   heldUntil: Date | null;
+  /** Which rule gave dueAt: the certificate authority's window, or the share of lifetime left. */
+  timedBy: 'ari' | 'lifetime' | null;
 }
 
 /**
@@ -108,8 +144,11 @@ export interface Schedule {
  * Starting still goes through the same checks as a renewal started by hand.
  */
 export const decideSchedule = (f: ScheduleFacts, now: Date): Schedule => {
-  const dueAt = f.installed && !f.grantProblem ? renewalDueAt(f.installed.notBefore, f.installed.notAfter, f.fraction) : null;
-  const say = (status: ScheduleStatus, reason: string, heldUntil: Date | null = null): Schedule => ({ status, reason, dueAt, heldUntil });
+  const timing = f.installed && !f.grantProblem ? renewalTiming(f.installed, f.fraction, f.ari, now) : null;
+  const dueAt = timing ? timing.dueAt : null;
+  const byAri = timing?.timedBy === 'ari';
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  const say = (status: ScheduleStatus, reason: string, heldUntil: Date | null = null): Schedule => ({ status, reason, dueAt, heldUntil, timedBy: timing ? timing.timedBy : null });
   if (f.activeJobId) return say('in_progress', `a renewal is in progress (${f.activeJobId})`);
   if (!f.licensed) return say('off', 'the CLM license is not active');
   if (f.managedBy !== 'clm') return say('off', 'this binding is not managed by QuarkShield');
@@ -118,14 +157,16 @@ export const decideSchedule = (f: ScheduleFacts, now: Date): Schedule => {
   if (f.grantProblem) return say('off', f.grantProblem);
   if (!f.runnerActive) return say('off', 'none of the runners named in the grant is active');
   if (!f.installed) return say('off', 'the helper has not reported an installed certificate; start the first renewal by hand, or adopt the certificate in use');
-  if (dueAt!.getTime() > now.getTime()) return say('scheduled', 'the certificate is not yet due for renewal');
+  if (dueAt!.getTime() > now.getTime()) {
+    return say('scheduled', byAri ? `the certificate authority suggests renewing between ${day(f.ari!.windowStart)} and ${day(f.ari!.windowEnd)}` : 'the certificate is not yet due for renewal');
+  }
   if (f.recentJobs >= f.maxOrdersPerSevenDays) return say('held', `the grant allows ${f.maxOrdersPerSevenDays} renewals in 7 days, and ${f.recentJobs} were started`);
   const hold = holdUntil(f.ended);
   if (hold && hold.until.getTime() > now.getTime()) return say('held', hold.why, hold.until);
-  return say('due', 'the certificate is due for renewal');
+  return say('due', byAri ? 'the time the certificate authority suggested for renewal has come' : 'the certificate is due for renewal');
 };
 
-export interface InstalledCert { fingerprintSha256: string; notBefore: Date; notAfter: Date; serial: string }
+export interface InstalledCert { fingerprintSha256: string; notBefore: Date; notAfter: Date; serial: string; pem: string }
 
 /** Reads the first certificate of a PEM text. Unlike an issued chain, an installed certificate may already have expired. */
 export const readInstalledCert = (pem: unknown): InstalledCert => {
@@ -138,5 +179,5 @@ export const readInstalledCert = (pem: unknown): InstalledCert => {
   if (!Number.isFinite(notBefore.getTime()) || !Number.isFinite(notAfter.getTime()) || notAfter.getTime() <= notBefore.getTime()) {
     throw new ClmError('the installed certificate has no usable validity dates');
   }
-  return { fingerprintSha256: crypto.createHash('sha256').update(leaf.raw).digest('hex'), notBefore, notAfter, serial: leaf.serialNumber.toLowerCase() };
+  return { fingerprintSha256: crypto.createHash('sha256').update(leaf.raw).digest('hex'), notBefore, notAfter, serial: leaf.serialNumber.toLowerCase(), pem: leaf.toString() };
 };
