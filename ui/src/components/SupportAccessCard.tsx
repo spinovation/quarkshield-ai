@@ -70,20 +70,20 @@ export default function SupportAccessCard({ apiUrl = '', canManage = true, viewT
 
   return (
     <div style={{
-      background: active ? 'rgba(34, 197, 94, 0.06)' : 'rgba(255, 255, 255, 0.02)',
-      border: `1px solid ${active ? 'rgba(34, 197, 94, 0.4)' : 'rgba(255, 255, 255, 0.1)'}`,
+      background: active ? 'rgba(5, 150, 105, 0.054)' : 'transparent',
+      border: `1px solid ${active ? 'rgba(5, 150, 105, 0.4)' : '#e2e8f0'}`,
       borderRadius: '12px', padding: '1.2rem 1.4rem'
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.5rem' }}>
-        {active ? <ShieldCheck size={18} color="#4ade80" /> : <ShieldAlert size={18} color="#94a3b8" />}
-        <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: '#ffffff' }}>QuarkShield Support Access</h4>
+        {active ? <ShieldCheck size={18} color="#059669" /> : <ShieldAlert size={18} color="#64748b" />}
+        <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: '#0f172a' }}>QuarkShield Support Access</h4>
         <span style={{
           fontSize: '0.66rem', padding: '0.12rem 0.5rem', borderRadius: '10px', fontWeight: 700,
-          background: active ? 'rgba(34, 197, 94, 0.18)' : 'rgba(148, 163, 184, 0.15)',
-          color: active ? '#4ade80' : '#94a3b8'
+          background: active ? 'rgba(5, 150, 105, 0.16)' : '#e2e8f0',
+          color: active ? '#059669' : '#64748b'
         }}>{active ? 'ACTIVE' : 'OFF'}</span>
       </div>
-      <p style={{ margin: '0 0 0.9rem', fontSize: '0.8rem', color: 'var(--text-muted, #94a3b8)', lineHeight: 1.5, maxWidth: '640px' }}>
+      <p style={{ margin: '0 0 0.9rem', fontSize: '0.8rem', color: 'var(--text-muted, #64748b)', lineHeight: 1.5, maxWidth: '640px' }}>
         By default QuarkShield support (super-admin) sees only aggregate metrics for your tenant — never your package
         names, versions, hosts or CVE detail. Enable a time-boxed window to let them view component-level data while
         troubleshooting. It auto-expires, you can revoke anytime, and every access is audit-logged.
@@ -93,13 +93,13 @@ export default function SupportAccessCard({ apiUrl = '', canManage = true, viewT
         <div style={{ fontSize: '0.8rem', color: '#64748b' }}>Loading…</div>
       ) : active ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem', color: '#bbf7d0' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem', color: '#0f172a' }}>
             <Clock size={14} /> Expires {expiresAt ? new Date(expiresAt).toLocaleString() : ''}
             {grantedBy ? ` · by ${grantedBy}` : ''}
           </span>
           {canManage && (
             <button onClick={revoke} disabled={busy} style={{
-              background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.4)', color: '#fca5a5',
+              background: 'rgba(220, 38, 38, 0.108)', border: '1px solid rgba(220, 38, 38, 0.4)', color: '#fca5a5',
               padding: '0.4rem 0.9rem', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 600,
               cursor: busy ? 'not-allowed' : 'pointer'
             }}>{busy ? 'Revoking…' : 'Revoke now'}</button>
@@ -108,7 +108,7 @@ export default function SupportAccessCard({ apiUrl = '', canManage = true, viewT
       ) : canManage ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', flexWrap: 'wrap' }}>
           <select value={hours} onChange={e => setHours(Number(e.target.value))} style={{
-            background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.15)', color: '#fff',
+            background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a',
             padding: '0.4rem 0.6rem', borderRadius: '6px', fontSize: '0.8rem'
           }}>
             <option value={24}>24 hours</option>
@@ -116,11 +116,11 @@ export default function SupportAccessCard({ apiUrl = '', canManage = true, viewT
             <option value={72}>72 hours</option>
           </select>
           <input value={reason} onChange={e => setReason(e.target.value)} placeholder="Reason (optional, e.g. ticket #)" style={{
-            background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.15)', color: '#fff',
+            background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a',
             padding: '0.4rem 0.7rem', borderRadius: '6px', fontSize: '0.8rem', flex: '1 1 240px', maxWidth: '360px'
           }} />
           <button onClick={grant} disabled={busy} style={{
-            background: 'rgba(34, 197, 94, 0.15)', border: '1px solid rgba(34, 197, 94, 0.45)', color: '#4ade80',
+            background: 'rgba(5, 150, 105, 0.135)', border: '1px solid rgba(5, 150, 105, 0.45)', color: '#059669',
             padding: '0.4rem 1rem', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 600,
             cursor: busy ? 'not-allowed' : 'pointer'
           }}>{busy ? 'Enabling…' : 'Enable support access'}</button>

@@ -47,11 +47,11 @@ export const ScenarioView: React.FC<Props> = ({ api, selectedId, onSelect, onOpe
         {list?.map(t => (
           <button key={t.id} onClick={() => onSelect(t.id)} style={{
             display: 'block', width: '100%', textAlign: 'left', padding: '0.55rem 0.6rem', marginBottom: 4, borderRadius: 7, cursor: 'pointer',
-            background: t.id === selectedId ? 'rgba(0,242,254,0.1)' : 'transparent',
-            border: t.id === selectedId ? '1px solid rgba(0,242,254,0.3)' : '1px solid transparent', color: 'inherit', font: 'inherit',
+            background: t.id === selectedId ? 'rgba(2, 132, 199, 0.09)' : 'transparent',
+            border: t.id === selectedId ? '1px solid rgba(2, 132, 199, 0.3)' : '1px solid transparent', color: 'inherit', font: 'inherit',
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'center' }}>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-primary, #f8fafc)' }}>{t.title}</span>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-primary, #0f172a)' }}>{t.title}</span>
               <LevelBadge level={levelOf(t.max_risk)} score={t.max_risk} />
             </div>
             <div style={muted}>{t.rule_id} · {t.category.replace(/_/g, ' ')}{t.paths ? ` · ${t.paths} path${t.paths > 1 ? 's' : ''}` : ''}</div>
@@ -129,7 +129,7 @@ export const ScenarioView: React.FC<Props> = ({ api, selectedId, onSelect, onOpe
               <SectionTitle>Attack paths</SectionTitle>
               {detail.paths.length === 0 && <Empty>This threat is a standalone risk on its asset (no path to a higher-impact asset).</Empty>}
               {detail.paths.map((p: any) => (
-                <div key={p.id} style={{ padding: '0.5rem 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                <div key={p.id} style={{ padding: '0.5rem 0', borderBottom: '1px solid #e2e8f0' }}>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4 }}>
                     <PathRiskBadge path={p} /><Chip>{p.confidence} confidence</Chip>
                     <span style={{ marginLeft: 'auto' }}><LinkButton onClick={() => onOpenPath(p.id)}><span style={{ whiteSpace: 'nowrap' }}>View graph →</span></LinkButton></span>

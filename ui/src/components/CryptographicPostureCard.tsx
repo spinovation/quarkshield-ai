@@ -173,11 +173,11 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
 
   return (
     <div style={{
-      background: 'linear-gradient(180deg, rgba(14, 20, 36, 0.95) 0%, rgba(10, 15, 28, 0.98) 100%)',
-      border: '1px solid rgba(255, 255, 255, 0.08)',
+      background: 'linear-gradient(180deg, #ffffff 0%, #ffffff 100%)',
+      border: '1px solid #e2e8f0',
       borderRadius: '14px',
       padding: '1.2rem 1.35rem',
-      boxShadow: '0 8px 30px rgba(0, 0, 0, 0.45)',
+      boxShadow: '0 8px 30px rgba(15, 23, 42, 0.12)',
       display: 'flex',
       flexDirection: 'column',
       gap: '0.85rem',
@@ -196,7 +196,7 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
           fontSize: '0.76rem',
           fontWeight: 700,
           letterSpacing: '0.08em',
-          color: '#94a3b8',
+          color: '#64748b',
           textTransform: 'uppercase'
         }}>
           CRYPTOGRAPHIC POSTURE &mdash; {tenantName.replace(/\s+FLEET$/i, '')}
@@ -206,21 +206,21 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
             display: 'inline-flex',
             alignItems: 'center',
             gap: '0.4rem',
-            background: 'rgba(16, 185, 129, 0.12)',
-            border: '1px solid rgba(16, 185, 129, 0.35)',
+            background: 'rgba(5, 150, 105, 0.108)',
+            border: '1px solid rgba(5, 150, 105, 0.35)',
             padding: '0.18rem 0.6rem',
             borderRadius: '16px',
             fontSize: '0.7rem',
             fontWeight: 700,
             letterSpacing: '0.05em',
-            color: '#10b981'
+            color: '#059669'
           }}>
             <span style={{
               width: '6px',
               height: '6px',
               borderRadius: '50%',
-              background: '#10b981',
-              boxShadow: '0 0 8px #10b981'
+              background: '#059669',
+              boxShadow: '0 0 8px rgba(5, 150, 105, 0.12)'
             }} />
             <span>LIVE</span>
           </div>
@@ -229,11 +229,11 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
             display: 'flex',
             gap: '4px',
             alignItems: 'center',
-            color: '#475569'
+            color: '#64748b'
           }}>
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#475569' }} />
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#475569' }} />
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#475569' }} />
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#e2e8f0' }} />
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#e2e8f0' }} />
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#e2e8f0' }} />
           </div>
         )}
       </div>
@@ -253,8 +253,8 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
       }}>
         {/* Card 1: TOTAL ASSETS */}
         <div style={{
-          background: 'rgba(255, 255, 255, 0.022)',
-          border: '1px solid rgba(255, 255, 255, 0.06)',
+          background: 'transparent',
+          border: '1px solid #e2e8f0',
           borderRadius: '10px',
           padding: '0.75rem 0.85rem',
           display: 'flex',
@@ -268,29 +268,29 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
               fontWeight: 600,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
-              color: '#94a3b8'
+              color: '#64748b'
             }}>
               TOTAL ASSETS
             </div>
             <div style={{
               fontSize: '1.75rem',
               fontWeight: 800,
-              color: '#ffffff',
+              color: '#0f172a',
               marginTop: '0.2rem',
               lineHeight: 1.1
             }}>
               {totalAssets.toLocaleString()}
             </div>
           </div>
-          <div style={{ width: '100%', height: '3px', background: 'rgba(255, 255, 255, 0.08)', borderRadius: '2px', overflow: 'hidden', marginTop: '0.5rem' }}>
-            <div style={{ width: '55%', height: '100%', background: '#e2e8f0', borderRadius: '2px' }} />
+          <div style={{ width: '100%', height: '3px', background: 'rgba(15, 23, 42, 0.048)', borderRadius: '2px', overflow: 'hidden', marginTop: '0.5rem' }}>
+            <div style={{ width: '55%', height: '100%', background: '#ffffff', borderRadius: '2px' }} />
           </div>
         </div>
 
         {/* Card 2: QUANTUM-VULN */}
         <div style={{
-          background: 'rgba(255, 255, 255, 0.022)',
-          border: '1px solid rgba(255, 255, 255, 0.06)',
+          background: 'transparent',
+          border: '1px solid #e2e8f0',
           borderRadius: '10px',
           padding: '0.75rem 0.85rem',
           display: 'flex',
@@ -304,29 +304,29 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
               fontWeight: 600,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
-              color: '#94a3b8'
+              color: '#64748b'
             }}>
               QUANTUM-VULN
             </div>
             <div style={{
               fontSize: '1.75rem',
               fontWeight: 800,
-              color: '#f87171',
+              color: '#dc2626',
               marginTop: '0.2rem',
               lineHeight: 1.1
             }}>
               {quantumVuln.toLocaleString()}
             </div>
           </div>
-          <div style={{ width: '100%', height: '3px', background: 'rgba(255, 255, 255, 0.08)', borderRadius: '2px', overflow: 'hidden', marginTop: '0.5rem' }}>
-            <div style={{ width: `${Math.max(20, qvPct)}%`, height: '100%', background: '#f87171', borderRadius: '2px' }} />
+          <div style={{ width: '100%', height: '3px', background: 'rgba(15, 23, 42, 0.048)', borderRadius: '2px', overflow: 'hidden', marginTop: '0.5rem' }}>
+            <div style={{ width: `${Math.max(20, qvPct)}%`, height: '100%', background: '#dc2626', borderRadius: '2px' }} />
           </div>
         </div>
 
         {/* Card 3: HNDL EXPOSED */}
         <div style={{
-          background: 'rgba(255, 255, 255, 0.022)',
-          border: '1px solid rgba(255, 255, 255, 0.06)',
+          background: 'transparent',
+          border: '1px solid #e2e8f0',
           borderRadius: '10px',
           padding: '0.75rem 0.85rem',
           display: 'flex',
@@ -340,29 +340,29 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
               fontWeight: 600,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
-              color: '#94a3b8'
+              color: '#64748b'
             }}>
               HNDL EXPOSED
             </div>
             <div style={{
               fontSize: '1.75rem',
               fontWeight: 800,
-              color: '#fbbf24',
+              color: '#b45309',
               marginTop: '0.2rem',
               lineHeight: 1.1
             }}>
               {hndlExposed.toLocaleString()}
             </div>
           </div>
-          <div style={{ width: '100%', height: '3px', background: 'rgba(255, 255, 255, 0.08)', borderRadius: '2px', overflow: 'hidden', marginTop: '0.5rem' }}>
-            <div style={{ width: `${Math.max(15, hndlPct)}%`, height: '100%', background: '#fbbf24', borderRadius: '2px' }} />
+          <div style={{ width: '100%', height: '3px', background: 'rgba(15, 23, 42, 0.048)', borderRadius: '2px', overflow: 'hidden', marginTop: '0.5rem' }}>
+            <div style={{ width: `${Math.max(15, hndlPct)}%`, height: '100%', background: '#b45309', borderRadius: '2px' }} />
           </div>
         </div>
 
         {/* Card 4: CONFIG FINDINGS */}
         <div style={{
-          background: 'rgba(255, 255, 255, 0.022)',
-          border: '1px solid rgba(255, 255, 255, 0.06)',
+          background: 'transparent',
+          border: '1px solid #e2e8f0',
           borderRadius: '10px',
           padding: '0.75rem 0.85rem',
           display: 'flex',
@@ -376,29 +376,29 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
               fontWeight: 600,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
-              color: '#94a3b8'
+              color: '#64748b'
             }}>
               CONFIG FINDINGS
             </div>
             <div style={{
               fontSize: '1.75rem',
               fontWeight: 800,
-              color: '#fbbf24',
+              color: '#b45309',
               marginTop: '0.2rem',
               lineHeight: 1.1
             }}>
               {configFindings.toLocaleString()}
             </div>
           </div>
-          <div style={{ width: '100%', height: '3px', background: 'rgba(255, 255, 255, 0.08)', borderRadius: '2px', overflow: 'hidden', marginTop: '0.5rem' }}>
-            <div style={{ width: `${Math.max(12, configPct)}%`, height: '100%', background: '#fbbf24', borderRadius: '2px' }} />
+          <div style={{ width: '100%', height: '3px', background: 'rgba(15, 23, 42, 0.048)', borderRadius: '2px', overflow: 'hidden', marginTop: '0.5rem' }}>
+            <div style={{ width: `${Math.max(12, configPct)}%`, height: '100%', background: '#b45309', borderRadius: '2px' }} />
           </div>
         </div>
 
         {/* Card 5: PQC READY */}
         <div style={{
-          background: 'rgba(255, 255, 255, 0.022)',
-          border: '1px solid rgba(255, 255, 255, 0.06)',
+          background: 'transparent',
+          border: '1px solid #e2e8f0',
           borderRadius: '10px',
           padding: '0.75rem 0.85rem',
           display: 'flex',
@@ -412,29 +412,29 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
               fontWeight: 600,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
-              color: '#94a3b8'
+              color: '#64748b'
             }}>
               PQC READY
             </div>
             <div style={{
               fontSize: '1.75rem',
               fontWeight: 800,
-              color: '#34d399',
+              color: '#059669',
               marginTop: '0.2rem',
               lineHeight: 1.1
             }}>
               {pqcReady.toLocaleString()}
             </div>
           </div>
-          <div style={{ width: '100%', height: '3px', background: 'rgba(255, 255, 255, 0.08)', borderRadius: '2px', overflow: 'hidden', marginTop: '0.5rem' }}>
-            <div style={{ width: `${Math.max(12, pqcPct)}%`, height: '100%', background: '#34d399', borderRadius: '2px' }} />
+          <div style={{ width: '100%', height: '3px', background: 'rgba(15, 23, 42, 0.048)', borderRadius: '2px', overflow: 'hidden', marginTop: '0.5rem' }}>
+            <div style={{ width: `${Math.max(12, pqcPct)}%`, height: '100%', background: '#059669', borderRadius: '2px' }} />
           </div>
         </div>
 
         {/* Card 6: RISK GRADE */}
         <div style={{
-          background: 'rgba(255, 255, 255, 0.022)',
-          border: '1px solid rgba(255, 255, 255, 0.06)',
+          background: 'transparent',
+          border: '1px solid #e2e8f0',
           borderRadius: '10px',
           padding: '0.75rem 0.85rem',
           display: 'flex',
@@ -448,7 +448,7 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
               fontWeight: 600,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
-              color: '#94a3b8'
+              color: '#64748b'
             }}>
               RISK GRADE
             </div>
@@ -462,7 +462,7 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
               {riskGrade}
             </div>
           </div>
-          <div style={{ width: '100%', height: '3px', background: 'rgba(255, 255, 255, 0.08)', borderRadius: '2px', overflow: 'hidden', marginTop: '0.5rem' }}>
+          <div style={{ width: '100%', height: '3px', background: 'rgba(15, 23, 42, 0.048)', borderRadius: '2px', overflow: 'hidden', marginTop: '0.5rem' }}>
             <div style={{ width: `${Math.max(20, riskScore)}%`, height: '100%', background: gradeColor, borderRadius: '2px' }} />
           </div>
         </div>
@@ -471,8 +471,8 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
       {/* Bottom Critical Finding Callout Banner */}
       {topCriticalAsset && (
         <div style={{
-          background: 'rgba(15, 23, 42, 0.65)',
-          border: '1px solid rgba(255, 255, 255, 0.06)',
+          background: '#ffffff',
+          border: '1px solid #e2e8f0',
           borderRadius: '10px',
           padding: '0.85rem 1.05rem',
           display: 'flex',
@@ -498,7 +498,7 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
             <span style={{
               fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
               fontSize: '0.82rem',
-              color: '#e2e8f0',
+              color: '#0f172a',
               fontWeight: 600
             }}>
               {topCriticalAsset.target}
@@ -518,7 +518,7 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
               }}>
                 IMPACT
               </span>
-              <span style={{ color: '#cbd5e1', lineHeight: 1.4 }}>
+              <span style={{ color: '#0f172a', lineHeight: 1.4 }}>
                 {topCriticalAsset.impact}
               </span>
             </div>
@@ -534,7 +534,7 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
               }}>
                 RECOMMEND
               </span>
-              <span style={{ color: '#cbd5e1', lineHeight: 1.4 }}>
+              <span style={{ color: '#0f172a', lineHeight: 1.4 }}>
                 {topCriticalAsset.recommendation}
               </span>
             </div>
@@ -550,7 +550,7 @@ export const CryptographicPostureCard: React.FC<CryptographicPostureCardProps> =
               }}>
                 REMEDIATE
               </span>
-              <span style={{ color: '#cbd5e1', lineHeight: 1.4 }}>
+              <span style={{ color: '#0f172a', lineHeight: 1.4 }}>
                 {topCriticalAsset.remediation}
               </span>
             </div>

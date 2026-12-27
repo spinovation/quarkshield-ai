@@ -1180,18 +1180,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
       {/* ===================== HEADER ===================== */}
       <header className="qs-header">
         <div className="qs-wrap qs-header-inner">
-          <a className="qs-logo" href="/" aria-label="QuarkShield home">
-            <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
-              <defs>
-                <linearGradient id="qs-g-logo" x1="4" y1="2" x2="28" y2="30">
-                  <stop offset="0" stopColor="#2A4560" />
-                  <stop offset="1" stopColor="#14263A" />
-                </linearGradient>
-              </defs>
-              <path d="M16 2 4 7v8c0 7.2 5.1 12.9 12 15 6.9-2.1 12-7.8 12-15V7L16 2Z" fill="url(#qs-g-logo)" />
-              <path d="M11 16.5 14.5 20 21 12.5" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <span className="qs-wordmark">quark<i>shield</i></span>
+          <a className="qs-logo" href="/" aria-label="Quarkshield home">
+            <img src="/quarkshield-logo-full.png" alt="Quarkshield — From cryptographic blindspots to a quantum-safe roadmap" style={{ width: '248px', height: 'auto', maxWidth: '100%', objectFit: 'contain', display: 'block' }} />
           </a>
 
           <nav className="qs-nav" aria-label="Main" ref={navRef}>
@@ -2394,12 +2384,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
       <footer className="qs-footer">
         <div className="qs-wrap qs-footer-inner">
           <div className="qs-footer-brand">
-            <a className="qs-logo" href="/" aria-label="QuarkShield home">
-              <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
-                <path d="M16 2 4 7v8c0 7.2 5.1 12.9 12 15 6.9-2.1 12-7.8 12-15V7L16 2Z" fill="#14263A" />
-                <path d="M11 16.5 14.5 20 21 12.5" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <span className="qs-wordmark">quark<i>shield</i></span>
+            <a className="qs-logo" href="/" aria-label="Quarkshield home">
+              <img src="/quarkshield-logo-full.png" alt="Quarkshield — From cryptographic blindspots to a quantum-safe roadmap" style={{ width: '236px', height: 'auto', maxWidth: '100%', objectFit: 'contain', display: 'block' }} />
             </a>
             <p>Post-quantum cryptography discovery and migration planning.</p>
             <a className="qs-footer-tsm" href="https://www.tradewindai.com" target="_blank" rel="noopener">
@@ -3032,13 +3018,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
           zIndex: 2000,
           padding: '1.5rem'
         }}>
-          <div style={{
+          <div className="ql-light" style={{
             background: 'var(--surface-2)',
             maxWidth: '480px',
             width: '100%',
             borderRadius: '14px',
             border: '1px solid var(--line)',
-            boxShadow: '0 24px 60px rgba(0, 0, 0, 0.85)',
+            boxShadow: '0 24px 60px rgba(15, 23, 42, 0.18)',
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden'
@@ -3051,7 +3037,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
               borderBottom: '1px solid var(--line-soft)'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <span className="wordmark" style={{ fontSize: '1.4rem' }}><b>quark</b><i>shield</i></span>
+                <img src="/quarkshield-logo-full.png" alt="Quarkshield" style={{ width: '188px', height: 'auto', objectFit: 'contain', display: 'block' }} />
                 <span style={{ fontSize: '0.85rem', color: 'var(--muted)', fontWeight: 600 }}>| Console Sign In</span>
               </div>
               <button

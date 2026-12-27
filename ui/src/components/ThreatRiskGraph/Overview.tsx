@@ -31,10 +31,10 @@ const Kpi: React.FC<{
       <Icon size={22} color={tone} />
     </div>
     <div style={{ minWidth: 0, flex: 1 }}>
-      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #cbd5e1)', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6 }}>
+      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #0f172a)', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6 }}>
         <span>{label}</span>{info && <InfoTip tip={info} />}
       </div>
-      <div style={{ fontSize: '1.65rem', fontWeight: 700, lineHeight: 1.25, color: 'var(--text-primary, #f8fafc)' }}>{value}</div>
+      <div style={{ fontSize: '1.65rem', fontWeight: 700, lineHeight: 1.25, color: 'var(--text-primary, #0f172a)' }}>{value}</div>
       {foot && <div style={{ ...muted, fontSize: '0.72rem', marginTop: 2 }}>{foot}</div>}
     </div>
   </div>
@@ -54,13 +54,13 @@ const HeatMap: React.FC<{ points: any[]; onOpen: (id: string) => void }> = ({ po
         </div>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
           <div style={{
-            position: 'relative', flex: 1, minHeight: 190, borderRadius: 6, border: '1px solid rgba(255,255,255,0.12)',
+            position: 'relative', flex: 1, minHeight: 190, borderRadius: 6, border: '1px solid #e2e8f0',
             background: 'linear-gradient(45deg, #14532d 0%, #3f6212 30%, #a16207 55%, #b45309 72%, #be123c 100%)',
           }}>
             {[1, 2, 3].map(i => (
               <React.Fragment key={i}>
-                <div style={{ position: 'absolute', left: `${i * 25}%`, top: 0, bottom: 0, borderLeft: '1px dashed rgba(255,255,255,0.12)' }} />
-                <div style={{ position: 'absolute', top: `${i * 25}%`, left: 0, right: 0, borderTop: '1px dashed rgba(255,255,255,0.12)' }} />
+                <div style={{ position: 'absolute', left: `${i * 25}%`, top: 0, bottom: 0, borderLeft: '1px dashed #e2e8f0' }} />
+                <div style={{ position: 'absolute', top: `${i * 25}%`, left: 0, right: 0, borderTop: '1px dashed #e2e8f0' }} />
               </React.Fragment>
             ))}
             {points.map(p => {
@@ -71,7 +71,7 @@ const HeatMap: React.FC<{ points: any[]; onOpen: (id: string) => void }> = ({ po
                 <button key={p.label} title={p.title} onClick={() => onOpen(p.id)} style={{
                   position: 'absolute', left: `calc(${(p.likelihood - 0.5) * 25}% - 13px + ${n * 14}px)`,
                   top: `calc(${(4 - p.impact + 0.5) * 25}% - 13px - ${n * 6}px)`,
-                  width: 26, height: 26, borderRadius: 13, border: `2px solid ${m.color}`, background: '#0b1020',
+                  width: 26, height: 26, borderRadius: 13, border: `2px solid ${m.color}`, background: '#ffffff',
                   color: m.color, fontSize: 10, fontWeight: 800, cursor: 'pointer', padding: 0,
                 }}>{p.label}</button>
               );
@@ -89,7 +89,7 @@ const HeatMap: React.FC<{ points: any[]; onOpen: (id: string) => void }> = ({ po
           const m = LEVEL_META[p.level] || LEVEL_META.low;
           return (
             <div key={p.label} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.78rem' }}>
-              <span style={{ background: m.color, color: '#0b1020', fontWeight: 800, fontSize: 10, borderRadius: 4, padding: '2px 5px' }}>{p.label}</span>
+              <span style={{ background: m.color, color: '#0f172a', fontWeight: 800, fontSize: 10, borderRadius: 4, padding: '2px 5px' }}>{p.label}</span>
               <span style={{ color: 'var(--text-secondary)' }}>{m.label}</span>
             </div>
           );
@@ -100,11 +100,11 @@ const HeatMap: React.FC<{ points: any[]; onOpen: (id: string) => void }> = ({ po
 };
 
 const STATUS_META: Record<string, { label: string; color: string }> = {
-  needs_attention: { label: 'Needs Attention', color: '#ff3366' },
-  in_progress: { label: 'In Progress', color: '#fbbf24' },
+  needs_attention: { label: 'Needs Attention', color: '#dc2626' },
+  in_progress: { label: 'In Progress', color: '#b45309' },
   planned: { label: 'Planned', color: '#60a5fa' },
-  mitigated: { label: 'Mitigated', color: '#4ade80' },
-  risk_accepted: { label: 'Risk Accepted', color: '#94a3b8' },
+  mitigated: { label: 'Mitigated', color: '#059669' },
+  risk_accepted: { label: 'Risk Accepted', color: '#64748b' },
 };
 const StatusPill: React.FC<{ status: string }> = ({ status }) => {
   const m = STATUS_META[status] || STATUS_META.needs_attention;
@@ -126,7 +126,7 @@ export const Overview: React.FC<Props> = ({ api, data, onOpenPath, onOpenScenari
       {/* KPI row */}
       <div style={{ ...row, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
         <Kpi icon={ShieldAlert} tone="#ff3366" label="Total Threats Identified" value={k.threats} info={EXPLAIN.threats}
-          foot={k.threats_delta ? <span style={{ color: k.threats_delta > 0 ? '#ff3366' : '#4ade80' }}>
+          foot={k.threats_delta ? <span style={{ color: k.threats_delta > 0 ? '#dc2626' : '#059669' }}>
             {k.threats_delta > 0 ? <ArrowUp size={11} /> : <ArrowDown size={11} />} {Math.abs(k.threats_delta)} {k.threats_delta > 0 ? 'new' : 'fewer'} since last run</span>
             : `${k.attack_paths} attack path${k.attack_paths === 1 ? '' : 's'}`} />
         <Kpi icon={AlertTriangle} tone="#f97316" label="High / Critical Risks" value={k.high_critical} info={EXPLAIN.highCritical}
@@ -136,7 +136,7 @@ export const Overview: React.FC<Props> = ({ api, data, onOpenPath, onOpenScenari
         <Kpi icon={ShieldCheck} tone="#22c55e" label="Residual Risk (After Remediation)" info={EXPLAIN.residual}
           value={<span style={{ color: residualColor, textTransform: 'capitalize' }}>{k.residual_level}</span>}
           foot={k.residual_reduction_pct > 0
-            ? <span style={{ color: '#4ade80' }}><ArrowDown size={11} /> {k.residual_reduction_pct}% from inherent</span>
+            ? <span style={{ color: '#059669' }}><ArrowDown size={11} /> {k.residual_reduction_pct}% from inherent</span>
             : 'no remediation credited yet'} />
         <Kpi icon={Link2} tone="#a855f7" label="Frameworks Mapped" value={k.frameworks_mapped} info={EXPLAIN.frameworks}
           foot={k.frameworks.join(' | ') || 'no open risks mapped'} />
@@ -155,8 +155,8 @@ export const Overview: React.FC<Props> = ({ api, data, onOpenPath, onOpenScenari
             {(() => {
               const chip = (on: boolean): React.CSSProperties => ({
                 display: 'inline-flex', alignItems: 'center', gap: 6, padding: '3px 9px', borderRadius: 999, fontSize: '0.74rem',
-                border: on ? '1px solid var(--accent-cyan, #00f2fe)' : '1px solid rgba(255,255,255,0.1)',
-                background: on ? 'rgba(0,242,254,0.12)' : 'transparent', color: 'var(--text-secondary)',
+                border: on ? '1px solid var(--accent-cyan, rgba(2, 132, 199, 0.4))' : '1px solid #e2e8f0',
+                background: on ? 'rgba(2, 132, 199, 0.108)' : 'transparent', color: 'var(--text-secondary)',
               });
               const btn: React.CSSProperties = { background: 'none', border: 'none', padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer' };
               return (
@@ -164,7 +164,7 @@ export const Overview: React.FC<Props> = ({ api, data, onOpenPath, onOpenScenari
                   {/* "All": nothing highlighted — the full diagram. */}
                   <span style={chip(!focusSource)}>
                     <button aria-pressed={!focusSource} onClick={() => setFocusSource(null)} title="Show every box (no highlight)" style={btn}>
-                      <strong style={{ color: !focusSource ? 'var(--accent-cyan, #00f2fe)' : 'var(--text-secondary)' }}>All</strong>
+                      <strong style={{ color: !focusSource ? 'var(--accent-cyan, #0284c7)' : 'var(--text-secondary)' }}>All</strong>
                     </button>
                   </span>
                   {data.dataSources.map((d: any) => {
@@ -174,7 +174,7 @@ export const Overview: React.FC<Props> = ({ api, data, onOpenPath, onOpenScenari
                         <button aria-pressed={on} disabled={!d.n} onClick={() => setFocusSource(on ? null : d.id)}
                           title={d.n ? `Highlight ${d.label} in the diagram` : 'No data from this source yet'}
                           style={{ ...btn, cursor: d.n ? 'pointer' : 'default' }}>
-                          <strong style={{ color: d.n ? 'var(--accent-cyan, #00f2fe)' : 'inherit' }}>{d.n}</strong> {d.label}
+                          <strong style={{ color: d.n ? 'var(--accent-cyan, #0284c7)' : 'inherit' }}>{d.n}</strong> {d.label}
                         </button>
                         <InfoTip tip={{ what: d.label, source: d.detail, how: SOURCE_ROLES[d.id]?.summary }} size={12} />
                       </span>
@@ -202,7 +202,7 @@ export const Overview: React.FC<Props> = ({ api, data, onOpenPath, onOpenScenari
             <div key={c.category} style={{ marginBottom: 12 }}>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 4 }}>{c.label}</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{ flex: 1, height: 9, borderRadius: 5, background: 'rgba(255,255,255,0.06)' }}>
+                <div style={{ flex: 1, height: 9, borderRadius: 5, background: 'rgba(15, 23, 42, 0.036)' }}>
                   <div style={{ width: `${Math.max(6, c.pct)}%`, height: '100%', borderRadius: 5, background: barColor(i) }} />
                 </div>
                 <span style={{ fontSize: '0.8rem', fontWeight: 700, width: 18, textAlign: 'right' }}>{c.n}</span>
@@ -225,8 +225,8 @@ export const Overview: React.FC<Props> = ({ api, data, onOpenPath, onOpenScenari
                     </td>
                     <td style={td}>
                       <span title="Controls touched by open risks — indicative, not an assessment result" style={{
-                        background: f.gaps >= 5 ? 'rgba(244,63,94,0.85)' : f.gaps >= 3 ? 'rgba(245,158,11,0.85)' : 'rgba(34,197,94,0.8)',
-                        color: '#0b1020', fontWeight: 700, fontSize: '0.68rem', padding: '2px 7px', borderRadius: 5, whiteSpace: 'nowrap',
+                        background: f.gaps >= 5 ? 'rgba(244,63,94,0.85)' : f.gaps >= 3 ? 'rgba(217, 119, 6, 0.16)' : 'rgba(5, 150, 105, 0.16)',
+                        color: '#0f172a', fontWeight: 700, fontSize: '0.68rem', padding: '2px 7px', borderRadius: 5, whiteSpace: 'nowrap',
                       }}>{f.gaps} at risk</span>
                     </td>
                   </tr>
@@ -285,7 +285,7 @@ export const Overview: React.FC<Props> = ({ api, data, onOpenPath, onOpenScenari
                   {data.recommendedActions.map((m: any) => (
                     <tr key={m.id}>
                       <td style={td}>
-                        <span style={{ background: PRIORITY_COLOR[m.priority], color: '#fff', fontWeight: 700, fontSize: '0.7rem', borderRadius: 5, padding: '3px 8px' }}>{m.priority}</span>
+                        <span style={{ background: PRIORITY_COLOR[m.priority], color: '#0f172a', fontWeight: 700, fontSize: '0.7rem', borderRadius: 5, padding: '3px 8px' }}>{m.priority}</span>
                       </td>
                       <td style={td} title={m.action}>
                         <LinkButton onClick={() => onOpenAsset(m.asset_id)}>
@@ -310,7 +310,7 @@ export const Overview: React.FC<Props> = ({ api, data, onOpenPath, onOpenScenari
           <SectionTitle info={EXPLAIN.attackPaths}>Attack Paths</SectionTitle>
           {data.attackPaths.length === 0 && <Empty>No attack path reaches a sensitive asset in this scope.</Empty>}
           {data.attackPaths.map((p: any) => (
-            <div key={p.id} style={{ padding: '0.5rem 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+            <div key={p.id} style={{ padding: '0.5rem 0', borderBottom: '1px solid #e2e8f0' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                 <PathRiskBadge path={p} /><Chip>{p.confidence} confidence</Chip>
                 <span style={{ marginLeft: 'auto' }}><LinkButton onClick={() => onOpenPath(p.id)}><span style={{ whiteSpace: 'nowrap' }}>View graph →</span></LinkButton></span>
@@ -323,7 +323,7 @@ export const Overview: React.FC<Props> = ({ api, data, onOpenPath, onOpenScenari
           <SectionTitle info={EXPLAIN.crypto}>Cryptographic Exposure · PQC / HNDL</SectionTitle>
           {data.cryptoExposure.length === 0 && <Empty>No cryptographic findings in this scope.</Empty>}
           {data.cryptoExposure.map((c: any) => (
-            <div key={c.purpose} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: '0.8rem', padding: '0.35rem 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+            <div key={c.purpose} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: '0.8rem', padding: '0.35rem 0', borderBottom: '1px solid #e2e8f0' }}>
               <span style={{ color: 'var(--text-secondary)' }}>{c.label}</span>
               <span style={muted}>
                 {c.quantum_vulnerable}/{c.total} quantum-vulnerable{c.hndl ? <span style={{ color: LEVEL_META.critical.color }}> · {c.hndl} HNDL</span> : ''}{c.weak ? ` · ${c.weak} weak` : ''}

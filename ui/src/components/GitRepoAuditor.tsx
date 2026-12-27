@@ -336,11 +336,11 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
       
       {/* SECTION 1: HEADER & BANNER */}
       <div style={{
-        background: 'linear-gradient(135deg, rgba(13, 27, 42, 0.95) 0%, rgba(10, 15, 29, 0.95) 100%)',
-        border: '1px solid rgba(0, 242, 254, 0.25)',
+        background: 'linear-gradient(135deg, #ffffff 0%, #ffffff 100%)',
+        border: '1px solid rgba(2, 132, 199, 0.25)',
         borderRadius: '12px',
         padding: '1.5rem 2rem',
-        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.4)',
+        boxShadow: '0 8px 32px rgba(15, 23, 42, 0.12)',
         position: 'relative',
         overflow: 'hidden'
       }}>
@@ -350,7 +350,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
           right: '-40px',
           width: '200px',
           height: '200px',
-          background: 'radial-gradient(circle, rgba(0, 242, 254, 0.12) 0%, transparent 70%)',
+          background: 'radial-gradient(circle, rgba(2, 132, 199, 0.108) 0%, transparent 70%)',
           borderRadius: '50%',
           pointerEvents: 'none'
         }} />
@@ -359,7 +359,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.4rem' }}>
               <div style={{
-                background: 'rgba(0, 242, 254, 0.15)',
+                background: 'rgba(2, 132, 199, 0.135)',
                 border: '1px solid var(--accent-cyan)',
                 borderRadius: '8px',
                 padding: '0.45rem',
@@ -370,13 +370,13 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
               }}>
                 <GitBranch size={22} />
               </div>
-              <h2 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: '#ffffff', letterSpacing: '-0.02em' }}>
+              <h2 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: '#0f172a', letterSpacing: '-0.02em' }}>
                 Remote Git Repository Auditor
               </h2>
               <span style={{
-                background: 'rgba(168, 85, 247, 0.15)',
-                border: '1px solid rgba(168, 85, 247, 0.35)',
-                color: '#c084fc',
+                background: 'rgba(124, 58, 237, 0.135)',
+                border: '1px solid rgba(124, 58, 237, 0.35)',
+                color: '#7c3aed',
                 fontSize: '0.72rem',
                 fontWeight: 700,
                 padding: '0.2rem 0.6rem',
@@ -398,9 +398,9 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
               <button
                 onClick={() => setActiveScan(null)}
                 style={{
-                  background: 'rgba(255, 255, 255, 0.05)',
-                  border: '1px solid rgba(255, 255, 255, 0.2)',
-                  color: '#ffffff',
+                  background: 'rgba(15, 23, 42, 0.03)',
+                  border: '1px solid #e2e8f0',
+                  color: '#0f172a',
                   padding: '0.6rem 1rem',
                   borderRadius: '6px',
                   fontSize: '0.85rem',
@@ -419,14 +419,14 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
       </div>
 
       {/* SUB-NAVIGATION: SCANNER VS CI/CD SECURITY GATE */}
-      <div style={{ display: 'flex', gap: '0.5rem', background: 'rgba(0,0,0,0.3)', padding: '0.25rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.08)', width: 'fit-content' }}>
+      <div style={{ display: 'flex', gap: '0.5rem', background: 'rgba(15, 23, 42, 0.024)', padding: '0.25rem', borderRadius: '8px', border: '1px solid #e2e8f0', width: 'fit-content' }}>
         <button
           type="button"
           onClick={() => setActiveSubView('scanner')}
           style={{
             display: 'flex', alignItems: 'center', gap: '0.45rem',
             padding: '0.55rem 1.15rem', borderRadius: '6px', fontSize: '0.84rem', fontWeight: 600,
-            background: activeSubView === 'scanner' ? 'rgba(0, 242, 254, 0.15)' : 'transparent',
+            background: activeSubView === 'scanner' ? 'rgba(2, 132, 199, 0.135)' : 'transparent',
             border: activeSubView === 'scanner' ? '1px solid var(--accent-cyan)' : '1px solid transparent',
             color: activeSubView === 'scanner' ? 'var(--accent-cyan)' : 'var(--text-secondary)',
             cursor: 'pointer',
@@ -441,7 +441,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
           style={{
             display: 'flex', alignItems: 'center', gap: '0.45rem',
             padding: '0.55rem 1.15rem', borderRadius: '6px', fontSize: '0.84rem', fontWeight: 600,
-            background: activeSubView === 'ci_gate' ? 'rgba(0, 242, 254, 0.15)' : 'transparent',
+            background: activeSubView === 'ci_gate' ? 'rgba(2, 132, 199, 0.135)' : 'transparent',
             border: activeSubView === 'ci_gate' ? '1px solid var(--accent-cyan)' : '1px solid transparent',
             color: activeSubView === 'ci_gate' ? 'var(--accent-cyan)' : 'var(--text-secondary)',
             cursor: 'pointer',
@@ -449,7 +449,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
           }}
         >
           <ShieldAlert size={15} /> CI/CD Security Gate (PR Scanning)
-          <span style={{ fontSize: '0.66rem', padding: '0.1rem 0.45rem', borderRadius: '4px', background: 'rgba(239, 68, 68, 0.2)', color: '#f87171', border: '1px solid rgba(239, 68, 68, 0.3)', fontWeight: 700 }}>
+          <span style={{ fontSize: '0.66rem', padding: '0.1rem 0.45rem', borderRadius: '4px', background: 'rgba(220, 38, 38, 0.16)', color: '#dc2626', border: '1px solid rgba(220, 38, 38, 0.3)', fontWeight: 700 }}>
             PQC GATE
           </span>
         </button>
@@ -465,7 +465,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
               border: '1px solid var(--border-color)',
               borderRadius: '12px',
               padding: '2rem',
-              boxShadow: '0 4px 20px rgba(0,0,0,0.3)'
+              boxShadow: '0 4px 20px rgba(15, 23, 42, 0.12)'
             }}>
           <form onSubmit={handleStartScan}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -490,15 +490,15 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                       gap: '0.75rem',
                       padding: '0.85rem 1rem',
                       borderRadius: '8px',
-                      background: provider === 'github' ? 'rgba(0, 242, 254, 0.12)' : 'rgba(255, 255, 255, 0.03)',
-                      border: provider === 'github' ? '1px solid var(--accent-cyan)' : '1px solid rgba(255, 255, 255, 0.1)',
-                      color: provider === 'github' ? '#ffffff' : 'var(--text-secondary)',
+                      background: provider === 'github' ? 'rgba(2, 132, 199, 0.108)' : 'rgba(15, 23, 42, 0.018)',
+                      border: provider === 'github' ? '1px solid var(--accent-cyan)' : '1px solid #e2e8f0',
+                      color: provider === 'github' ? '#0f172a' : 'var(--text-secondary)',
                       cursor: 'pointer',
                       textAlign: 'left',
                       transition: 'all 0.2s ease'
                     }}
                   >
-                    <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
                         <path fillRule="evenodd" clipRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
                       </svg>
@@ -522,15 +522,15 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                       gap: '0.75rem',
                       padding: '0.85rem 1rem',
                       borderRadius: '8px',
-                      background: provider === 'bitbucket' ? 'rgba(0, 242, 254, 0.12)' : 'rgba(255, 255, 255, 0.03)',
-                      border: provider === 'bitbucket' ? '1px solid var(--accent-cyan)' : '1px solid rgba(255, 255, 255, 0.1)',
-                      color: provider === 'bitbucket' ? '#ffffff' : 'var(--text-secondary)',
+                      background: provider === 'bitbucket' ? 'rgba(2, 132, 199, 0.108)' : 'rgba(15, 23, 42, 0.018)',
+                      border: provider === 'bitbucket' ? '1px solid var(--accent-cyan)' : '1px solid #e2e8f0',
+                      color: provider === 'bitbucket' ? '#0f172a' : 'var(--text-secondary)',
                       cursor: 'pointer',
                       textAlign: 'left',
                       transition: 'all 0.2s ease'
                     }}
                   >
-                    <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: '#0052cc', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff' }}>
+                    <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: '#0052cc', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0f172a' }}>
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M2.667 3h18.666L18.4 18.533a2.667 2.667 0 01-2.64 2.134H8.24a2.667 2.667 0 01-2.64-2.134L2.667 3zm11.386 11.2h-4.1l-.853-4.8h5.806l-.853 4.8z" />
                       </svg>
@@ -554,15 +554,15 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                       gap: '0.75rem',
                       padding: '0.85rem 1rem',
                       borderRadius: '8px',
-                      background: provider === 'gitlab' ? 'rgba(0, 242, 254, 0.12)' : 'rgba(255, 255, 255, 0.03)',
-                      border: provider === 'gitlab' ? '1px solid var(--accent-cyan)' : '1px solid rgba(255, 255, 255, 0.1)',
-                      color: provider === 'gitlab' ? '#ffffff' : 'var(--text-secondary)',
+                      background: provider === 'gitlab' ? 'rgba(2, 132, 199, 0.108)' : 'rgba(15, 23, 42, 0.018)',
+                      border: provider === 'gitlab' ? '1px solid var(--accent-cyan)' : '1px solid #e2e8f0',
+                      color: provider === 'gitlab' ? '#0f172a' : 'var(--text-secondary)',
                       cursor: 'pointer',
                       textAlign: 'left',
                       transition: 'all 0.2s ease'
                     }}
                   >
-                    <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: '#e24329', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff' }}>
+                    <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: '#e24329', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0f172a' }}>
                       <GitFork size={18} />
                     </div>
                     <div>
@@ -581,15 +581,15 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                       gap: '0.75rem',
                       padding: '0.85rem 1rem',
                       borderRadius: '8px',
-                      background: provider === 'generic' ? 'rgba(0, 242, 254, 0.12)' : 'rgba(255, 255, 255, 0.03)',
-                      border: provider === 'generic' ? '1px solid var(--accent-cyan)' : '1px solid rgba(255, 255, 255, 0.1)',
-                      color: provider === 'generic' ? '#ffffff' : 'var(--text-secondary)',
+                      background: provider === 'generic' ? 'rgba(2, 132, 199, 0.108)' : 'rgba(15, 23, 42, 0.018)',
+                      border: provider === 'generic' ? '1px solid var(--accent-cyan)' : '1px solid #e2e8f0',
+                      color: provider === 'generic' ? '#0f172a' : 'var(--text-secondary)',
                       cursor: 'pointer',
                       textAlign: 'left',
                       transition: 'all 0.2s ease'
                     }}
                   >
-                    <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: 'rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff' }}>
+                    <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.048)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0f172a' }}>
                       <Terminal size={18} />
                     </div>
                     <div>
@@ -615,11 +615,11 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                     required
                     style={{
                       width: '100%',
-                      background: 'rgba(0, 0, 0, 0.4)',
-                      border: '1px solid rgba(255, 255, 255, 0.15)',
+                      background: 'rgba(15, 23, 42, 0.032)',
+                      border: '1px solid #e2e8f0',
                       borderRadius: '6px',
                       padding: '0.75rem 1rem',
-                      color: '#ffffff',
+                      color: '#0f172a',
                       fontSize: '0.92rem',
                       outline: 'none',
                       fontFamily: 'monospace'
@@ -640,11 +640,11 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                       onChange={(e) => setBranch(e.target.value)}
                       style={{
                         width: '100%',
-                        background: 'rgba(0, 0, 0, 0.4)',
-                        border: '1px solid rgba(255, 255, 255, 0.15)',
+                        background: 'rgba(15, 23, 42, 0.032)',
+                        border: '1px solid #e2e8f0',
                         borderRadius: '6px',
                         padding: '0.75rem 1rem 0.75rem 2.2rem',
-                        color: '#ffffff',
+                        color: '#0f172a',
                         fontSize: '0.92rem',
                         outline: 'none',
                         fontFamily: 'monospace'
@@ -660,7 +660,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                   3. Authentication & Access Protocol
                 </label>
                 <div style={{ display: 'flex', gap: '1rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', color: '#ffffff', fontSize: '0.9rem' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', color: '#0f172a', fontSize: '0.9rem' }}>
                     <input
                       type="radio"
                       name="authType"
@@ -670,7 +670,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                     <span>Personal Access Token (PAT) / App Password <span style={{ color: 'var(--accent-cyan)', fontSize: '0.8rem' }}>(Recommended)</span></span>
                   </label>
 
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', color: '#ffffff', fontSize: '0.9rem' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', color: '#0f172a', fontSize: '0.9rem' }}>
                     <input
                       type="radio"
                       name="authType"
@@ -680,7 +680,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                     <span>Public Repository (No Token Required)</span>
                   </label>
 
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', color: '#ffffff', fontSize: '0.9rem' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', color: '#0f172a', fontSize: '0.9rem' }}>
                     <input
                       type="radio"
                       name="authType"
@@ -693,7 +693,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
 
                 {/* Token and Username inputs if auth required */}
                 {authType !== 'public' && (
-                  <div style={{ display: 'grid', gridTemplateColumns: provider === 'bitbucket' ? '1fr 1fr' : '1fr', gap: '1rem', background: 'rgba(0,0,0,0.2)', padding: '1rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: provider === 'bitbucket' ? '1fr 1fr' : '1fr', gap: '1rem', background: 'rgba(15, 23, 42, 0.016)', padding: '1rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                     {provider === 'bitbucket' && (
                       <div>
                         <label style={{ display: 'block', color: 'var(--text-secondary)', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.3rem' }}>
@@ -706,11 +706,11 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                           onChange={(e) => setUsername(e.target.value)}
                           style={{
                             width: '100%',
-                            background: 'rgba(0, 0, 0, 0.4)',
-                            border: '1px solid rgba(255, 255, 255, 0.15)',
+                            background: 'rgba(15, 23, 42, 0.032)',
+                            border: '1px solid #e2e8f0',
                             borderRadius: '6px',
                             padding: '0.65rem 0.85rem',
-                            color: '#ffffff',
+                            color: '#0f172a',
                             fontSize: '0.88rem',
                             outline: 'none'
                           }}
@@ -742,11 +742,11 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                           required
                           style={{
                             width: '100%',
-                            background: 'rgba(0, 0, 0, 0.4)',
-                            border: '1px solid rgba(255, 255, 255, 0.15)',
+                            background: 'rgba(15, 23, 42, 0.032)',
+                            border: '1px solid #e2e8f0',
                             borderRadius: '6px',
                             padding: '0.65rem 0.85rem 0.65rem 2.2rem',
-                            color: '#ffffff',
+                            color: '#0f172a',
                             fontSize: '0.88rem',
                             outline: 'none',
                             fontFamily: 'monospace'
@@ -764,9 +764,9 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
               {/* Error Message */}
               {errorMsg && (
                 <div style={{
-                  background: 'rgba(239, 68, 68, 0.15)',
-                  border: '1px solid rgba(239, 68, 68, 0.4)',
-                  color: '#f87171',
+                  background: 'rgba(220, 38, 38, 0.135)',
+                  border: '1px solid rgba(220, 38, 38, 0.4)',
+                  color: '#dc2626',
                   borderRadius: '8px',
                   padding: '0.85rem 1.25rem',
                   fontSize: '0.88rem',
@@ -780,7 +780,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
               )}
 
               {/* Action Buttons */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '1.25rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '1.25rem' }}>
                 <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Quick Public Sample:</span>
                   <button
@@ -792,8 +792,8 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                       setBranch('master');
                     }}
                     style={{
-                      background: 'rgba(255,255,255,0.06)',
-                      border: '1px solid rgba(255,255,255,0.15)',
+                      background: 'rgba(15, 23, 42, 0.036)',
+                      border: '1px solid #e2e8f0',
                       color: 'var(--accent-cyan)',
                       fontSize: '0.75rem',
                       padding: '0.3rem 0.6rem',
@@ -812,8 +812,8 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                       setBranch('main');
                     }}
                     style={{
-                      background: 'rgba(255,255,255,0.06)',
-                      border: '1px solid rgba(255,255,255,0.15)',
+                      background: 'rgba(15, 23, 42, 0.036)',
+                      border: '1px solid #e2e8f0',
                       color: 'var(--accent-cyan)',
                       fontSize: '0.75rem',
                       padding: '0.3rem 0.6rem',
@@ -829,9 +829,9 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                   type="submit"
                   disabled={isScanning}
                   style={{
-                    background: isScanning ? 'rgba(0, 242, 254, 0.4)' : 'linear-gradient(135deg, var(--accent-cyan) 0%, #0072ff 100%)',
+                    background: isScanning ? 'rgba(2, 132, 199, 0.16)' : 'linear-gradient(135deg, var(--accent-cyan) 0%, #0072ff 100%)',
                     border: 'none',
-                    color: '#000000',
+                    color: '#0f172a',
                     fontWeight: 700,
                     fontSize: '0.95rem',
                     padding: '0.8rem 2rem',
@@ -840,7 +840,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.6rem',
-                    boxShadow: isScanning ? 'none' : '0 0 20px rgba(0, 242, 254, 0.35)',
+                    boxShadow: isScanning ? 'none' : '0 0 20px rgba(2, 132, 199, 0.077)',
                     transition: 'all 0.2s ease'
                   }}
                 >
@@ -861,8 +861,8 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
               {/* Progress Indicator */}
               {isScanning && (
                 <div style={{
-                  background: 'rgba(0, 242, 254, 0.08)',
-                  border: '1px solid rgba(0, 242, 254, 0.25)',
+                  background: 'rgba(2, 132, 199, 0.072)',
+                  border: '1px solid rgba(2, 132, 199, 0.25)',
                   borderRadius: '8px',
                   padding: '1rem',
                   display: 'flex',
@@ -872,12 +872,12 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                   <div style={{
                     width: '20px',
                     height: '20px',
-                    border: '3px solid rgba(0, 242, 254, 0.3)',
+                    border: '3px solid rgba(2, 132, 199, 0.3)',
                     borderTop: '3px solid var(--accent-cyan)',
                     borderRadius: '50%',
                     animation: 'spin 1s linear infinite'
                   }} />
-                  <div style={{ color: '#ffffff', fontSize: '0.88rem', fontWeight: 500 }}>
+                  <div style={{ color: '#0f172a', fontSize: '0.88rem', fontWeight: 500 }}>
                     {scanStep || 'Executing shallow clone and extracting AST cryptographic signatures...'}
                   </div>
                 </div>
@@ -898,7 +898,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
             border: '1px solid var(--border-color)',
             borderRadius: '12px',
             padding: '1.5rem 2rem',
-            boxShadow: '0 4px 20px rgba(0,0,0,0.3)',
+            boxShadow: '0 4px 20px rgba(15, 23, 42, 0.12)',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
@@ -908,8 +908,8 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.3rem' }}>
                 <span style={{
-                  background: activeScan.provider === 'bitbucket' ? '#0052cc' : 'rgba(255,255,255,0.1)',
-                  color: '#ffffff',
+                  background: activeScan.provider === 'bitbucket' ? '#0052cc' : 'rgba(15, 23, 42, 0.06)',
+                  color: '#0f172a',
                   fontSize: '0.72rem',
                   fontWeight: 700,
                   padding: '0.2rem 0.5rem',
@@ -918,7 +918,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                 }}>
                   {activeScan.provider}
                 </span>
-                <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 700, color: '#ffffff' }}>
+                <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 700, color: '#0f172a' }}>
                   {activeScan.repoName}
                 </h3>
                 <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontFamily: 'monospace' }}>
@@ -938,22 +938,22 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                 display: 'flex',
                 alignItems: 'center',
                 gap: '0.85rem',
-                background: 'rgba(0,0,0,0.3)',
+                background: 'rgba(15, 23, 42, 0.024)',
                 padding: '0.6rem 1rem',
                 borderRadius: '10px',
-                border: '1px solid rgba(255,255,255,0.08)'
+                border: '1px solid #e2e8f0'
               }}>
                 <div style={{
                   width: '52px',
                   height: '52px',
                   borderRadius: '50%',
-                  background: activeScan.quantumRiskScore > 70 ? 'rgba(239, 68, 68, 0.2)' : (activeScan.quantumRiskScore > 40 ? 'rgba(245, 158, 11, 0.2)' : 'rgba(16, 185, 129, 0.2)'),
-                  border: `3px solid ${activeScan.quantumRiskScore > 70 ? '#ef4444' : (activeScan.quantumRiskScore > 40 ? '#f59e0b' : '#10b981')}`,
+                  background: activeScan.quantumRiskScore > 70 ? 'rgba(220, 38, 38, 0.16)' : (activeScan.quantumRiskScore > 40 ? 'rgba(245, 158, 11, 0.2)' : 'rgba(16, 185, 129, 0.2)'),
+                  border: `3px solid ${activeScan.quantumRiskScore > 70 ? 'rgba(220, 38, 38, 0.4)' : (activeScan.quantumRiskScore > 40 ? 'rgba(217, 119, 6, 0.4)' : '#10b981')}`,
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#ffffff',
+                  color: '#0f172a',
                   fontWeight: 800,
                   fontSize: '1.1rem'
                 }}>
@@ -966,7 +966,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                   <div style={{
                     fontWeight: 700,
                     fontSize: '0.95rem',
-                    color: activeScan.quantumRiskScore > 70 ? '#ef4444' : (activeScan.quantumRiskScore > 40 ? '#f59e0b' : '#10b981')
+                    color: activeScan.quantumRiskScore > 70 ? '#dc2626' : (activeScan.quantumRiskScore > 40 ? '#b45309' : '#059669')
                   }}>
                     {activeScan.quantumRiskScore > 70 ? 'CRITICAL RISK' : (activeScan.quantumRiskScore > 40 ? 'HIGH RISK' : 'PQC PROTECTED')}
                   </div>
@@ -979,7 +979,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                   onClick={() => handleDownloadCBOM(false)}
                   title="Download Standard CycloneDX 1.6 Cryptographic Bill of Materials in JSON format"
                   style={{
-                    background: 'rgba(0, 242, 254, 0.15)',
+                    background: 'rgba(2, 132, 199, 0.135)',
                     border: '1px solid var(--accent-cyan)',
                     color: 'var(--accent-cyan)',
                     fontWeight: 600,
@@ -999,9 +999,9 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                   onClick={() => handleDownloadCBOM(true)}
                   title="Download CycloneDX 1.6 with CDXA Attestation Declarations (NIST SP 800-218, CNSA 2.0) and an HMAC-SHA384 integrity seal"
                   style={{
-                    background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.25) 0%, rgba(56, 189, 248, 0.25) 100%)',
-                    border: '1px solid rgba(168, 85, 247, 0.5)',
-                    color: '#c084fc',
+                    background: 'linear-gradient(135deg, rgba(124, 58, 237, 0.16) 0%, rgba(2, 132, 199, 0.16) 100%)',
+                    border: '1px solid rgba(124, 58, 237, 0.45)',
+                    color: '#7c3aed',
                     fontWeight: 700,
                     fontSize: '0.85rem',
                     padding: '0.55rem 1rem',
@@ -1010,19 +1010,19 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.45rem',
-                    boxShadow: '0 0 12px rgba(168, 85, 247, 0.15)'
+                    boxShadow: '0 0 12px rgba(124, 58, 237, 0.033)'
                   }}
                 >
-                  <ShieldCheck size={15} color="#c084fc" /> Attested CDXA
+                  <ShieldCheck size={15} color="#7c3aed" /> Attested CDXA
                 </button>
 
                 <button
                   onClick={handleExportCSV}
                   title="Export tabular findings to CSV"
                   style={{
-                    background: 'rgba(255, 255, 255, 0.05)',
-                    border: '1px solid rgba(255, 255, 255, 0.2)',
-                    color: '#ffffff',
+                    background: 'rgba(15, 23, 42, 0.03)',
+                    border: '1px solid #e2e8f0',
+                    color: '#0f172a',
                     fontWeight: 600,
                     fontSize: '0.85rem',
                     padding: '0.55rem 0.9rem',
@@ -1044,31 +1044,31 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
             
             <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '1.25rem' }}>
               <div style={{ color: 'var(--text-secondary)', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total Crypto Assets</div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#ffffff', marginTop: '0.2rem' }}>{activeScan.totalAssets}</div>
+              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#0f172a', marginTop: '0.2rem' }}>{activeScan.totalAssets}</div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>Primitves & keys discovered</div>
             </div>
 
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: '10px', padding: '1.25rem' }}>
-              <div style={{ color: '#f87171', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Quantum Vulnerable</div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#ef4444', marginTop: '0.2rem' }}>{activeScan.vulnerableCount}</div>
+            <div style={{ background: 'var(--bg-surface)', border: '1px solid rgba(220, 38, 38, 0.3)', borderRadius: '10px', padding: '1.25rem' }}>
+              <div style={{ color: '#dc2626', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Quantum Vulnerable</div>
+              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#dc2626', marginTop: '0.2rem' }}>{activeScan.vulnerableCount}</div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>Shor's / Grover's attack target</div>
             </div>
 
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid rgba(16, 185, 129, 0.3)', borderRadius: '10px', padding: '1.25rem' }}>
-              <div style={{ color: '#34d399', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Post-Quantum Secure</div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#10b981', marginTop: '0.2rem' }}>{activeScan.pqcCount}</div>
+            <div style={{ background: 'var(--bg-surface)', border: '1px solid rgba(5, 150, 105, 0.3)', borderRadius: '10px', padding: '1.25rem' }}>
+              <div style={{ color: '#059669', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Post-Quantum Secure</div>
+              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#059669', marginTop: '0.2rem' }}>{activeScan.pqcCount}</div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>NIST FIPS 203/204/205</div>
             </div>
 
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: '10px', padding: '1.25rem' }}>
-              <div style={{ color: '#f87171', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Critical / Private Keys</div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#ef4444', marginTop: '0.2rem' }}>{activeScan.criticalCount}</div>
+            <div style={{ background: 'var(--bg-surface)', border: '1px solid rgba(220, 38, 38, 0.3)', borderRadius: '10px', padding: '1.25rem' }}>
+              <div style={{ color: '#dc2626', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Critical / Private Keys</div>
+              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#dc2626', marginTop: '0.2rem' }}>{activeScan.criticalCount}</div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>Hardcoded secrets in repo</div>
             </div>
 
             <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '1.25rem' }}>
               <div style={{ color: 'var(--text-secondary)', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>CNSA 2.0 Status</div>
-              <div style={{ fontSize: '1.2rem', fontWeight: 800, color: activeScan.cnsaStatus === 'PQC Ready' ? '#10b981' : (activeScan.cnsaStatus === 'Partially Compliant' ? '#38bdf8' : '#f59e0b'), marginTop: '0.4rem' }}>
+              <div style={{ fontSize: '1.2rem', fontWeight: 800, color: activeScan.cnsaStatus === 'PQC Ready' ? '#059669' : (activeScan.cnsaStatus === 'Partially Compliant' ? '#38bdf8' : '#f59e0b'), marginTop: '0.4rem' }}>
                 {activeScan.cnsaStatus}
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>Federal Mandate OMB M-23-02</div>
@@ -1098,11 +1098,11 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                 onChange={(e) => setSearchQuery(e.target.value)}
                 style={{
                   width: '100%',
-                  background: 'rgba(0,0,0,0.3)',
-                  border: '1px solid rgba(255,255,255,0.1)',
+                  background: 'rgba(15, 23, 42, 0.024)',
+                  border: '1px solid #e2e8f0',
                   borderRadius: '6px',
                   padding: '0.55rem 0.85rem 0.55rem 2.2rem',
-                  color: '#ffffff',
+                  color: '#0f172a',
                   fontSize: '0.85rem',
                   outline: 'none'
                 }}
@@ -1123,8 +1123,8 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                   key={cat.id}
                   onClick={() => setSelectedCategory(cat.id)}
                   style={{
-                    background: selectedCategory === cat.id ? 'rgba(0, 242, 254, 0.2)' : 'rgba(255, 255, 255, 0.04)',
-                    border: selectedCategory === cat.id ? '1px solid var(--accent-cyan)' : '1px solid rgba(255, 255, 255, 0.1)',
+                    background: selectedCategory === cat.id ? 'rgba(2, 132, 199, 0.16)' : 'rgba(15, 23, 42, 0.024)',
+                    border: selectedCategory === cat.id ? '1px solid var(--accent-cyan)' : '1px solid #e2e8f0',
                     color: selectedCategory === cat.id ? 'var(--accent-cyan)' : 'var(--text-secondary)',
                     borderRadius: '4px',
                     padding: '0.35rem 0.75rem',
@@ -1150,9 +1150,9 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                   key={sev.id}
                   onClick={() => setSelectedSeverity(sev.id)}
                   style={{
-                    background: selectedSeverity === sev.id ? 'rgba(255, 255, 255, 0.15)' : 'rgba(255, 255, 255, 0.03)',
-                    border: selectedSeverity === sev.id ? '1px solid #ffffff' : '1px solid rgba(255, 255, 255, 0.08)',
-                    color: selectedSeverity === sev.id ? '#ffffff' : 'var(--text-secondary)',
+                    background: selectedSeverity === sev.id ? 'rgba(15, 23, 42, 0.09)' : 'rgba(15, 23, 42, 0.018)',
+                    border: selectedSeverity === sev.id ? '1px solid #e2e8f0' : '1px solid #e2e8f0',
+                    color: selectedSeverity === sev.id ? '#0f172a' : 'var(--text-secondary)',
                     borderRadius: '4px',
                     padding: '0.35rem 0.7rem',
                     fontSize: '0.78rem',
@@ -1172,12 +1172,12 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
             border: '1px solid var(--border-color)',
             borderRadius: '12px',
             overflow: 'hidden',
-            boxShadow: '0 4px 20px rgba(0,0,0,0.3)'
+            boxShadow: '0 4px 20px rgba(15, 23, 42, 0.12)'
           }}>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
                 <thead>
-                  <tr style={{ background: 'rgba(255,255,255,0.03)', borderBottom: '1px solid rgba(255,255,255,0.08)', color: 'var(--text-secondary)' }}>
+                  <tr style={{ background: 'rgba(15, 23, 42, 0.018)', borderBottom: '1px solid #e2e8f0', color: 'var(--text-secondary)' }}>
                     <th style={{ padding: '0.85rem 1.25rem', fontWeight: 600 }}>File & Line</th>
                     <th style={{ padding: '0.85rem 1.25rem', fontWeight: 600 }}>Asset / Primitive</th>
                     <th style={{ padding: '0.85rem 1.25rem', fontWeight: 600 }}>Algorithm / Curve</th>
@@ -1208,13 +1208,13 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                           <tr 
                             onClick={() => setExpandedFindingId(isExpanded ? null : finding.id)}
                             style={{
-                              borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
+                              borderBottom: '1px solid #e2e8f0',
                               cursor: 'pointer',
-                              background: isExpanded ? 'rgba(0, 242, 254, 0.04)' : 'transparent',
+                              background: isExpanded ? 'rgba(2, 132, 199, 0.036)' : 'transparent',
                               transition: 'background 0.15s ease'
                             }}
                           >
-                            <td style={{ padding: '1rem 1.25rem', fontFamily: 'monospace', color: '#ffffff' }}>
+                            <td style={{ padding: '1rem 1.25rem', fontFamily: 'monospace', color: '#0f172a' }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                                 <FileCode size={15} color="var(--accent-cyan)" />
                                 <span>{finding.filePath}</span>
@@ -1223,7 +1223,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                                 )}
                               </div>
                             </td>
-                            <td style={{ padding: '1rem 1.25rem', color: '#ffffff', fontWeight: 500 }}>
+                            <td style={{ padding: '1rem 1.25rem', color: '#0f172a', fontWeight: 500 }}>
                               {finding.assetName}
                             </td>
                             <td style={{ padding: '1rem 1.25rem', fontFamily: 'monospace', color: 'var(--accent-cyan)' }}>
@@ -1243,7 +1243,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                                 {finding.riskLevel}
                               </span>
                             </td>
-                            <td style={{ padding: '1rem 1.25rem', fontSize: '0.82rem', color: finding.isVulnerable ? '#f87171' : '#34d399' }}>
+                            <td style={{ padding: '1rem 1.25rem', fontSize: '0.82rem', color: finding.isVulnerable ? '#dc2626' : '#059669' }}>
                               {finding.status}
                             </td>
                             <td style={{ padding: '1rem 1.25rem', textAlign: 'right', color: 'var(--text-secondary)' }}>
@@ -1253,7 +1253,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
 
                           {/* Expanded Detail View */}
                           {isExpanded && (
-                            <tr style={{ background: 'rgba(0,0,0,0.3)', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+                            <tr style={{ background: 'rgba(15, 23, 42, 0.024)', borderBottom: '1px solid #e2e8f0' }}>
                               <td colSpan={6} style={{ padding: '1.25rem 2rem' }}>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                                   
@@ -1264,8 +1264,8 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                                         Detected Code Line
                                       </div>
                                       <div style={{
-                                        background: 'rgba(0,0,0,0.6)',
-                                        border: '1px solid rgba(255,255,255,0.1)',
+                                        background: 'rgba(15, 23, 42, 0.048)',
+                                        border: '1px solid #e2e8f0',
                                         borderRadius: '6px',
                                         padding: '0.75rem 1rem',
                                         fontFamily: 'monospace',
@@ -1284,7 +1284,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                                           }}
                                           style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}
                                         >
-                                          {copiedId === finding.id + '-line' ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
+                                          {copiedId === finding.id + '-line' ? <Check size={14} color="#059669" /> : <Copy size={14} />}
                                         </button>
                                       </div>
                                     </div>
@@ -1295,7 +1295,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                                     <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.3rem' }}>
                                       Cryptanalysis & Quantum Threat
                                     </div>
-                                    <div style={{ color: '#ffffff', fontSize: '0.88rem', lineHeight: 1.5, background: 'rgba(255,255,255,0.02)', padding: '0.75rem', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                                    <div style={{ color: '#0f172a', fontSize: '0.88rem', lineHeight: 1.5, background: 'transparent', padding: '0.75rem', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
                                       {finding.quantumThreat}
                                     </div>
                                   </div>
@@ -1311,13 +1311,13 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
 
                                     {finding.remediationSnippet && (
                                       <div style={{
-                                        background: 'rgba(16, 185, 129, 0.05)',
-                                        border: '1px solid rgba(16, 185, 129, 0.25)',
+                                        background: 'rgba(5, 150, 105, 0.045)',
+                                        border: '1px solid rgba(5, 150, 105, 0.25)',
                                         borderRadius: '6px',
                                         padding: '0.75rem 1rem',
                                         fontFamily: 'monospace',
                                         fontSize: '0.82rem',
-                                        color: '#34d399',
+                                        color: '#059669',
                                         overflowX: 'auto',
                                         whiteSpace: 'pre-wrap',
                                         display: 'flex',
@@ -1330,9 +1330,9 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                                             e.stopPropagation();
                                             handleCopyCode(finding.remediationSnippet || '', finding.id + '-remed');
                                           }}
-                                          style={{ background: 'transparent', border: 'none', color: '#34d399', cursor: 'pointer', paddingLeft: '0.5rem' }}
+                                          style={{ background: 'transparent', border: 'none', color: '#059669', cursor: 'pointer', paddingLeft: '0.5rem' }}
                                         >
-                                          {copiedId === finding.id + '-remed' ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
+                                          {copiedId === finding.id + '-remed' ? <Check size={14} color="#059669" /> : <Copy size={14} />}
                                         </button>
                                       </div>
                                     )}
@@ -1344,12 +1344,12 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                                       <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Compliance:</span>
                                       {finding.complianceStandards.map((std, idx) => (
                                         <span key={idx} style={{
-                                          background: 'rgba(255,255,255,0.06)',
-                                          border: '1px solid rgba(255,255,255,0.12)',
+                                          background: 'rgba(15, 23, 42, 0.036)',
+                                          border: '1px solid #e2e8f0',
                                           padding: '0.15rem 0.45rem',
                                           borderRadius: '3px',
                                           fontSize: '0.72rem',
-                                          color: '#ffffff'
+                                          color: '#0f172a'
                                         }}>
                                           {std}
                                         </span>
@@ -1380,10 +1380,10 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
           border: '1px solid var(--border-color)',
           borderRadius: '12px',
           padding: '1.5rem',
-          boxShadow: '0 4px 20px rgba(0,0,0,0.3)'
+          boxShadow: '0 4px 20px rgba(15, 23, 42, 0.12)'
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-            <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 600, color: '#ffffff', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 600, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <Clock size={16} color="var(--accent-cyan)" /> Recent Remote Repository Audits
             </h3>
             <button
@@ -1404,8 +1404,8 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                   // Quick populate
                 }}
                 style={{
-                  background: 'rgba(255,255,255,0.02)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  background: 'transparent',
+                  border: '1px solid #e2e8f0',
                   borderRadius: '8px',
                   padding: '1rem',
                   cursor: 'pointer',
@@ -1413,12 +1413,12 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.4rem' }}>
-                  <span style={{ fontWeight: 600, color: '#ffffff', fontSize: '0.9rem', wordBreak: 'break-all' }}>
+                  <span style={{ fontWeight: 600, color: '#0f172a', fontSize: '0.9rem', wordBreak: 'break-all' }}>
                     {item.repoName}
                   </span>
                   <span style={{
-                    background: item.quantumRiskScore > 70 ? 'rgba(239, 68, 68, 0.2)' : 'rgba(245, 158, 11, 0.2)',
-                    color: item.quantumRiskScore > 70 ? '#ef4444' : '#f59e0b',
+                    background: item.quantumRiskScore > 70 ? 'rgba(220, 38, 38, 0.16)' : 'rgba(217, 119, 6, 0.16)',
+                    color: item.quantumRiskScore > 70 ? '#dc2626' : '#b45309',
                     fontSize: '0.72rem',
                     fontWeight: 700,
                     padding: '0.15rem 0.4rem',
@@ -1444,7 +1444,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                       <>
                         <span title={d.toLocaleString()}>{d.toLocaleString()} · {rel}</span>
                         {isLatest && (
-                          <span style={{ background: 'rgba(34, 197, 94, 0.15)', color: '#4ade80', border: '1px solid rgba(34, 197, 94, 0.3)', borderRadius: '4px', padding: '0.05rem 0.35rem', fontSize: '0.64rem', fontWeight: 700 }}>
+                          <span style={{ background: 'rgba(5, 150, 105, 0.135)', color: '#059669', border: '1px solid rgba(5, 150, 105, 0.3)', borderRadius: '4px', padding: '0.05rem 0.35rem', fontSize: '0.64rem', fontWeight: 700 }}>
                             LATEST IN CBOM
                           </span>
                         )}
@@ -1466,11 +1466,11 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
           
           {/* Top Metrics */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
-            <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+            <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid #e2e8f0' }}>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.05em' }}>
                 PRs Evaluated
               </div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#ffffff', marginTop: '0.35rem' }}>
+              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#0f172a', marginTop: '0.35rem' }}>
                 {ciGates.length}
               </div>
               <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
@@ -1478,11 +1478,11 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
               </div>
             </div>
 
-            <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid rgba(239, 68, 68, 0.25)', background: 'rgba(239, 68, 68, 0.03)' }}>
-              <div style={{ fontSize: '0.75rem', color: '#f87171', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.05em' }}>
+            <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid rgba(220, 38, 38, 0.25)', background: 'rgba(220, 38, 38, 0.027)' }}>
+              <div style={{ fontSize: '0.75rem', color: '#dc2626', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.05em' }}>
                 Merges Blocked (Exit 1)
               </div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#ef4444', marginTop: '0.35rem' }}>
+              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#dc2626', marginTop: '0.35rem' }}>
                 {ciGates.filter(g => g.status === 'BLOCKED').length}
               </div>
               <div style={{ fontSize: '0.76rem', color: '#fca5a5', marginTop: '0.3rem' }}>
@@ -1490,11 +1490,11 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
               </div>
             </div>
 
-            <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid rgba(16, 185, 129, 0.25)', background: 'rgba(16, 185, 129, 0.03)' }}>
-              <div style={{ fontSize: '0.75rem', color: '#34d399', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.05em' }}>
+            <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid rgba(5, 150, 105, 0.25)', background: 'rgba(5, 150, 105, 0.027)' }}>
+              <div style={{ fontSize: '0.75rem', color: '#059669', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.05em' }}>
                 Merges Passed (Exit 0)
               </div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#10b981', marginTop: '0.35rem' }}>
+              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#059669', marginTop: '0.35rem' }}>
                 {ciGates.filter(g => g.status === 'PASSED').length}
               </div>
               <div style={{ fontSize: '0.76rem', color: '#6ee7b7', marginTop: '0.3rem' }}>
@@ -1502,11 +1502,11 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
               </div>
             </div>
 
-            <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid rgba(0, 242, 254, 0.25)' }}>
+            <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid rgba(2, 132, 199, 0.25)' }}>
               <div style={{ fontSize: '0.75rem', color: 'var(--accent-cyan)', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.05em' }}>
                 Active Policy Gate
               </div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#ffffff', marginTop: '0.5rem' }}>
+              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#0f172a', marginTop: '0.5rem' }}>
                 CNSA 2.0 Strict Gate
               </div>
               <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
@@ -1516,10 +1516,10 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
           </div>
 
           {/* 1-Click CI/CD Integration Card */}
-          <div className="glass-panel" style={{ padding: '1.75rem', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+          <div className="glass-panel" style={{ padding: '1.75rem', border: '1px solid #e2e8f0' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#ffffff', fontWeight: 600 }}>
+                <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a', fontWeight: 600 }}>
                   Automated Pipeline Setup &amp; Workflow Configurations
                 </h3>
                 <p style={{ margin: '0.2rem 0 0 0', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
@@ -1538,9 +1538,9 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                       borderRadius: '6px',
                       fontSize: '0.8rem',
                       fontWeight: 600,
-                      background: selectedCiProvider === p ? 'rgba(0, 242, 254, 0.15)' : 'rgba(255, 255, 255, 0.03)',
-                      border: `1px solid ${selectedCiProvider === p ? 'var(--accent-cyan)' : 'rgba(255, 255, 255, 0.1)'}`,
-                      color: selectedCiProvider === p ? '#ffffff' : 'var(--text-secondary)',
+                      background: selectedCiProvider === p ? 'rgba(2, 132, 199, 0.135)' : 'rgba(15, 23, 42, 0.018)',
+                      border: `1px solid ${selectedCiProvider === p ? 'var(--accent-cyan)' : '#e2e8f0'}`,
+                      color: selectedCiProvider === p ? '#0f172a' : 'var(--text-secondary)',
                       cursor: 'pointer',
                       textTransform: 'uppercase'
                     }}
@@ -1559,20 +1559,20 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                   className="btn btn-secondary"
                   style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem', padding: '0.45rem 0.85rem' }}
                 >
-                  {ciCopied ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
+                  {ciCopied ? <Check size={14} color="#059669" /> : <Copy size={14} />}
                   {ciCopied ? 'Copied' : 'Copy'}
                 </button>
               </div>
             </div>
 
             <pre style={{
-              background: '#030712',
+              background: '#ffffff',
               padding: '1.25rem',
               borderRadius: '8px',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
+              border: '1px solid #e2e8f0',
               fontSize: '0.82rem',
               fontFamily: 'monospace',
-              color: '#38bdf8',
+              color: '#0284c7',
               overflowX: 'auto',
               lineHeight: 1.5,
               maxHeight: '380px'
@@ -1592,7 +1592,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                   disabled={testingGate}
                   onClick={() => handleSimulateGate(false)}
                   className="btn btn-secondary"
-                  style={{ fontSize: '0.78rem', padding: '0.45rem 0.85rem', color: '#10b981', borderColor: 'rgba(16, 185, 129, 0.3)' }}
+                  style={{ fontSize: '0.78rem', padding: '0.45rem 0.85rem', color: '#059669', borderColor: 'rgba(5, 150, 105, 0.3)' }}
                 >
                   {testingGate ? 'Testing...' : 'Simulate Passing PR (ML-KEM)'}
                 </button>
@@ -1601,7 +1601,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                   disabled={testingGate}
                   onClick={() => handleSimulateGate(true)}
                   className="btn btn-secondary"
-                  style={{ fontSize: '0.78rem', padding: '0.45rem 0.85rem', color: '#ef4444', borderColor: 'rgba(239, 68, 68, 0.3)' }}
+                  style={{ fontSize: '0.78rem', padding: '0.45rem 0.85rem', color: '#dc2626', borderColor: 'rgba(220, 38, 38, 0.3)' }}
                 >
                   {testingGate ? 'Testing...' : 'Simulate Blocked PR (RSA-2048)'}
                 </button>
@@ -1610,10 +1610,10 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
           </div>
 
           {/* PR Evaluation History Table */}
-          <div className="glass-panel" style={{ padding: '1.5rem', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+          <div className="glass-panel" style={{ padding: '1.5rem', border: '1px solid #e2e8f0' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#ffffff', fontWeight: 600 }}>
+                <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a', fontWeight: 600 }}>
                   Automated Pull-Request Gate Log ({ciGates.length})
                 </h3>
                 <p style={{ margin: '0.2rem 0 0 0', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
@@ -1634,7 +1634,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem', textAlign: 'left' }}>
                 <thead>
-                  <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.1)', color: 'var(--text-muted)' }}>
+                  <tr style={{ borderBottom: '1px solid #e2e8f0', color: 'var(--text-muted)' }}>
                     <th style={{ padding: '0.75rem 0.5rem' }}>Gate Decision</th>
                     <th style={{ padding: '0.75rem 0.5rem' }}>Repository &amp; Branch</th>
                     <th style={{ padding: '0.75rem 0.5rem' }}>PR / Commit</th>
@@ -1647,7 +1647,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                 </thead>
                 <tbody>
                   {ciGates.map(g => (
-                    <tr key={g.id} style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.04)' }}>
+                    <tr key={g.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
                       <td style={{ padding: '0.75rem 0.5rem' }}>
                         <span style={{
                           display: 'inline-flex',
@@ -1657,15 +1657,15 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                           fontWeight: 700,
                           padding: '0.2rem 0.55rem',
                           borderRadius: '4px',
-                          background: g.status === 'PASSED' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                          color: g.status === 'PASSED' ? '#10b981' : '#ef4444',
-                          border: `1px solid ${g.status === 'PASSED' ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`
+                          background: g.status === 'PASSED' ? 'rgba(5, 150, 105, 0.135)' : 'rgba(220, 38, 38, 0.135)',
+                          color: g.status === 'PASSED' ? '#059669' : '#dc2626',
+                          border: `1px solid ${g.status === 'PASSED' ? 'rgba(5, 150, 105, 0.3)' : 'rgba(220, 38, 38, 0.3)'}`
                         }}>
                           {g.status === 'PASSED' ? '✓ MERGE ALLOWED' : '✕ MERGE BLOCKED'}
                         </span>
                       </td>
 
-                      <td style={{ padding: '0.75rem 0.5rem', fontWeight: 600, color: '#ffffff' }}>
+                      <td style={{ padding: '0.75rem 0.5rem', fontWeight: 600, color: '#0f172a' }}>
                         <div>{g.repo_name}</div>
                         <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
                           branch: {g.branch}
@@ -1681,11 +1681,11 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                         {g.commit_author}
                       </td>
 
-                      <td style={{ padding: '0.75rem 0.5rem', fontWeight: 700, color: g.violations_count > 0 ? '#ef4444' : '#10b981' }}>
+                      <td style={{ padding: '0.75rem 0.5rem', fontWeight: 700, color: g.violations_count > 0 ? '#dc2626' : '#059669' }}>
                         {g.violations_count} violations
                       </td>
 
-                      <td style={{ padding: '0.75rem 0.5rem', fontWeight: 700, color: g.quantum_risk_score > 50 ? '#ef4444' : '#10b981' }}>
+                      <td style={{ padding: '0.75rem 0.5rem', fontWeight: 700, color: g.quantum_risk_score > 50 ? '#dc2626' : '#059669' }}>
                         {g.quantum_risk_score} / 100
                       </td>
 
@@ -1714,12 +1714,12 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
           {selectedGateReport && (
             <div style={{
               position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-              background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(5px)',
+              background: 'rgba(15, 23, 42, 0.06)', backdropFilter: 'blur(5px)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000
             }}>
-              <div className="glass-panel" style={{ width: '680px', maxHeight: '85vh', overflowY: 'auto', padding: '2rem', border: '1px solid rgba(0, 242, 254, 0.4)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '0.75rem' }}>
-                  <h3 style={{ margin: 0, color: '#ffffff', fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <div className="glass-panel" style={{ width: '680px', maxHeight: '85vh', overflowY: 'auto', padding: '2rem', border: '1px solid rgba(2, 132, 199, 0.4)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.75rem' }}>
+                  <h3 style={{ margin: 0, color: '#0f172a', fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <ShieldAlert size={18} color={selectedGateReport.status === 'PASSED' ? '#10b981' : '#ef4444'} />
                     CI/CD Gate Evaluation Report: {selectedGateReport.pr_number}
                   </h3>
@@ -1736,9 +1736,9 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                   padding: '0.75rem 1rem',
                   borderRadius: '6px',
                   marginBottom: '1rem',
-                  background: selectedGateReport.status === 'PASSED' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                  border: `1px solid ${selectedGateReport.status === 'PASSED' ? '#10b981' : '#ef4444'}`,
-                  color: '#ffffff',
+                  background: selectedGateReport.status === 'PASSED' ? 'rgba(5, 150, 105, 0.135)' : 'rgba(220, 38, 38, 0.135)',
+                  border: `1px solid ${selectedGateReport.status === 'PASSED' ? 'rgba(5, 150, 105, 0.4)' : 'rgba(220, 38, 38, 0.4)'}`,
+                  color: '#0f172a',
                   fontWeight: 600,
                   fontSize: '0.88rem'
                 }}>
@@ -1746,13 +1746,13 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                 </div>
 
                 <pre style={{
-                  background: '#030712',
+                  background: '#ffffff',
                   padding: '1.25rem',
                   borderRadius: '8px',
-                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  border: '1px solid #e2e8f0',
                   fontSize: '0.82rem',
                   fontFamily: 'monospace',
-                  color: '#f1f5f9',
+                  color: '#0f172a',
                   whiteSpace: 'pre-wrap',
                   lineHeight: 1.6
                 }}>

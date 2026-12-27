@@ -113,30 +113,30 @@ class PortalErrorBoundary extends React.Component<{ children: React.ReactNode },
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#090d16',
-          color: '#ffffff',
+          background: '#ffffff',
+          color: '#0f172a',
           padding: '2rem',
           fontFamily: 'system-ui, sans-serif'
         }}>
           <div style={{
             maxWidth: '540px',
-            background: 'rgba(255, 255, 255, 0.04)',
-            border: '1px solid rgba(239, 68, 68, 0.4)',
+            background: 'rgba(15, 23, 42, 0.024)',
+            border: '1px solid rgba(220, 38, 38, 0.4)',
             borderRadius: '12px',
             padding: '2rem',
             textAlign: 'center'
           }}>
-            <h2 style={{ color: '#ef4444', margin: '0 0 1rem 0', fontSize: '1.4rem' }}>Portal Render Notice</h2>
-            <p style={{ color: '#94a3b8', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
+            <h2 style={{ color: '#dc2626', margin: '0 0 1rem 0', fontSize: '1.4rem' }}>Portal Render Notice</h2>
+            <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
               The portal encountered an issue rendering this view. Your configuration and data are completely secure.
             </p>
             <div style={{
-              background: 'rgba(0,0,0,0.5)',
+              background: 'rgba(15, 23, 42, 0.04)',
               padding: '0.75rem',
               borderRadius: '6px',
               fontFamily: 'monospace',
               fontSize: '0.75rem',
-              color: '#f87171',
+              color: '#dc2626',
               marginBottom: '1.5rem',
               textAlign: 'left',
               wordBreak: 'break-all'
@@ -150,10 +150,10 @@ class PortalErrorBoundary extends React.Component<{ children: React.ReactNode },
                 window.location.reload();
               }}
               style={{
-                background: '#00f2fe',
+                background: '#0284c7',
                 border: 'none',
                 borderRadius: '6px',
-                color: '#000',
+                color: '#0f172a',
                 padding: '0.6rem 1.25rem',
                 fontWeight: 700,
                 cursor: 'pointer'
@@ -1403,15 +1403,15 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
   const displayRole = isSuperAdmin ? 'Super Admin' : (currentUserRole || 'Security Operator');
 
   return (
-    <div style={{ display: 'flex', width: '100vw', height: '100vh', overflow: 'hidden', background: 'var(--bg-dark, #07090E)', color: 'var(--text-primary, #E2E8F0)' }}>
+    <div className="ql-light" style={{ display: 'flex', width: '100vw', height: '100vh', overflow: 'hidden', background: 'var(--bg-dark, #f4f6fb)', color: 'var(--text-primary, #0f172a)' }}>
       {/* LEFT SIDEBAR NAVIGATION (Matching quarkshield.service) */}
       <aside style={{
         width: '260px',
         minWidth: '260px',
         maxWidth: '260px',
         height: '100vh',
-        backgroundColor: '#07090e',
-        borderRight: '1px solid rgba(255, 255, 255, 0.08)',
+        backgroundColor: '#ffffff',
+        borderRight: '1px solid #e2e8f0',
         display: 'flex',
         flexDirection: 'column',
         padding: '1.25rem 0.9rem',
@@ -1421,12 +1421,12 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
         flexShrink: 0
       }}>
         {/* Brand Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.2rem 0.4rem 1.1rem 0.4rem', borderBottom: '1px solid rgba(255, 255, 255, 0.06)', marginBottom: '0.65rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.2rem 0.4rem 1.1rem 0.4rem', borderBottom: '1px solid #e2e8f0', marginBottom: '0.65rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <img 
-              src="/quarkshield-logo.png" 
-              alt="QuarkShield" 
-              style={{ height: '28px', width: 'auto', objectFit: 'contain', display: 'block', filter: 'drop-shadow(0 0 10px rgba(0, 242, 254, 0.35))' }} 
+            <img
+              src="/quarkshield-logo-full.png"
+              alt="Quarkshield — From cryptographic blindspots to a quantum-safe roadmap"
+              style={{ width: '218px', height: 'auto', maxWidth: '100%', objectFit: 'contain', display: 'block' }}
             />
           </div>
         </div>
@@ -1442,8 +1442,8 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
               gap: '0.7rem',
               padding: '0.6rem 0.75rem',
               borderRadius: '6px',
-              background: activeTab === 'dashboard' ? 'rgba(0, 242, 254, 0.12)' : 'transparent',
-              border: activeTab === 'dashboard' ? '1px solid rgba(0, 242, 254, 0.3)' : '1px solid transparent',
+              background: activeTab === 'dashboard' ? 'rgba(2, 132, 199, 0.108)' : 'transparent',
+              border: activeTab === 'dashboard' ? '1px solid rgba(2, 132, 199, 0.3)' : '1px solid transparent',
               color: activeTab === 'dashboard' ? 'var(--accent-cyan)' : 'var(--text-secondary)',
               fontSize: '0.85rem',
               fontWeight: activeTab === 'dashboard' ? 600 : 500,
@@ -1471,8 +1471,8 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
               gap: '0.7rem',
               padding: '0.6rem 0.75rem',
               borderRadius: '6px',
-              background: (activeTab === 'cbom' && cbomViewMode !== 'sbom') ? 'rgba(0, 242, 254, 0.12)' : 'transparent',
-              border: (activeTab === 'cbom' && cbomViewMode !== 'sbom') ? '1px solid rgba(0, 242, 254, 0.3)' : '1px solid transparent',
+              background: (activeTab === 'cbom' && cbomViewMode !== 'sbom') ? 'rgba(2, 132, 199, 0.108)' : 'transparent',
+              border: (activeTab === 'cbom' && cbomViewMode !== 'sbom') ? '1px solid rgba(2, 132, 199, 0.3)' : '1px solid transparent',
               color: (activeTab === 'cbom' && cbomViewMode !== 'sbom') ? 'var(--accent-cyan)' : 'var(--text-secondary)',
               fontSize: '0.85rem',
               fontWeight: (activeTab === 'cbom' && cbomViewMode !== 'sbom') ? 600 : 500,
@@ -1500,8 +1500,8 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
               gap: '0.7rem',
               padding: '0.6rem 0.75rem',
               borderRadius: '6px',
-              background: (activeTab === 'sbom' || (activeTab === 'cbom' && cbomViewMode === 'sbom')) ? 'rgba(0, 242, 254, 0.12)' : 'transparent',
-              border: (activeTab === 'sbom' || (activeTab === 'cbom' && cbomViewMode === 'sbom')) ? '1px solid rgba(0, 242, 254, 0.3)' : '1px solid transparent',
+              background: (activeTab === 'sbom' || (activeTab === 'cbom' && cbomViewMode === 'sbom')) ? 'rgba(2, 132, 199, 0.108)' : 'transparent',
+              border: (activeTab === 'sbom' || (activeTab === 'cbom' && cbomViewMode === 'sbom')) ? '1px solid rgba(2, 132, 199, 0.3)' : '1px solid transparent',
               color: (activeTab === 'sbom' || (activeTab === 'cbom' && cbomViewMode === 'sbom')) ? 'var(--accent-cyan)' : 'var(--text-secondary)',
               fontSize: '0.85rem',
               fontWeight: (activeTab === 'sbom' || (activeTab === 'cbom' && cbomViewMode === 'sbom')) ? 600 : 500,
@@ -1518,7 +1518,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                 Software BOM (SBOM)
               </span>
             </div>
-            <span style={{ fontSize: '0.62rem', background: 'rgba(0, 242, 254, 0.15)', color: '#38bdf8', padding: '1px 5px', borderRadius: '4px', fontWeight: 700 }}>
+            <span style={{ fontSize: '0.62rem', background: 'rgba(2, 132, 199, 0.135)', color: '#0284c7', padding: '1px 5px', borderRadius: '4px', fontWeight: 700 }}>
               CycloneDX
             </span>
           </button>
@@ -1532,8 +1532,8 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
               gap: '0.7rem',
               padding: '0.6rem 0.75rem',
               borderRadius: '6px',
-              background: isIntegrationsTab ? 'rgba(0, 242, 254, 0.12)' : 'transparent',
-              border: isIntegrationsTab ? '1px solid rgba(0, 242, 254, 0.3)' : '1px solid transparent',
+              background: isIntegrationsTab ? 'rgba(2, 132, 199, 0.108)' : 'transparent',
+              border: isIntegrationsTab ? '1px solid rgba(2, 132, 199, 0.3)' : '1px solid transparent',
               color: isIntegrationsTab ? 'var(--accent-cyan)' : 'var(--text-secondary)',
               fontSize: '0.85rem',
               fontWeight: isIntegrationsTab ? 600 : 500,
@@ -1558,8 +1558,8 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
               gap: '0.7rem',
               padding: '0.6rem 0.75rem',
               borderRadius: '6px',
-              background: activeTab === 'threat' ? 'rgba(0, 242, 254, 0.12)' : 'transparent',
-              border: activeTab === 'threat' ? '1px solid rgba(0, 242, 254, 0.3)' : '1px solid transparent',
+              background: activeTab === 'threat' ? 'rgba(2, 132, 199, 0.108)' : 'transparent',
+              border: activeTab === 'threat' ? '1px solid rgba(2, 132, 199, 0.3)' : '1px solid transparent',
               color: activeTab === 'threat' ? 'var(--accent-cyan)' : 'var(--text-secondary)',
               fontSize: '0.85rem',
               fontWeight: activeTab === 'threat' ? 600 : 500,
@@ -1589,13 +1589,13 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                   gap: '0.65rem',
                   padding: '0.6rem 0.85rem',
                   borderRadius: '6px',
-                  background: (activeTab === 'admin' && adminInitialSubTab === 'onboarding') ? 'rgba(0, 242, 254, 0.15)' : 'rgba(255, 255, 255, 0.03)',
+                  background: (activeTab === 'admin' && adminInitialSubTab === 'onboarding') ? 'rgba(2, 132, 199, 0.135)' : 'rgba(15, 23, 42, 0.018)',
                   border: (activeTab === 'admin' && adminInitialSubTab === 'onboarding') ? '1px solid var(--accent-cyan)' : '1px solid rgba(255, 255, 255, 0.1)',
-                  color: (activeTab === 'admin' && adminInitialSubTab === 'onboarding') ? '#ffffff' : 'var(--text-primary)',
+                  color: (activeTab === 'admin' && adminInitialSubTab === 'onboarding') ? '#0f172a' : 'var(--text-primary)',
                   fontSize: '0.85rem',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  boxShadow: (activeTab === 'admin' && adminInitialSubTab === 'onboarding') ? '0 0 12px rgba(0, 242, 254, 0.25)' : 'none',
+                  boxShadow: (activeTab === 'admin' && adminInitialSubTab === 'onboarding') ? '0 0 12px rgba(2, 132, 199, 0.055)' : 'none',
                   transition: 'all 0.15s ease',
                   width: '100%',
                   textAlign: 'left'
@@ -1615,13 +1615,13 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                   gap: '0.65rem',
                   padding: '0.6rem 0.85rem',
                   borderRadius: '6px',
-                  background: (activeTab === 'admin' && adminInitialSubTab !== 'onboarding') ? 'rgba(0, 242, 254, 0.15)' : 'rgba(0, 242, 254, 0.04)',
+                  background: (activeTab === 'admin' && adminInitialSubTab !== 'onboarding') ? 'rgba(2, 132, 199, 0.135)' : 'rgba(2, 132, 199, 0.036)',
                   border: (activeTab === 'admin' && adminInitialSubTab !== 'onboarding') ? '1px solid var(--accent-cyan)' : '1px solid rgba(0, 242, 254, 0.35)',
-                  color: (activeTab === 'admin' && adminInitialSubTab !== 'onboarding') ? '#ffffff' : 'var(--accent-cyan)',
+                  color: (activeTab === 'admin' && adminInitialSubTab !== 'onboarding') ? '#0f172a' : 'var(--accent-cyan)',
                   fontSize: '0.85rem',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  boxShadow: (activeTab === 'admin' && adminInitialSubTab !== 'onboarding') ? '0 0 15px rgba(0, 242, 254, 0.25)' : 'none',
+                  boxShadow: (activeTab === 'admin' && adminInitialSubTab !== 'onboarding') ? '0 0 15px rgba(2, 132, 199, 0.055)' : 'none',
                   transition: 'all 0.15s ease',
                   width: '100%'
                 }}
@@ -1637,8 +1637,8 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
           {isSuperAdmin ? (
             /* Internal Super Admin Account Indicator */
             <div style={{
-              background: 'rgba(13, 19, 33, 0.85)',
-              border: '1px solid rgba(0, 242, 254, 0.22)',
+              background: '#ffffff',
+              border: '1px solid rgba(2, 132, 199, 0.22)',
               borderRadius: '8px',
               padding: '0.85rem',
               display: 'flex',
@@ -1650,13 +1650,13 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                   INTERNAL<br />USER
                 </div>
                 <div style={{
-                  border: '1px solid rgba(0, 242, 254, 0.4)',
+                  border: '1px solid rgba(2, 132, 199, 0.4)',
                   borderRadius: '4px',
                   padding: '0.18rem 0.45rem',
                   fontSize: '0.68rem',
                   fontWeight: 700,
                   color: 'var(--accent-cyan)',
-                  background: 'rgba(0, 242, 254, 0.12)',
+                  background: 'rgba(2, 132, 199, 0.108)',
                   letterSpacing: '0.04em',
                   lineHeight: 1.1,
                   textAlign: 'center'
@@ -1666,27 +1666,27 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#ffffff' }}>Fleet Authority</span>
+                <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#0f172a' }}>Fleet Authority</span>
                 <span style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--accent-cyan)' }}>
                   UNLIMITED
                 </span>
               </div>
 
               {/* Progress / Status Bar */}
-              <div style={{ width: '100%', height: '4px', background: 'rgba(255, 255, 255, 0.08)', borderRadius: '2px', overflow: 'hidden' }}>
-                <div style={{ width: '100%', height: '100%', background: 'linear-gradient(90deg, #00f2fe 0%, #3b82f6 100%)', borderRadius: '2px', boxShadow: '0 0 8px rgba(0, 242, 254, 0.6)' }} />
+              <div style={{ width: '100%', height: '4px', background: 'rgba(15, 23, 42, 0.048)', borderRadius: '2px', overflow: 'hidden' }}>
+                <div style={{ width: '100%', height: '100%', background: 'linear-gradient(90deg, #0284c7 0%, #3b82f6 100%)', borderRadius: '2px', boxShadow: '0 0 8px rgba(2, 132, 199, 0.12)' }} />
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--accent-cyan)', display: 'inline-block', boxShadow: '0 0 6px rgba(0, 242, 254, 0.8)' }} />
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--accent-cyan)', display: 'inline-block', boxShadow: '0 0 6px rgba(2, 132, 199, 0.12)' }} />
                 <span>Central Management & Licensing Plane</span>
               </div>
             </div>
           ) : (
             /* Customers and Partners: Subscription Scale Card */
             <div style={{
-              background: 'rgba(13, 19, 33, 0.85)',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
+              background: '#ffffff',
+              border: '1px solid #e2e8f0',
               borderRadius: '8px',
               padding: '0.85rem',
               display: 'flex',
@@ -1698,12 +1698,12 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                   SUBSCRIPTION<br />SCALE
                 </div>
                 <div style={{
-                  border: '1px solid rgba(255, 255, 255, 0.35)',
+                  border: '1px solid #e2e8f0',
                   borderRadius: '4px',
                   padding: '0.18rem 0.45rem',
                   fontSize: '0.68rem',
                   fontWeight: 700,
-                  color: '#ffffff',
+                  color: '#0f172a',
                   letterSpacing: '0.04em',
                   lineHeight: 1.1,
                   textAlign: 'center'
@@ -1713,32 +1713,32 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#ffffff' }}>Scale Monitored</span>
-                <span style={{ fontSize: '0.95rem', fontWeight: 800, color: '#ffffff' }}>
+                <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#0f172a' }}>Scale Monitored</span>
+                <span style={{ fontSize: '0.95rem', fontWeight: 800, color: '#0f172a' }}>
                   {totalMachines} <span style={{ color: 'var(--text-muted)', fontWeight: 400, fontSize: '0.82rem' }}>/</span> {currentAccountType === 'partner' ? '50' : '250'}
                 </span>
               </div>
 
               {/* Progress Bar */}
-              <div style={{ width: '100%', height: '4px', background: 'rgba(255, 255, 255, 0.08)', borderRadius: '2px', overflow: 'hidden' }}>
+              <div style={{ width: '100%', height: '4px', background: 'rgba(15, 23, 42, 0.048)', borderRadius: '2px', overflow: 'hidden' }}>
                 <div style={{
                   width: `${Math.min(100, Math.max(8, Math.round((totalMachines / (currentAccountType === 'partner' ? 50 : 250)) * 100)))}%`,
                   height: '100%',
-                  background: 'linear-gradient(90deg, #00f2fe 0%, #4facfe 100%)',
+                  background: 'linear-gradient(90deg, #0284c7 0%, #4facfe 100%)',
                   borderRadius: '2px',
-                  boxShadow: '0 0 8px rgba(0, 242, 254, 0.6)'
+                  boxShadow: '0 0 8px rgba(2, 132, 199, 0.12)'
                 }} />
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10b981', display: 'inline-block', boxShadow: '0 0 6px rgba(16, 185, 129, 0.8)' }} />
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#059669', display: 'inline-block', boxShadow: '0 0 6px rgba(5, 150, 105, 0.12)' }} />
                 <span>Continuous asset tracking active</span>
               </div>
             </div>
           )}
 
           {/* Separator */}
-          <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.08)' }} />
+          <div style={{ borderTop: '1px solid #e2e8f0' }} />
 
           {/* Bottom User Profile Bar (Customer ID / Customer Name) */}
           <div style={{
@@ -1772,21 +1772,21 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                   width: '32px',
                   height: '32px',
                   borderRadius: '50%',
-                  border: '1.5px solid rgba(255, 255, 255, 0.25)',
+                  border: '1.5px solid #e2e8f0',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  background: 'rgba(255, 255, 255, 0.05)',
+                  background: 'rgba(15, 23, 42, 0.03)',
                   flexShrink: 0
                 }}>
-                  <User size={18} color="#94a3b8" />
+                  <User size={18} color="#64748b" />
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                   <div 
                     style={{ 
                       fontSize: '0.82rem', 
                       fontWeight: 700, 
-                      color: '#ffffff', 
+                      color: '#0f172a', 
                       textOverflow: 'ellipsis', 
                       overflow: 'hidden', 
                       whiteSpace: 'nowrap',
@@ -1840,7 +1840,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                     justifyContent: 'center',
                     transition: 'all 0.15s ease'
                   }}
-                  onMouseEnter={e => (e.currentTarget.style.color = '#f87171')}
+                  onMouseEnter={e => (e.currentTarget.style.color = '#dc2626')}
                   onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-muted)')}
                   title="Log Out of Console"
                 >
@@ -1866,17 +1866,17 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
         <div style={{ maxWidth: '1440px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           {/* Header Banner - shown for scanner/fleet/cbom/tokens/git tabs */}
           {activeTab !== 'admin' && (
-            <header className="glass-panel" style={{ padding: '1.5rem', position: 'relative', overflow: 'hidden', border: '1px solid rgba(0, 242, 254, 0.25)' }}>
-              <div style={{ position: 'absolute', top: '-60px', right: '-40px', width: '260px', height: '260px', background: 'radial-gradient(circle, rgba(0, 242, 254, 0.12) 0%, rgba(0,0,0,0) 70%)', borderRadius: '50%', pointerEvents: 'none' }} />
+            <header className="glass-panel" style={{ padding: '1.5rem', position: 'relative', overflow: 'hidden', border: '1px solid rgba(2, 132, 199, 0.25)' }}>
+              <div style={{ position: 'absolute', top: '-60px', right: '-40px', width: '260px', height: '260px', background: 'radial-gradient(circle, rgba(2, 132, 199, 0.108) 0%, transparent 70%)', borderRadius: '50%', pointerEvents: 'none' }} />
               
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', position: 'relative', zIndex: 1 }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', marginBottom: '0.45rem' }}>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.2rem 0.65rem', borderRadius: '20px', background: 'rgba(0, 242, 254, 0.12)', border: '1px solid rgba(0, 242, 254, 0.3)', color: 'var(--accent-cyan)', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.2rem 0.65rem', borderRadius: '20px', background: 'rgba(2, 132, 199, 0.108)', border: '1px solid rgba(2, 132, 199, 0.3)', color: 'var(--accent-cyan)', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                       <Sparkles size={12} /> Super Admin Central Control Plane
                     </div>
                   </div>
-                  <h1 style={{ fontSize: '1.65rem', fontWeight: 800, margin: '0 0 0.25rem 0', display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#ffffff' }}>
+                  <h1 style={{ fontSize: '1.65rem', fontWeight: 800, margin: '0 0 0.25rem 0', display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#0f172a' }}>
                     <Shield size={24} color="var(--accent-cyan)" /> Super Admin
                   </h1>
                   <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.88rem', maxWidth: '850px', lineHeight: 1.4 }}>
@@ -1898,7 +1898,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                   <span>TOTAL ENROLLED ENDPOINTS</span>
                   <Laptop size={18} color="var(--accent-cyan)" />
                 </div>
-                <div style={{ fontSize: '2rem', fontWeight: 800, color: '#ffffff' }}>{totalMachines}</div>
+                <div style={{ fontSize: '2rem', fontWeight: 800, color: '#0f172a' }}>{totalMachines}</div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                   <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--status-secure)' }} />
                   <span>{onlineMachines} active online in last 24h</span>
@@ -1910,7 +1910,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                   <span>FLEET QUANTUM RISK SCORE</span>
                   <ShieldAlert size={18} color={avgRiskScore > 60 ? 'var(--status-vulnerable)' : 'var(--accent-cyan)'} />
                 </div>
-                <div style={{ fontSize: '2rem', fontWeight: 800, color: avgRiskScore > 60 ? 'var(--status-vulnerable)' : '#ffffff' }}>
+                <div style={{ fontSize: '2rem', fontWeight: 800, color: avgRiskScore > 60 ? 'var(--status-vulnerable)' : '#0f172a' }}>
                   {avgRiskScore} <span style={{ fontSize: '1rem', fontWeight: 500, color: 'var(--text-muted)' }}>/ 100</span>
                 </div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
@@ -1923,7 +1923,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                   <span>DISCOVERED CRYPTO SECRETS</span>
                   <Lock size={18} color="var(--accent-cyan)" />
                 </div>
-                <div style={{ fontSize: '2rem', fontWeight: 800, color: '#ffffff' }}>{totalDiscoveredAssets}</div>
+                <div style={{ fontSize: '2rem', fontWeight: 800, color: '#0f172a' }}>{totalDiscoveredAssets}</div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
                   Keys, X.509 certs, JKS, and tunnel configs
                 </div>
@@ -1945,7 +1945,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
             <div className="glass-panel" style={{ padding: '1.5rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
                 <div>
-                  <h3 style={{ margin: '0 0 0.25rem 0', fontSize: '1.15rem', fontWeight: 700, color: '#ffffff', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <h3 style={{ margin: '0 0 0.25rem 0', fontSize: '1.15rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <Server size={18} color="var(--accent-cyan)" /> Enrolled Machine Directory
                   </h3>
                   <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
@@ -1965,10 +1965,10 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                       style={{
                         width: '100%',
                         padding: '0.45rem 0.75rem 0.45rem 2rem',
-                        background: 'rgba(0,0,0,0.3)',
-                        border: '1px solid rgba(255,255,255,0.1)',
+                        background: 'rgba(15, 23, 42, 0.024)',
+                        border: '1px solid #e2e8f0',
                         borderRadius: '6px',
-                        color: '#ffffff',
+                        color: '#0f172a',
                         fontSize: '0.82rem'
                       }}
                     />
@@ -2018,8 +2018,8 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                       <div 
                         key={group.tenantName}
                         style={{
-                          background: 'rgba(255, 255, 255, 0.02)',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
+                          background: 'transparent',
+                          border: '1px solid #e2e8f0',
                           borderRadius: '8px',
                           overflow: 'hidden',
                           transition: 'all 0.2s ease'
@@ -2034,8 +2034,8 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                             alignItems: 'center',
                             padding: '0.85rem 1.15rem',
                             cursor: 'pointer',
-                            background: expanded ? 'rgba(0, 242, 254, 0.05)' : 'rgba(255, 255, 255, 0.01)',
-                            borderBottom: expanded ? '1px solid rgba(255, 255, 255, 0.08)' : 'none',
+                            background: expanded ? 'rgba(2, 132, 199, 0.045)' : 'transparent',
+                            borderBottom: expanded ? '1px solid #e2e8f0' : 'none',
                             userSelect: 'none'
                           }}
                         >
@@ -2046,7 +2046,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
 
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
                               <Building size={16} color="var(--accent-cyan)" />
-                              <span style={{ fontWeight: 700, fontSize: '0.96rem', color: '#ffffff' }}>
+                              <span style={{ fontWeight: 700, fontSize: '0.96rem', color: '#0f172a' }}>
                                 {group.tenantName}
                               </span>
                             </div>
@@ -2075,10 +2075,10 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                               fontFamily: 'monospace',
                               fontSize: '0.72rem',
                               color: 'var(--text-muted)',
-                              background: 'rgba(0,0,0,0.3)',
+                              background: 'rgba(15, 23, 42, 0.024)',
                               padding: '0.15rem 0.45rem',
                               borderRadius: '4px',
-                              border: '1px solid rgba(255,255,255,0.06)'
+                              border: '1px solid #e2e8f0'
                             }} title={`Master Cryptographic License: ${group.licenseKey}`}>
                               License: {group.licenseKey.length > 28 ? `${group.licenseKey.slice(0, 28)}...` : group.licenseKey}
                             </span>
@@ -2095,7 +2095,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                             </span>
 
                             <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#10b981', display: 'inline-block' }} />
+                              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#059669', display: 'inline-block' }} />
                               {group.onlineCount} Online
                             </span>
                           </div>
@@ -2120,7 +2120,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                                 {group.machines.map(m => (
                                   <tr key={m.id}>
                                     <td>
-                                      <div style={{ fontWeight: 600, color: '#ffffff', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                      <div style={{ fontWeight: 600, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                                         <span style={{ 
                                           width: '8px', 
                                           height: '8px', 
@@ -2138,7 +2138,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                                       <span style={{ 
                                         padding: '0.2rem 0.5rem', 
                                         borderRadius: '4px', 
-                                        background: 'rgba(255,255,255,0.06)', 
+                                        background: 'rgba(15, 23, 42, 0.036)', 
                                         fontSize: '0.74rem',
                                         fontWeight: 600,
                                         textTransform: 'uppercase'
@@ -2186,7 +2186,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                                         <button
                                           onClick={() => setInoculationScriptModal(m)}
                                           className="btn-secondary"
-                                          style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', borderColor: 'rgba(0, 242, 254, 0.4)', color: 'var(--accent-cyan)' }}
+                                          style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', borderColor: 'rgba(2, 132, 199, 0.4)', color: 'var(--accent-cyan)' }}
                                           title="Script to enable hybrid post-quantum key exchange for SSH"
                                         >
                                           <Sparkles size={13} /> SSH Hardening
@@ -2221,7 +2221,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
             <div className="glass-panel" style={{ padding: '1.25rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
                 <div>
-                  <h4 style={{ margin: '0 0 0.2rem 0', fontSize: '1.05rem', fontWeight: 700, color: '#ffffff', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <h4 style={{ margin: '0 0 0.2rem 0', fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <Building size={16} color="var(--accent-cyan)" /> Tenant / Partner (MSP) View
                   </h4>
                   <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
@@ -2237,9 +2237,9 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                     fontWeight: 600, 
                     padding: '0.2rem 0.6rem', 
                     borderRadius: '4px',
-                    background: selectedTenantFilter === 'all' ? 'rgba(0, 242, 254, 0.1)' : (selectedTenantOption?.isMSP ? 'rgba(168, 85, 247, 0.15)' : 'rgba(0, 242, 254, 0.15)'),
-                    border: selectedTenantFilter === 'all' ? '1px solid rgba(0, 242, 254, 0.3)' : (selectedTenantOption?.isMSP ? '1px solid rgba(168, 85, 247, 0.4)' : '1px solid rgba(0, 242, 254, 0.4)'),
-                    color: selectedTenantFilter === 'all' ? 'var(--accent-cyan)' : (selectedTenantOption?.isMSP ? '#c084fc' : '#38bdf8'),
+                    background: selectedTenantFilter === 'all' ? 'rgba(2, 132, 199, 0.09)' : (selectedTenantOption?.isMSP ? 'rgba(124, 58, 237, 0.135)' : 'rgba(0, 242, 254, 0.15)'),
+                    border: selectedTenantFilter === 'all' ? '1px solid rgba(2, 132, 199, 0.3)' : (selectedTenantOption?.isMSP ? '1px solid rgba(168, 85, 247, 0.4)' : '1px solid rgba(0, 242, 254, 0.4)'),
+                    color: selectedTenantFilter === 'all' ? 'var(--accent-cyan)' : (selectedTenantOption?.isMSP ? '#7c3aed' : '#0284c7'),
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.35rem'
@@ -2255,7 +2255,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                           <span style={{ opacity: 0.75, fontSize: '0.72rem' }}>({selectedTenantOption.customerId})</span>
                         )}
                         {selectedTenantOption?.isMSP && (
-                          <span style={{ fontSize: '0.65rem', background: 'rgba(168, 85, 247, 0.3)', padding: '0.05rem 0.3rem', borderRadius: '3px', color: '#e9d5ff' }}>MSP</span>
+                          <span style={{ fontSize: '0.65rem', background: 'rgba(124, 58, 237, 0.16)', padding: '0.05rem 0.3rem', borderRadius: '3px', color: '#0f172a' }}>MSP</span>
                         )}
                       </>
                     )}
@@ -2293,23 +2293,23 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     padding: '0.65rem 1rem',
-                    background: 'rgba(13, 21, 39, 0.85)',
-                    border: isTenantDropdownOpen ? '1px solid var(--accent-cyan)' : '1px solid rgba(255, 255, 255, 0.15)',
+                    background: '#ffffff',
+                    border: isTenantDropdownOpen ? '1px solid var(--accent-cyan)' : '1px solid #e2e8f0',
                     borderRadius: '8px',
-                    color: '#ffffff',
+                    color: '#0f172a',
                     cursor: 'pointer',
-                    boxShadow: isTenantDropdownOpen ? '0 0 12px rgba(0, 242, 254, 0.25)' : 'none',
+                    boxShadow: isTenantDropdownOpen ? '0 0 12px rgba(2, 132, 199, 0.055)' : 'none',
                     transition: 'all 0.15s ease'
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', overflow: 'hidden' }}>
                     {selectedTenantFilter === 'all' ? (
                       <>
-                        <div style={{ width: '26px', height: '26px', borderRadius: '6px', background: 'rgba(0, 242, 254, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <div style={{ width: '26px', height: '26px', borderRadius: '6px', background: 'rgba(2, 132, 199, 0.135)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                           <Globe size={15} color="var(--accent-cyan)" />
                         </div>
                         <div style={{ textAlign: 'left' }}>
-                          <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#ffffff' }}>
+                          <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#0f172a' }}>
                             🌐 Global Fleet (All Tenants)
                           </div>
                           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
@@ -2323,7 +2323,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                           width: '26px', 
                           height: '26px', 
                           borderRadius: '6px', 
-                          background: selectedTenantOption?.isMSP ? 'rgba(168, 85, 247, 0.2)' : 'rgba(0, 242, 254, 0.15)', 
+                          background: selectedTenantOption?.isMSP ? 'rgba(124, 58, 237, 0.16)' : 'rgba(2, 132, 199, 0.135)', 
                           display: 'flex', 
                           alignItems: 'center', 
                           justifyContent: 'center' 
@@ -2331,7 +2331,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                           <Building size={15} color={selectedTenantOption?.isMSP ? '#c084fc' : 'var(--accent-cyan)'} />
                         </div>
                         <div style={{ textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#ffffff', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                          <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                             <span>{selectedTenantOption?.displayName || selectedTenantFilter}</span>
                             {selectedTenantOption?.customerId && (
                               <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
@@ -2339,7 +2339,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                               </span>
                             )}
                             {selectedTenantOption?.isMSP && (
-                              <span style={{ fontSize: '0.65rem', background: 'rgba(168, 85, 247, 0.25)', color: '#c084fc', padding: '0.05rem 0.35rem', borderRadius: '3px' }}>
+                              <span style={{ fontSize: '0.65rem', background: 'rgba(124, 58, 237, 0.16)', color: '#7c3aed', padding: '0.05rem 0.35rem', borderRadius: '3px' }}>
                                 MSP Partner
                               </span>
                             )}
@@ -2365,15 +2365,15 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                     left: 0,
                     right: 0,
                     zIndex: 1000,
-                    background: '#0a101f',
-                    border: '1px solid rgba(0, 242, 254, 0.35)',
+                    background: '#ffffff',
+                    border: '1px solid rgba(2, 132, 199, 0.35)',
                     borderRadius: '8px',
-                    boxShadow: '0 16px 40px rgba(0, 0, 0, 0.75), 0 0 16px rgba(0, 242, 254, 0.15)',
+                    boxShadow: '0 16px 40px rgba(15, 23, 42, 0.12), 0 0 16px rgba(2, 132, 199, 0.033)',
                     overflow: 'hidden',
                     backdropFilter: 'blur(16px)'
                   }}>
                     {/* Search Input Bar inside Popover */}
-                    <div style={{ padding: '0.65rem 0.75rem', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', background: 'rgba(0, 0, 0, 0.3)' }}>
+                    <div style={{ padding: '0.65rem 0.75rem', borderBottom: '1px solid #e2e8f0', background: 'rgba(15, 23, 42, 0.024)' }}>
                       <div style={{ position: 'relative' }}>
                         <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--accent-cyan)' }} />
                         <input
@@ -2385,10 +2385,10 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                           style={{
                             width: '100%',
                             padding: '0.45rem 2rem 0.45rem 2rem',
-                            background: 'rgba(255, 255, 255, 0.06)',
-                            border: '1px solid rgba(255, 255, 255, 0.12)',
+                            background: 'rgba(15, 23, 42, 0.036)',
+                            border: '1px solid #e2e8f0',
                             borderRadius: '6px',
-                            color: '#ffffff',
+                            color: '#0f172a',
                             fontSize: '0.82rem',
                             outline: 'none'
                           }}
@@ -2435,10 +2435,10 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                           alignItems: 'center',
                           justifyContent: 'space-between',
                           padding: '0.65rem 0.85rem',
-                          background: selectedTenantFilter === 'all' ? 'rgba(0, 242, 254, 0.15)' : 'transparent',
+                          background: selectedTenantFilter === 'all' ? 'rgba(2, 132, 199, 0.135)' : 'transparent',
                           border: 'none',
-                          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-                          color: selectedTenantFilter === 'all' ? '#ffffff' : 'var(--text-secondary)',
+                          borderBottom: '1px solid #e2e8f0',
+                          color: selectedTenantFilter === 'all' ? '#0f172a' : 'var(--text-secondary)',
                           cursor: 'pointer',
                           textAlign: 'left',
                           transition: 'background 0.12s ease'
@@ -2449,7 +2449,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
                           <Globe size={14} color="var(--accent-cyan)" />
                           <div>
-                            <span style={{ fontSize: '0.84rem', fontWeight: 600, color: '#ffffff' }}>
+                            <span style={{ fontSize: '0.84rem', fontWeight: 600, color: '#0f172a' }}>
                               🌐 Global Fleet (All Tenants)
                             </span>
                             <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginLeft: '0.5rem' }}>
@@ -2458,7 +2458,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                           </div>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          <span style={{ fontSize: '0.72rem', background: 'rgba(255,255,255,0.06)', padding: '0.1rem 0.45rem', borderRadius: '4px', color: 'var(--text-muted)' }}>
+                          <span style={{ fontSize: '0.72rem', background: 'rgba(15, 23, 42, 0.036)', padding: '0.1rem 0.45rem', borderRadius: '4px', color: 'var(--text-muted)' }}>
                             {totalMachines} devices
                           </span>
                           {selectedTenantFilter === 'all' && <Check size={14} color="var(--accent-cyan)" />}
@@ -2476,18 +2476,18 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                         style={{
                           width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                           padding: '0.65rem 0.85rem',
-                          background: selectedTenantFilter === 'quarkshield.ai' ? 'rgba(168, 85, 247, 0.2)' : 'transparent',
-                          border: 'none', borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-                          color: selectedTenantFilter === 'quarkshield.ai' ? '#ffffff' : 'var(--text-secondary)',
+                          background: selectedTenantFilter === 'quarkshield.ai' ? 'rgba(124, 58, 237, 0.16)' : 'transparent',
+                          border: 'none', borderBottom: '1px solid #e2e8f0',
+                          color: selectedTenantFilter === 'quarkshield.ai' ? '#0f172a' : 'var(--text-secondary)',
                           cursor: 'pointer', textAlign: 'left', transition: 'background 0.12s ease'
                         }}
                         onMouseEnter={e => { if (selectedTenantFilter !== 'quarkshield.ai') e.currentTarget.style.background = 'rgba(255,255,255,0.04)'; }}
                         onMouseLeave={e => { if (selectedTenantFilter !== 'quarkshield.ai') e.currentTarget.style.background = 'transparent'; }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-                          <ShieldCheck size={14} color="#c084fc" />
+                          <ShieldCheck size={14} color="#7c3aed" />
                           <div>
-                            <span style={{ fontSize: '0.84rem', fontWeight: 600, color: '#ffffff' }}>
+                            <span style={{ fontSize: '0.84rem', fontWeight: 600, color: '#0f172a' }}>
                               🛡️ Platform SBOM (quarkshield.ai)
                             </span>
                             <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginLeft: '0.5rem' }}>
@@ -2495,7 +2495,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                             </span>
                           </div>
                         </div>
-                        {selectedTenantFilter === 'quarkshield.ai' && <Check size={14} color="#c084fc" />}
+                        {selectedTenantFilter === 'quarkshield.ai' && <Check size={14} color="#7c3aed" />}
                       </button>
 
                       {/* Alphabetical List of Tenants / Partners */}
@@ -2522,11 +2522,11 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                                 justifyContent: 'space-between',
                                 padding: '0.6rem 0.85rem',
                                 background: isSelected 
-                                  ? (tenant.isMSP ? 'rgba(168, 85, 247, 0.2)' : 'rgba(0, 242, 254, 0.15)') 
+                                  ? (tenant.isMSP ? 'rgba(124, 58, 237, 0.16)' : 'rgba(2, 132, 199, 0.135)') 
                                   : 'transparent',
                                 border: 'none',
-                                borderBottom: '1px solid rgba(255, 255, 255, 0.04)',
-                                color: isSelected ? '#ffffff' : 'var(--text-secondary)',
+                                borderBottom: '1px solid #e2e8f0',
+                                color: isSelected ? '#0f172a' : 'var(--text-secondary)',
                                 cursor: 'pointer',
                                 textAlign: 'left',
                                 transition: 'background 0.12s ease'
@@ -2537,7 +2537,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                               <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', overflow: 'hidden' }}>
                                 <Building size={14} color={tenant.isMSP ? '#c084fc' : 'var(--accent-cyan)'} />
                                 <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  <span style={{ fontSize: '0.84rem', fontWeight: isSelected ? 700 : 500, color: isSelected ? '#ffffff' : '#e2e8f0' }}>
+                                  <span style={{ fontSize: '0.84rem', fontWeight: isSelected ? 700 : 500, color: isSelected ? '#0f172a' : '#0f172a' }}>
                                     {tenant.displayName}
                                   </span>
                                   {tenant.customerId && (
@@ -2546,11 +2546,11 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                                     </span>
                                   )}
                                   {tenant.isMSP ? (
-                                    <span style={{ marginLeft: '0.45rem', fontSize: '0.65rem', background: 'rgba(168, 85, 247, 0.25)', color: '#c084fc', padding: '0.05rem 0.35rem', borderRadius: '3px' }}>
+                                    <span style={{ marginLeft: '0.45rem', fontSize: '0.65rem', background: 'rgba(124, 58, 237, 0.16)', color: '#7c3aed', padding: '0.05rem 0.35rem', borderRadius: '3px' }}>
                                       MSP Partner
                                     </span>
                                   ) : (
-                                    <span style={{ marginLeft: '0.45rem', fontSize: '0.65rem', background: 'rgba(0, 242, 254, 0.12)', color: 'var(--accent-cyan)', padding: '0.05rem 0.35rem', borderRadius: '3px' }}>
+                                    <span style={{ marginLeft: '0.45rem', fontSize: '0.65rem', background: 'rgba(2, 132, 199, 0.108)', color: 'var(--accent-cyan)', padding: '0.05rem 0.35rem', borderRadius: '3px' }}>
                                       Corporate
                                     </span>
                                   )}
@@ -2560,7 +2560,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
                                 <span style={{ 
                                   fontSize: '0.72rem', 
-                                  background: tenant.machineCount > 0 ? 'rgba(0, 242, 254, 0.1)' : 'rgba(255,255,255,0.04)', 
+                                  background: tenant.machineCount > 0 ? 'rgba(2, 132, 199, 0.09)' : 'rgba(15, 23, 42, 0.024)', 
                                   color: tenant.machineCount > 0 ? 'var(--accent-cyan)' : 'var(--text-muted)',
                                   padding: '0.1rem 0.45rem', 
                                   borderRadius: '4px' 
@@ -2584,8 +2584,8 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                   marginTop: '1rem',
                   padding: '0.85rem 1rem',
                   borderRadius: '6px',
-                  background: selectedTenantOption?.isMSP ? 'rgba(168, 85, 247, 0.05)' : 'rgba(0, 242, 254, 0.04)',
-                  border: selectedTenantOption?.isMSP ? '1px solid rgba(168, 85, 247, 0.3)' : '1px solid rgba(0, 242, 254, 0.25)',
+                  background: selectedTenantOption?.isMSP ? 'rgba(124, 58, 237, 0.045)' : 'rgba(2, 132, 199, 0.036)',
+                  border: selectedTenantOption?.isMSP ? '1px solid rgba(124, 58, 237, 0.3)' : '1px solid rgba(2, 132, 199, 0.25)',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
@@ -2597,8 +2597,8 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                       width: '36px',
                       height: '36px',
                       borderRadius: '6px',
-                      background: selectedTenantOption?.isMSP ? 'rgba(168, 85, 247, 0.18)' : 'rgba(0, 242, 254, 0.15)',
-                      border: selectedTenantOption?.isMSP ? '1px solid rgba(168, 85, 247, 0.4)' : '1px solid rgba(0, 242, 254, 0.4)',
+                      background: selectedTenantOption?.isMSP ? 'rgba(124, 58, 237, 0.16)' : 'rgba(2, 132, 199, 0.135)',
+                      border: selectedTenantOption?.isMSP ? '1px solid rgba(124, 58, 237, 0.4)' : '1px solid rgba(2, 132, 199, 0.4)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center'
@@ -2606,7 +2606,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                       <Building size={18} color={selectedTenantOption?.isMSP ? '#c084fc' : 'var(--accent-cyan)'} />
                     </div>
                     <div>
-                      <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#ffffff', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                         <span>{selectedTenantOption?.displayName || selectedTenantFilter}</span>
                         {selectedTenantOption?.customerId && (
                           <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
@@ -2614,11 +2614,11 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                           </span>
                         )}
                         {selectedTenantOption?.isMSP ? (
-                          <span style={{ fontSize: '0.65rem', background: 'rgba(168, 85, 247, 0.25)', color: '#c084fc', padding: '0.05rem 0.35rem', borderRadius: '3px' }}>
+                          <span style={{ fontSize: '0.65rem', background: 'rgba(124, 58, 237, 0.16)', color: '#7c3aed', padding: '0.05rem 0.35rem', borderRadius: '3px' }}>
                             MSP Partner
                           </span>
                         ) : (
-                          <span style={{ fontSize: '0.65rem', background: 'rgba(0, 242, 254, 0.15)', color: 'var(--accent-cyan)', padding: '0.05rem 0.35rem', borderRadius: '3px' }}>
+                          <span style={{ fontSize: '0.65rem', background: 'rgba(2, 132, 199, 0.135)', color: 'var(--accent-cyan)', padding: '0.05rem 0.35rem', borderRadius: '3px' }}>
                             Corporate Tenant
                           </span>
                         )}
@@ -2652,15 +2652,15 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                     <button
                       onClick={() => downloadCBOMJson(true)}
                       className="btn-secondary"
-                      style={{ padding: '0.4rem 0.75rem', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '0.35rem', borderColor: '#c084fc', color: '#c084fc', background: 'rgba(168, 85, 247, 0.15)' }}
+                      style={{ padding: '0.4rem 0.75rem', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '0.35rem', borderColor: 'rgba(124, 58, 237, 0.4)', color: '#7c3aed', background: 'rgba(124, 58, 237, 0.135)' }}
                       title="Download CycloneDX 1.6 with CDXA attestation declarations (not digitally signed)"
                     >
-                      <ShieldCheck size={14} color="#c084fc" /> Export Attested (CDXA)
+                      <ShieldCheck size={14} color="#7c3aed" /> Export Attested (CDXA)
                     </button>
                     <button
                       onClick={() => setShowRoadmapModal(true)}
                       className="btn-secondary"
-                      style={{ padding: '0.4rem 0.75rem', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '0.35rem', borderColor: '#34d399', color: '#34d399', background: 'rgba(16, 185, 129, 0.12)' }}
+                      style={{ padding: '0.4rem 0.75rem', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '0.35rem', borderColor: 'rgba(5, 150, 105, 0.4)', color: '#059669', background: 'rgba(5, 150, 105, 0.108)' }}
                       title={selectedTenantFilter === 'all' ? 'View the fleet-wide PQC Executive Roadmap (purpose breakdown + what-breaks size impact)' : `View the PQC Executive Roadmap for ${selectedTenantFilter}`}
                     >
                       <FileText size={14} /> View {selectedTenantFilter === 'all' ? 'Fleet ' : ''}PQC Roadmap
@@ -2668,7 +2668,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                     <button
                       onClick={emailRoadmapReport}
                       className="btn-secondary"
-                      style={{ padding: '0.4rem 0.75rem', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '0.35rem', borderColor: '#a78bfa', color: '#a78bfa', background: 'rgba(139, 92, 246, 0.12)' }}
+                      style={{ padding: '0.4rem 0.75rem', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '0.35rem', borderColor: '#a78bfa', color: '#a78bfa', background: 'rgba(124, 58, 237, 0.108)' }}
                       title="Email the PQC Roadmap report to stakeholders"
                     >
                       <FileText size={14} /> Email Roadmap
@@ -2684,7 +2684,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
               {/* Filter Bar */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
                 <div>
-                  <h3 style={{ margin: '0 0 0.25rem 0', fontSize: '1.15rem', fontWeight: 700, color: '#ffffff', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <h3 style={{ margin: '0 0 0.25rem 0', fontSize: '1.15rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     {(activeTab === 'sbom' || cbomViewMode === 'sbom') ? (
                       <>
                         <Package size={18} color="var(--accent-cyan)" /> Software BOM (SBOM) — CycloneDX 1.6
@@ -2704,7 +2704,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                 </div>
 
                 {/* View Toggle (Table vs SBOM vs JSON) */}
-                <div style={{ display: 'flex', gap: '0.5rem', background: 'rgba(0,0,0,0.25)', padding: '0.2rem', borderRadius: '6px' }}>
+                <div style={{ display: 'flex', gap: '0.5rem', background: 'rgba(15, 23, 42, 0.02)', padding: '0.2rem', borderRadius: '6px' }}>
                   <button
                     onClick={() => {
                       setActiveTab('cbom');
@@ -2715,7 +2715,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                       alignItems: 'center',
                       gap: '0.4rem',
                       padding: '0.4rem 0.8rem',
-                      background: (activeTab === 'cbom' && cbomViewMode === 'table') ? 'rgba(0, 242, 254, 0.2)' : 'transparent',
+                      background: (activeTab === 'cbom' && cbomViewMode === 'table') ? 'rgba(2, 132, 199, 0.16)' : 'transparent',
                       border: 'none',
                       borderRadius: '4px',
                       color: (activeTab === 'cbom' && cbomViewMode === 'table') ? 'var(--accent-cyan)' : 'var(--text-muted)',
@@ -2736,7 +2736,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                       alignItems: 'center',
                       gap: '0.4rem',
                       padding: '0.4rem 0.8rem',
-                      background: (activeTab === 'sbom' || cbomViewMode === 'sbom') ? 'rgba(0, 242, 254, 0.2)' : 'transparent',
+                      background: (activeTab === 'sbom' || cbomViewMode === 'sbom') ? 'rgba(2, 132, 199, 0.16)' : 'transparent',
                       border: 'none',
                       borderRadius: '4px',
                       color: (activeTab === 'sbom' || cbomViewMode === 'sbom') ? 'var(--accent-cyan)' : 'var(--text-muted)',
@@ -2757,7 +2757,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                       alignItems: 'center',
                       gap: '0.4rem',
                       padding: '0.4rem 0.8rem',
-                      background: (activeTab === 'cbom' && cbomViewMode === 'json') ? 'rgba(0, 242, 254, 0.2)' : 'transparent',
+                      background: (activeTab === 'cbom' && cbomViewMode === 'json') ? 'rgba(2, 132, 199, 0.16)' : 'transparent',
                       border: 'none',
                       borderRadius: '4px',
                       color: (activeTab === 'cbom' && cbomViewMode === 'json') ? 'var(--accent-cyan)' : 'var(--text-muted)',
@@ -2782,7 +2782,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
               ) : (
                 <>
                   {/* Filters Row */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem', marginBottom: '1.25rem', background: 'rgba(0,0,0,0.2)', padding: '0.75rem', borderRadius: '8px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem', marginBottom: '1.25rem', background: 'rgba(15, 23, 42, 0.016)', padding: '0.75rem', borderRadius: '8px' }}>
                 <div style={{ gridColumn: '1 / -1' }}>
                   <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase', display: 'block', marginBottom: '0.3rem' }}>Search</label>
                   <input
@@ -2790,7 +2790,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
                     placeholder="Search by asset name, algorithm, path, or thumbprint (e.g. digicert, RSA, 3des)…"
-                    style={{ width: '100%', padding: '0.5rem 0.6rem', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '6px', color: '#ffffff', fontSize: '0.84rem' }}
+                    style={{ width: '100%', padding: '0.5rem 0.6rem', background: 'rgba(15, 23, 42, 0.03)', border: '1px solid #e2e8f0', borderRadius: '6px', color: '#0f172a', fontSize: '0.84rem' }}
                   />
                 </div>
                 <div>
@@ -2798,13 +2798,13 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                   <select 
                     value={selectedMachineFilter} 
                     onChange={e => setSelectedMachineFilter(e.target.value)}
-                    style={{ width: '100%', padding: '0.4rem', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '4px', color: '#ffffff', fontSize: '0.8rem' }}
+                    style={{ width: '100%', padding: '0.4rem', background: 'rgba(15, 23, 42, 0.03)', border: '1px solid #e2e8f0', borderRadius: '4px', color: '#0f172a', fontSize: '0.8rem' }}
                   >
-                    <option value="all" style={{ background: '#0F172A' }}>
+                    <option value="all" style={{ background: '#ffffff' }}>
                       {selectedTenantFilter === 'all' ? 'All Endpoints' : `All ${selectedTenantOption?.displayName || selectedTenantFilter} Endpoints`}
                     </option>
                     {cbomScopedMachines.map(m => (
-                      <option key={m.id} value={m.hostname} style={{ background: '#0F172A' }}>{m.hostname}</option>
+                      <option key={m.id} value={m.hostname} style={{ background: '#ffffff' }}>{m.hostname}</option>
                     ))}
                   </select>
                 </div>
@@ -2814,12 +2814,12 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                   <select 
                     value={selectedCategoryFilter} 
                     onChange={e => setSelectedCategoryFilter(e.target.value)}
-                    style={{ width: '100%', padding: '0.4rem', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '4px', color: '#ffffff', fontSize: '0.8rem' }}
+                    style={{ width: '100%', padding: '0.4rem', background: 'rgba(15, 23, 42, 0.03)', border: '1px solid #e2e8f0', borderRadius: '4px', color: '#0f172a', fontSize: '0.8rem' }}
                   >
-                    <option value="all" style={{ background: '#0F172A' }}>All Categories</option>
-                    <option value="key" style={{ background: '#0F172A' }}>Keys (SSH, Private)</option>
-                    <option value="certificate" style={{ background: '#0F172A' }}>Certificates (X.509)</option>
-                    <option value="protocol" style={{ background: '#0F172A' }}>Protocols & VPNs</option>
+                    <option value="all" style={{ background: '#ffffff' }}>All Categories</option>
+                    <option value="key" style={{ background: '#ffffff' }}>Keys (SSH, Private)</option>
+                    <option value="certificate" style={{ background: '#ffffff' }}>Certificates (X.509)</option>
+                    <option value="protocol" style={{ background: '#ffffff' }}>Protocols & VPNs</option>
                   </select>
                 </div>
 
@@ -2828,11 +2828,11 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                   <select 
                     value={selectedStatusFilter} 
                     onChange={e => setSelectedStatusFilter(e.target.value)}
-                    style={{ width: '100%', padding: '0.4rem', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '4px', color: '#ffffff', fontSize: '0.8rem' }}
+                    style={{ width: '100%', padding: '0.4rem', background: 'rgba(15, 23, 42, 0.03)', border: '1px solid #e2e8f0', borderRadius: '4px', color: '#0f172a', fontSize: '0.8rem' }}
                   >
-                    <option value="all" style={{ background: '#0F172A' }}>All Statuses</option>
-                    <option value="vulnerable" style={{ background: '#0F172A' }}>Quantum Vulnerable</option>
-                    <option value="secure" style={{ background: '#0F172A' }}>Post-Quantum Secure</option>
+                    <option value="all" style={{ background: '#ffffff' }}>All Statuses</option>
+                    <option value="vulnerable" style={{ background: '#ffffff' }}>Quantum Vulnerable</option>
+                    <option value="secure" style={{ background: '#ffffff' }}>Post-Quantum Secure</option>
                   </select>
                 </div>
 
@@ -2883,7 +2883,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                           return (
                             <tr key={idx}>
                               <td>
-                                <div style={{ fontWeight: 600, color: '#ffffff' }}>{c.name}</div>
+                                <div style={{ fontWeight: 600, color: '#0f172a' }}>{c.name}</div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.74rem', color: 'var(--accent-cyan)', fontFamily: 'monospace', marginTop: '0.2rem', wordBreak: 'break-all' }}>
                                   <span style={{ color: 'var(--text-muted)' }}>📂</span> {compPath(c) || c.path || 'Path unrecorded'}
                                 </div>
@@ -2900,7 +2900,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                                 <span
                                   onClick={() => { const a = cbomAlgo(c); if (a) setSearchQuery(a); }}
                                   title="Filter by this algorithm"
-                                  style={{ fontWeight: 600, color: '#ffffff', cursor: cbomAlgo(c) ? 'pointer' : 'default', textDecoration: cbomAlgo(c) ? 'underline dotted' : 'none' }}>
+                                  style={{ fontWeight: 600, color: '#0f172a', cursor: cbomAlgo(c) ? 'pointer' : 'default', textDecoration: cbomAlgo(c) ? 'underline dotted' : 'none' }}>
                                   {cbomAlgo(c) || '—'}
                                 </span>
                                 {cbomKeyLen(c) && (
@@ -2950,23 +2950,23 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                       alignItems: 'center',
                       marginTop: '1rem',
                       paddingTop: '0.85rem',
-                      borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                      borderTop: '1px solid #e2e8f0',
                       fontSize: '0.8rem',
-                      color: 'var(--text-muted, #94a3b8)',
+                      color: 'var(--text-muted, #64748b)',
                       flexWrap: 'wrap',
                       gap: '0.5rem'
                     }}>
                       <div>
-                        Showing <span style={{ color: '#ffffff', fontWeight: 600 }}>{(cbomPage - 1) * cbomPerPage + 1}</span>–<span style={{ color: '#ffffff', fontWeight: 600 }}>{Math.min(cbomPage * cbomPerPage, filteredCBOMComponents.length)}</span> of <span style={{ color: '#ffffff', fontWeight: 600 }}>{filteredCBOMComponents.length.toLocaleString()}</span> components
+                        Showing <span style={{ color: '#0f172a', fontWeight: 600 }}>{(cbomPage - 1) * cbomPerPage + 1}</span>–<span style={{ color: '#0f172a', fontWeight: 600 }}>{Math.min(cbomPage * cbomPerPage, filteredCBOMComponents.length)}</span> of <span style={{ color: '#0f172a', fontWeight: 600 }}>{filteredCBOMComponents.length.toLocaleString()}</span> components
                       </div>
                       <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
                         <button
                           onClick={() => setCbomPage(p => Math.max(1, p - 1))}
                           disabled={cbomPage === 1}
                           style={{
-                            background: cbomPage === 1 ? 'rgba(255, 255, 255, 0.02)' : 'rgba(255, 255, 255, 0.08)',
-                            border: '1px solid rgba(255, 255, 255, 0.12)',
-                            color: cbomPage === 1 ? '#475569' : '#ffffff',
+                            background: cbomPage === 1 ? 'transparent' : 'rgba(15, 23, 42, 0.048)',
+                            border: '1px solid #e2e8f0',
+                            color: cbomPage === 1 ? '#64748b' : '#0f172a',
                             padding: '0.35rem 0.75rem',
                             borderRadius: '6px',
                             cursor: cbomPage === 1 ? 'not-allowed' : 'pointer',
@@ -2976,16 +2976,16 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                         >
                           Previous
                         </button>
-                        <span style={{ padding: '0 0.5rem', color: '#94a3b8' }}>
-                          Page <strong style={{ color: '#ffffff' }}>{cbomPage}</strong> of <strong style={{ color: '#ffffff' }}>{totalCbomPages}</strong>
+                        <span style={{ padding: '0 0.5rem', color: '#64748b' }}>
+                          Page <strong style={{ color: '#0f172a' }}>{cbomPage}</strong> of <strong style={{ color: '#0f172a' }}>{totalCbomPages}</strong>
                         </span>
                         <button
                           onClick={() => setCbomPage(p => Math.min(totalCbomPages, p + 1))}
                           disabled={cbomPage === totalCbomPages}
                           style={{
-                            background: cbomPage === totalCbomPages ? 'rgba(255, 255, 255, 0.02)' : 'rgba(255, 255, 255, 0.08)',
-                            border: '1px solid rgba(255, 255, 255, 0.12)',
-                            color: cbomPage === totalCbomPages ? '#475569' : '#ffffff',
+                            background: cbomPage === totalCbomPages ? 'transparent' : 'rgba(15, 23, 42, 0.048)',
+                            border: '1px solid #e2e8f0',
+                            color: cbomPage === totalCbomPages ? '#64748b' : '#0f172a',
                             padding: '0.35rem 0.75rem',
                             borderRadius: '6px',
                             cursor: cbomPage === totalCbomPages ? 'not-allowed' : 'pointer',
@@ -3022,18 +3022,18 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                     <button
                       onClick={() => downloadCBOMJson(true)}
                       className="btn-primary"
-                      style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.3rem', background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.4) 0%, rgba(56, 189, 248, 0.4) 100%)', borderColor: '#c084fc', color: '#ffffff' }}
+                      style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.3rem', background: 'linear-gradient(135deg, rgba(124, 58, 237, 0.16) 0%, rgba(2, 132, 199, 0.16) 100%)', borderColor: 'rgba(124, 58, 237, 0.4)', color: '#0f172a' }}
                       title="Download CycloneDX 1.6 with CDXA attestation declarations (not digitally signed)"
                     >
-                      <ShieldCheck size={13} color="#ffffff" /> Download CDXA Attested
+                      <ShieldCheck size={13} color="#0f172a" /> Download CDXA Attested
                     </button>
                   </div>
                   <pre style={{
-                    background: '#0B0F17',
+                    background: '#ffffff',
                     padding: '1.5rem',
                     borderRadius: '8px',
-                    border: '1px solid rgba(255,255,255,0.06)',
-                    color: '#38BDF8',
+                    border: '1px solid #e2e8f0',
+                    color: '#0284c7',
                     fontSize: '0.82rem',
                     fontFamily: 'Consolas, Monaco, monospace',
                     maxHeight: '520px',
@@ -3054,7 +3054,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
         {isIntegrationsTab && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             {/* Sub-tab bar */}
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', paddingBottom: '0.75rem' }}>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.75rem' }}>
               {([
                 { id: 'git' as TabType, label: 'Git & CI/CD Gate', Icon: GitBranch },
                 { id: 'pki' as TabType, label: 'Enterprise PKI & Vaults', Icon: Database },
@@ -3069,8 +3069,8 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                     gap: '0.5rem',
                     padding: '0.5rem 0.9rem',
                     borderRadius: '7px',
-                    background: activeTab === id ? 'rgba(0, 242, 254, 0.12)' : 'transparent',
-                    border: activeTab === id ? '1px solid rgba(0, 242, 254, 0.3)' : '1px solid rgba(255, 255, 255, 0.1)',
+                    background: activeTab === id ? 'rgba(2, 132, 199, 0.108)' : 'transparent',
+                    border: activeTab === id ? '1px solid rgba(2, 132, 199, 0.3)' : '1px solid #e2e8f0',
                     color: activeTab === id ? 'var(--accent-cyan)' : 'var(--text-secondary)',
                     fontSize: '0.82rem',
                     fontWeight: activeTab === id ? 600 : 500,
@@ -3140,15 +3140,15 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
           <div style={{
             position: 'fixed',
             top: 0, left: 0, right: 0, bottom: 0,
-            background: 'rgba(0,0,0,0.75)',
+            background: 'rgba(15, 23, 42, 0.06)',
             backdropFilter: 'blur(4px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             zIndex: 1000
           }}>
-            <div className="glass-panel" style={{ width: '420px', padding: '1.75rem', border: '1px solid rgba(0, 242, 254, 0.4)' }}>
-              <h3 style={{ margin: '0 0 0.5rem 0', color: '#ffffff', fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <div className="glass-panel" style={{ width: '420px', padding: '1.75rem', border: '1px solid rgba(2, 132, 199, 0.4)' }}>
+              <h3 style={{ margin: '0 0 0.5rem 0', color: '#0f172a', fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <Key size={18} color="var(--accent-cyan)" /> New Fleet Enrollment Token
               </h3>
               <p style={{ margin: '0 0 1.25rem 0', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
@@ -3165,10 +3165,10 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                   style={{
                     width: '100%',
                     padding: '0.55rem',
-                    background: 'rgba(0,0,0,0.3)',
-                    border: '1px solid rgba(255,255,255,0.15)',
+                    background: 'rgba(15, 23, 42, 0.024)',
+                    border: '1px solid #e2e8f0',
                     borderRadius: '6px',
-                    color: '#ffffff',
+                    color: '#0f172a',
                     fontSize: '0.85rem'
                   }}
                 >
@@ -3193,10 +3193,10 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                   style={{
                     width: '100%',
                     padding: '0.55rem',
-                    background: 'rgba(0,0,0,0.3)',
-                    border: '1px solid rgba(255,255,255,0.15)',
+                    background: 'rgba(15, 23, 42, 0.024)',
+                    border: '1px solid #e2e8f0',
                     borderRadius: '6px',
-                    color: '#ffffff',
+                    color: '#0f172a',
                     fontSize: '0.85rem'
                   }}
                 />
@@ -3228,16 +3228,16 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
           <div style={{
             position: 'fixed',
             top: 0, left: 0, right: 0, bottom: 0,
-            background: 'rgba(0,0,0,0.8)',
+            background: 'rgba(15, 23, 42, 0.06)',
             backdropFilter: 'blur(5px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             zIndex: 1000
           }}>
-            <div className="glass-panel" style={{ width: '600px', maxHeight: '85vh', overflowY: 'auto', padding: '1.75rem', border: '1px solid rgba(0, 242, 254, 0.4)' }}>
+            <div className="glass-panel" style={{ width: '600px', maxHeight: '85vh', overflowY: 'auto', padding: '1.75rem', border: '1px solid rgba(2, 132, 199, 0.4)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                <h3 style={{ margin: 0, color: '#ffffff', fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <h3 style={{ margin: 0, color: '#0f172a', fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <FileCode size={18} color="var(--accent-cyan)" /> CBOM Cryptographic Asset Inspector
                 </h3>
                 <button
@@ -3249,24 +3249,24 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.85rem' }}>
-                <div style={{ background: 'rgba(0,0,0,0.25)', padding: '0.75rem', borderRadius: '6px' }}>
+                <div style={{ background: 'rgba(15, 23, 42, 0.02)', padding: '0.75rem', borderRadius: '6px' }}>
                   <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem', textTransform: 'uppercase' }}>Asset Identifier</div>
-                  <div style={{ fontWeight: 700, color: '#ffffff' }}>{selectedAssetDetail.name}</div>
+                  <div style={{ fontWeight: 700, color: '#0f172a' }}>{selectedAssetDetail.name}</div>
                   <div style={{ fontFamily: 'monospace', color: 'var(--accent-cyan)', fontSize: '0.78rem' }}>
                     {compPath(selectedAssetDetail)}
                   </div>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                  <div style={{ background: 'rgba(0,0,0,0.25)', padding: '0.75rem', borderRadius: '6px' }}>
+                  <div style={{ background: 'rgba(15, 23, 42, 0.02)', padding: '0.75rem', borderRadius: '6px' }}>
                     <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem', textTransform: 'uppercase' }}>Algorithm</div>
-                    <div style={{ fontWeight: 600, color: '#ffffff' }}>
+                    <div style={{ fontWeight: 600, color: '#0f172a' }}>
                       {cbomAlgo(selectedAssetDetail) || '—'}
                       {cbomKeyLen(selectedAssetDetail) ? ` (${cbomKeyLen(selectedAssetDetail)}-bit)` : ''}
                     </div>
                   </div>
 
-                  <div style={{ background: 'rgba(0,0,0,0.25)', padding: '0.75rem', borderRadius: '6px' }}>
+                  <div style={{ background: 'rgba(15, 23, 42, 0.02)', padding: '0.75rem', borderRadius: '6px' }}>
                     <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem', textTransform: 'uppercase' }}>Quantum Security</div>
                     <div style={{ fontWeight: 600, color: cbomVulnerable(selectedAssetDetail) ? 'var(--status-vulnerable)' : 'var(--status-secure)' }}>
                       {cbomVulnerable(selectedAssetDetail) ? 'Quantum Vulnerable (classical)' : 'Post-Quantum Secure'}
@@ -3274,14 +3274,14 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                   </div>
                 </div>
 
-                <div style={{ background: 'rgba(0,0,0,0.25)', padding: '0.75rem', borderRadius: '6px' }}>
+                <div style={{ background: 'rgba(15, 23, 42, 0.02)', padding: '0.75rem', borderRadius: '6px' }}>
                   <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem', textTransform: 'uppercase' }}>Mitigation Directive</div>
-                  <div style={{ color: '#ffffff', marginTop: '0.2rem' }}>
+                  <div style={{ color: '#0f172a', marginTop: '0.2rem' }}>
                     {selectedAssetDetail.properties?.find((p: any) => p.name === 'quarkshield:recommendation')?.value || 'No action required.'}
                   </div>
                 </div>
 
-                <div style={{ background: 'rgba(0,0,0,0.25)', padding: '0.75rem', borderRadius: '6px' }}>
+                <div style={{ background: 'rgba(15, 23, 42, 0.02)', padding: '0.75rem', borderRadius: '6px' }}>
                   <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem', textTransform: 'uppercase' }}>Quantum Vulnerability Explainer</div>
                   <div style={{ color: 'var(--text-secondary)', marginTop: '0.2rem', lineHeight: 1.4 }}>
                     {selectedAssetDetail.properties?.find((p: any) => p.name === 'quarkshield:explainer')?.value || 'Standard classical vulnerability.'}
@@ -3309,16 +3309,16 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
           <div style={{
             position: 'fixed',
             top: 0, left: 0, right: 0, bottom: 0,
-            background: 'rgba(0,0,0,0.8)',
+            background: 'rgba(15, 23, 42, 0.06)',
             backdropFilter: 'blur(5px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             zIndex: 1000
           }}>
-            <div className="glass-panel" style={{ width: '650px', maxHeight: '85vh', overflowY: 'auto', padding: '1.75rem', border: '1px solid rgba(0, 242, 254, 0.4)' }}>
+            <div className="glass-panel" style={{ width: '650px', maxHeight: '85vh', overflowY: 'auto', padding: '1.75rem', border: '1px solid rgba(2, 132, 199, 0.4)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                <h3 style={{ margin: 0, color: '#ffffff', fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <h3 style={{ margin: 0, color: '#0f172a', fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <Sparkles size={18} color="var(--accent-cyan)" /> SSH Hardening Script: {inoculationScriptModal.hostname}
                 </h3>
                 <button
@@ -3336,11 +3336,11 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
               </p>
 
               {script && <pre style={{
-                background: '#0B0F17',
+                background: '#ffffff',
                 padding: '1.25rem',
                 borderRadius: '8px',
-                border: '1px solid rgba(255,255,255,0.08)',
-                color: '#38BDF8',
+                border: '1px solid #e2e8f0',
+                color: '#0284c7',
                 fontSize: '0.82rem',
                 fontFamily: 'Consolas, Monaco, monospace',
                 overflowX: 'auto',
@@ -3377,19 +3377,19 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
           <div style={{
             position: 'fixed',
             top: 0, left: 0, right: 0, bottom: 0,
-            background: 'rgba(0,0,0,0.78)',
+            background: 'rgba(15, 23, 42, 0.06)',
             backdropFilter: 'blur(5px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             zIndex: 1000
           }}>
-            <div className="glass-panel" style={{ width: '560px', maxHeight: '90vh', overflowY: 'auto', padding: '1.75rem', border: '1px solid rgba(0, 242, 254, 0.4)', boxShadow: '0 0 35px rgba(0, 242, 254, 0.15)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '0.85rem' }}>
+            <div className="glass-panel" style={{ width: '560px', maxHeight: '90vh', overflowY: 'auto', padding: '1.75rem', border: '1px solid rgba(2, 132, 199, 0.4)', boxShadow: '0 0 35px rgba(2, 132, 199, 0.033)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.85rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                  <img src="/quarkshield-logo.png" alt="QuarkShield" style={{ height: '28px', width: 'auto', objectFit: 'contain' }} />
+                  <img src="/quarkshield-logo-full.png" alt="Quarkshield" style={{ width: '208px', height: 'auto', objectFit: 'contain' }} />
                   <div>
-                    <h3 style={{ margin: 0, color: '#ffffff', fontSize: '1.15rem', fontWeight: 700 }}>
+                    <h3 style={{ margin: 0, color: '#0f172a', fontSize: '1.15rem', fontWeight: 700 }}>
                       User License & Security Authentication
                     </h3>
                     <p style={{ margin: '0.15rem 0 0 0', color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
@@ -3406,14 +3406,14 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
               </div>
 
               {/* Identity & Session */}
-              <div style={{ background: 'rgba(13, 19, 33, 0.85)', borderRadius: '8px', border: '1px solid rgba(255, 255, 255, 0.08)', padding: '1rem', marginBottom: '1rem' }}>
+              <div style={{ background: '#ffffff', borderRadius: '8px', border: '1px solid #e2e8f0', padding: '1rem', marginBottom: '1rem' }}>
                 <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-cyan)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.65rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                   <User size={13} /> {isSuperAdmin ? 'Active Internal Super Admin Node' : 'Active Client Workspace Node'}
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', fontSize: '0.82rem' }}>
                   <div>
                     <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem', display: 'block' }}>Email Address</span>
-                    <strong style={{ color: '#ffffff', wordBreak: 'break-all' }}>{currentUserEmail}</strong>
+                    <strong style={{ color: '#0f172a', wordBreak: 'break-all' }}>{currentUserEmail}</strong>
                   </div>
                   <div>
                     <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem', display: 'block' }}>Role Authority</span>
@@ -3421,16 +3421,16 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                   </div>
                   <div>
                     <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem', display: 'block' }}>Customer ID</span>
-                    <strong style={{ color: '#38bdf8', fontFamily: 'monospace' }}>{displayCustomerId}</strong>
+                    <strong style={{ color: '#0284c7', fontFamily: 'monospace' }}>{displayCustomerId}</strong>
                   </div>
                   <div>
                     <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem', display: 'block' }}>Customer / Workspace</span>
-                    <strong style={{ color: '#ffffff' }}>{displayCustomerName}</strong>
+                    <strong style={{ color: '#0f172a' }}>{displayCustomerName}</strong>
                   </div>
                   <div>
                     <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem', display: 'block' }}>Session Guard</span>
                     <span style={{ color: 'var(--status-secure)', display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600 }}>
-                      <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10b981' }} />
+                      <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#059669' }} />
                       Verified & Active
                     </span>
                   </div>
@@ -3442,12 +3442,12 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
               </div>
 
               {/* 2FA Section */}
-              <div style={{ background: 'rgba(13, 19, 33, 0.85)', borderRadius: '8px', border: '1px solid rgba(255, 255, 255, 0.08)', padding: '1rem', marginBottom: '1rem' }}>
+              <div style={{ background: '#ffffff', borderRadius: '8px', border: '1px solid #e2e8f0', padding: '1rem', marginBottom: '1rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
                   <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-cyan)', textTransform: 'uppercase', letterSpacing: '0.06em', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                     <ShieldCheck size={13} /> Two-Factor Authentication (2FA)
                   </div>
-                  <span style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem', borderRadius: '10px', background: 'rgba(16, 185, 129, 0.15)', color: 'var(--status-secure)', fontWeight: 700, border: '1px solid rgba(16, 185, 129, 0.3)' }}>
+                  <span style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem', borderRadius: '10px', background: 'rgba(5, 150, 105, 0.135)', color: 'var(--status-secure)', fontWeight: 700, border: '1px solid rgba(5, 150, 105, 0.3)' }}>
                     ACTIVE & ENFORCED
                   </span>
                 </div>
@@ -3473,19 +3473,19 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
               </div>
 
               {/* User License & Subscription Scale Section */}
-              <div style={{ background: 'rgba(13, 19, 33, 0.85)', borderRadius: '8px', border: '1px solid rgba(255, 255, 255, 0.08)', padding: '1rem', marginBottom: '1.25rem' }}>
+              <div style={{ background: '#ffffff', borderRadius: '8px', border: '1px solid #e2e8f0', padding: '1rem', marginBottom: '1.25rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
                   <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-cyan)', textTransform: 'uppercase', letterSpacing: '0.06em', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                     <Building size={13} /> {isSuperAdmin ? 'Internal User Authority & Fleet Control' : 'Subscription & License Allocation'}
                   </div>
-                  <span style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem', borderRadius: '10px', background: isSuperAdmin ? 'rgba(0, 242, 254, 0.15)' : 'rgba(168, 85, 247, 0.15)', color: isSuperAdmin ? 'var(--accent-cyan)' : '#c084fc', fontWeight: 700, border: `1px solid ${isSuperAdmin ? 'rgba(0, 242, 254, 0.3)' : 'rgba(168, 85, 247, 0.3)'}` }}>
+                  <span style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem', borderRadius: '10px', background: isSuperAdmin ? 'rgba(2, 132, 199, 0.135)' : 'rgba(124, 58, 237, 0.135)', color: isSuperAdmin ? 'var(--accent-cyan)' : '#7c3aed', fontWeight: 700, border: `1px solid ${isSuperAdmin ? 'rgba(2, 132, 199, 0.3)' : 'rgba(124, 58, 237, 0.3)'}` }}>
                     {isSuperAdmin ? 'INTERNAL USER' : (currentAccountType === 'partner' ? 'MSP PARTNER PRO' : 'CORPORATE ENTERPRISE')}
                   </span>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', fontSize: '0.82rem', marginBottom: '0.75rem' }}>
                   <div>
                     <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem', display: 'block' }}>{isSuperAdmin ? 'Operational Scope' : 'Total Node Capacity'}</span>
-                    <strong style={{ color: '#ffffff' }}>{isSuperAdmin ? 'Unrestricted Fleet Authority' : (currentAccountType === 'partner' ? '50 Partner Nodes' : '250 Enterprise Endpoints')}</strong>
+                    <strong style={{ color: '#0f172a' }}>{isSuperAdmin ? 'Unrestricted Fleet Authority' : (currentAccountType === 'partner' ? '50 Partner Nodes' : '250 Enterprise Endpoints')}</strong>
                   </div>
                   <div>
                     <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem', display: 'block' }}>Active Monitored Endpoints</span>
@@ -3494,7 +3494,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                   <div style={{ gridColumn: '1 / -1' }}>
                     <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem', display: 'block' }}>{isSuperAdmin ? 'Root Master Authority Key' : 'Cryptographic License Key'}</span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.2rem' }}>
-                      <code style={{ background: 'rgba(0,0,0,0.4)', padding: '0.35rem 0.65rem', borderRadius: '4px', fontSize: '0.78rem', color: 'var(--accent-cyan)', border: '1px solid rgba(255,255,255,0.08)', flex: 1, overflowX: 'auto' }}>
+                      <code style={{ background: 'rgba(15, 23, 42, 0.032)', padding: '0.35rem 0.65rem', borderRadius: '4px', fontSize: '0.78rem', color: 'var(--accent-cyan)', border: '1px solid #e2e8f0', flex: 1, overflowX: 'auto' }}>
                         {isSuperAdmin ? 'Platform root account — licenses are issued per tenant (see Licenses)' : 'Issued per tenant — see Licenses'}
                       </code>
                       <button
@@ -3509,7 +3509,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                   </div>
                 </div>
 
-                <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
                     Manage tenant licenses, seat allocations & cryptographic keys
                   </span>
@@ -3546,21 +3546,21 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
           <div style={{
             position: 'fixed',
             top: 0, left: 0, right: 0, bottom: 0,
-            background: 'rgba(0,0,0,0.85)',
+            background: 'rgba(15, 23, 42, 0.06)',
             backdropFilter: 'blur(8px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             zIndex: 1100
           }}>
-            <div className="glass-panel" style={{ width: '480px', maxHeight: '90vh', overflowY: 'auto', padding: '1.75rem', border: '1px solid rgba(0, 242, 254, 0.4)', borderRadius: '12px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '0.85rem' }}>
+            <div className="glass-panel" style={{ width: '480px', maxHeight: '90vh', overflowY: 'auto', padding: '1.75rem', border: '1px solid rgba(2, 132, 199, 0.4)', borderRadius: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.85rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <div style={{ padding: '0.5rem', borderRadius: '8px', background: 'rgba(0, 242, 254, 0.1)', border: '1px solid rgba(0, 242, 254, 0.25)' }}>
+                  <div style={{ padding: '0.5rem', borderRadius: '8px', background: 'rgba(2, 132, 199, 0.09)', border: '1px solid rgba(2, 132, 199, 0.25)' }}>
                     <QrCode size={20} color="var(--accent-cyan)" />
                   </div>
                   <div>
-                    <h3 style={{ margin: 0, color: '#ffffff', fontSize: '1.1rem', fontWeight: 700 }}>
+                    <h3 style={{ margin: 0, color: '#0f172a', fontSize: '1.1rem', fontWeight: 700 }}>
                       Configure Authenticator App
                     </h3>
                     <p style={{ margin: '0.15rem 0 0 0', color: 'var(--text-secondary)', fontSize: '0.76rem' }}>
@@ -3582,10 +3582,10 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
 
               {totpSuccess ? (
                 <div style={{ textAlign: 'center', padding: '1.5rem 0' }}>
-                  <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem auto' }}>
-                    <CheckCircle2 size={32} color="#10b981" />
+                  <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: 'rgba(5, 150, 105, 0.135)', border: '1px solid rgba(5, 150, 105, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem auto' }}>
+                    <CheckCircle2 size={32} color="#059669" />
                   </div>
-                  <h4 style={{ color: '#ffffff', fontSize: '1.1rem', margin: '0 0 0.5rem 0' }}>
+                  <h4 style={{ color: '#0f172a', fontSize: '1.1rem', margin: '0 0 0.5rem 0' }}>
                     2FA Authenticator Verified &amp; Bound!
                   </h4>
                   <p style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', lineHeight: 1.5, margin: '0 0 1.5rem 0' }}>
@@ -3620,20 +3620,20 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                     borderRadius: '10px',
                     margin: '0 auto 1rem auto',
                     width: '180px',
-                    boxShadow: '0 4px 20px rgba(0,0,0,0.4)'
+                    boxShadow: '0 4px 20px rgba(15, 23, 42, 0.12)'
                   }}>
                     <svg viewBox="0 0 100 100" width="150" height="150" style={{ shapeRendering: 'crispEdges' }}>
                       {/* Corner Squares */}
                       <rect x="5" y="5" width="30" height="30" fill="#0f172a" />
-                      <rect x="9" y="9" width="22" height="22" fill="#ffffff" />
+                      <rect x="9" y="9" width="22" height="22" fill="#0f172a" />
                       <rect x="13" y="13" width="14" height="14" fill="#0284c7" />
 
                       <rect x="65" y="5" width="30" height="30" fill="#0f172a" />
-                      <rect x="69" y="9" width="22" height="22" fill="#ffffff" />
+                      <rect x="69" y="9" width="22" height="22" fill="#0f172a" />
                       <rect x="73" y="13" width="14" height="14" fill="#0284c7" />
 
                       <rect x="5" y="65" width="30" height="30" fill="#0f172a" />
-                      <rect x="9" y="69" width="22" height="22" fill="#ffffff" />
+                      <rect x="9" y="69" width="22" height="22" fill="#0f172a" />
                       <rect x="13" y="73" width="14" height="14" fill="#0284c7" />
 
                       {/* Data patterns */}
@@ -3645,7 +3645,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                       <rect x="20" y="42" width="6" height="6" fill="#0f172a" />
                       <rect x="26" y="52" width="6" height="6" fill="#0f172a" />
                       <rect x="40" y="40" width="20" height="20" fill="#0284c7" rx="3" />
-                      <circle cx="50" cy="50" r="5" fill="#ffffff" />
+                      <circle cx="50" cy="50" r="5" fill="#0f172a" />
                       <rect x="65" y="42" width="6" height="6" fill="#0f172a" />
                       <rect x="78" y="42" width="6" height="6" fill="#0f172a" />
                       <rect x="85" y="52" width="6" height="6" fill="#0f172a" />
@@ -3667,7 +3667,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                       Manual Secret Key (Base32):
                     </span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <code style={{ flex: 1, background: 'rgba(0,0,0,0.4)', padding: '0.4rem 0.6rem', borderRadius: '4px', fontSize: '0.8rem', color: 'var(--accent-cyan)', border: '1px solid rgba(255,255,255,0.08)', fontFamily: 'monospace' }}>
+                      <code style={{ flex: 1, background: 'rgba(15, 23, 42, 0.032)', padding: '0.4rem 0.6rem', borderRadius: '4px', fontSize: '0.8rem', color: 'var(--accent-cyan)', border: '1px solid #e2e8f0', fontFamily: 'monospace' }}>
                         QS2F-ROOT-98AF-PQC4-FIPS203
                       </code>
                       <button
@@ -3685,7 +3685,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
 
                   {/* Verification Code Input */}
                   <div style={{ marginBottom: '1.25rem' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#ffffff', display: 'block', marginBottom: '0.35rem' }}>
+                    <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0f172a', display: 'block', marginBottom: '0.35rem' }}>
                       2. Enter the 6-digit verification code from your authenticator app:
                     </label>
                     <input
@@ -3697,10 +3697,10 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                       style={{
                         width: '100%',
                         boxSizing: 'border-box',
-                        background: 'rgba(255, 255, 255, 0.05)',
-                        border: '1px solid rgba(0, 242, 254, 0.4)',
+                        background: 'rgba(15, 23, 42, 0.03)',
+                        border: '1px solid rgba(2, 132, 199, 0.4)',
                         borderRadius: '6px',
-                        color: '#ffffff',
+                        color: '#0f172a',
                         fontSize: '1.2rem',
                         letterSpacing: '0.4rem',
                         textAlign: 'center',
@@ -3747,21 +3747,21 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
           <div style={{
             position: 'fixed',
             top: 0, left: 0, right: 0, bottom: 0,
-            background: 'rgba(0,0,0,0.85)',
+            background: 'rgba(15, 23, 42, 0.06)',
             backdropFilter: 'blur(8px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             zIndex: 1100
           }}>
-            <div className="glass-panel" style={{ width: '480px', maxHeight: '90vh', overflowY: 'auto', padding: '1.75rem', border: '1px solid rgba(0, 242, 254, 0.4)', borderRadius: '12px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '0.85rem' }}>
+            <div className="glass-panel" style={{ width: '480px', maxHeight: '90vh', overflowY: 'auto', padding: '1.75rem', border: '1px solid rgba(2, 132, 199, 0.4)', borderRadius: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.85rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <div style={{ padding: '0.5rem', borderRadius: '8px', background: 'rgba(0, 242, 254, 0.1)', border: '1px solid rgba(0, 242, 254, 0.25)' }}>
+                  <div style={{ padding: '0.5rem', borderRadius: '8px', background: 'rgba(2, 132, 199, 0.09)', border: '1px solid rgba(2, 132, 199, 0.25)' }}>
                     <Key size={20} color="var(--accent-cyan)" />
                   </div>
                   <div>
-                    <h3 style={{ margin: 0, color: '#ffffff', fontSize: '1.1rem', fontWeight: 700 }}>
+                    <h3 style={{ margin: 0, color: '#0f172a', fontSize: '1.1rem', fontWeight: 700 }}>
                       Emergency 2FA Backup Codes
                     </h3>
                     <p style={{ margin: '0.15rem 0 0 0', color: 'var(--text-secondary)', fontSize: '0.76rem' }}>
@@ -3778,8 +3778,8 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
               </div>
 
               <div style={{
-                background: 'rgba(239, 68, 68, 0.1)',
-                border: '1px solid rgba(239, 68, 68, 0.3)',
+                background: 'rgba(220, 38, 38, 0.09)',
+                border: '1px solid rgba(220, 38, 38, 0.3)',
                 borderRadius: '8px',
                 padding: '0.75rem',
                 marginBottom: '1rem',
@@ -3787,8 +3787,8 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                 gap: '0.6rem',
                 alignItems: 'flex-start'
               }}>
-                <AlertTriangle size={16} color="#f87171" style={{ flexShrink: 0, marginTop: '2px' }} />
-                <div style={{ fontSize: '0.76rem', color: '#fecaca', lineHeight: 1.4 }}>
+                <AlertTriangle size={16} color="#dc2626" style={{ flexShrink: 0, marginTop: '2px' }} />
+                <div style={{ fontSize: '0.76rem', color: '#0f172a', lineHeight: 1.4 }}>
                   Store these recovery codes securely offline. Each code can be used exactly once if you lose access to your primary authenticator device.
                 </div>
               </div>
@@ -3797,10 +3797,10 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                 display: 'grid',
                 gridTemplateColumns: '1fr 1fr',
                 gap: '0.5rem',
-                background: 'rgba(0,0,0,0.4)',
+                background: 'rgba(15, 23, 42, 0.032)',
                 padding: '1rem',
                 borderRadius: '8px',
-                border: '1px solid rgba(255,255,255,0.06)',
+                border: '1px solid #e2e8f0',
                 marginBottom: '1.25rem'
               }}>
                 {[
@@ -3809,7 +3809,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                   '6602-4189', '3182-7740',
                   '5829-1034', '7741-2390'
                 ].map((code, idx) => (
-                  <div key={idx} style={{ fontFamily: 'monospace', fontSize: '0.85rem', color: 'var(--accent-cyan)', background: 'rgba(255,255,255,0.04)', padding: '0.4rem 0.6rem', borderRadius: '4px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.04)' }}>
+                  <div key={idx} style={{ fontFamily: 'monospace', fontSize: '0.85rem', color: 'var(--accent-cyan)', background: 'rgba(15, 23, 42, 0.024)', padding: '0.4rem 0.6rem', borderRadius: '4px', textAlign: 'center', border: '1px solid #e2e8f0' }}>
                     {code}
                   </div>
                 ))}

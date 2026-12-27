@@ -46,7 +46,7 @@ const ContextEditor: React.FC<{ api: ThreatApi; asset: any; override: any; onSav
         {['production', 'staging', 'development'].map(c => <option key={c} value={c}>{c}</option>)}
       </select>
       {changed && <button disabled={saving} onClick={() => run({ criticality: crit, data_classification: cls, environment: env || null })}
-        style={{ ...selectStyle, cursor: 'pointer', color: 'var(--accent-cyan, #00f2fe)' }}>Save override</button>}
+        style={{ ...selectStyle, cursor: 'pointer', color: 'var(--accent-cyan, #0284c7)' }}>Save override</button>}
       {override && <button disabled={saving} onClick={() => run({ clear: true })}
         style={{ ...selectStyle, cursor: 'pointer' }}>Revert to inferred</button>}
       {saving && <Loader2 size={14} className="spin" />}
@@ -169,11 +169,11 @@ export const AssetDetail: React.FC<Props> = ({ api, selectedId, onSelect, onOpen
         {filtered.map(x => (
           <button key={x.id} onClick={() => onSelect(x.id)} style={{
             display: 'block', width: '100%', textAlign: 'left', padding: '0.5rem 0.6rem', marginBottom: 4, borderRadius: 7, cursor: 'pointer',
-            background: x.id === selectedId ? 'rgba(0,242,254,0.1)' : 'transparent',
-            border: x.id === selectedId ? '1px solid rgba(0,242,254,0.3)' : '1px solid transparent', color: 'inherit', font: 'inherit',
+            background: x.id === selectedId ? 'rgba(2, 132, 199, 0.09)' : 'transparent',
+            border: x.id === selectedId ? '1px solid rgba(2, 132, 199, 0.3)' : '1px solid transparent', color: 'inherit', font: 'inherit',
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'center' }}>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-primary, #f8fafc)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.name}</span>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-primary, #0f172a)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.name}</span>
               {x.max_risk > 0 && <LevelBadge level={levelOf(x.max_risk)} score={x.max_risk} />}
             </div>
             <div style={muted}>{ASSET_TYPE_LABEL[x.type] || x.type}{x.internet_exposed ? ' · exposed' : ''}{x.vulns ? ` · ${x.vulns} CVE` : ''}{x.quantum ? ` · ${x.quantum} quantum` : ''}</div>
@@ -228,7 +228,7 @@ export const AssetDetail: React.FC<Props> = ({ api, selectedId, onSelect, onOpen
               {detail.threats.map((t: any) => {
                 const r = detail.risks.find((x: any) => x.threat_id === t.id && !x.attack_path_id);
                 return (
-                  <div key={t.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '0.35rem 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                  <div key={t.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '0.35rem 0', borderBottom: '1px solid #e2e8f0' }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <LinkButton onClick={() => onOpenScenario(t.id)}>{t.title}</LinkButton>
                       <div style={muted}>{t.category_label} · STRIDE {t.stride.join('')} · {t.attack.join(', ')}</div>
@@ -309,7 +309,7 @@ export const AssetDetail: React.FC<Props> = ({ api, selectedId, onSelect, onOpen
                         </tr>
                         {expandedCrypto === c.id && (
                           <tr>
-                            <td style={{ ...td, background: 'rgba(0,242,254,0.04)' }} colSpan={5}>
+                            <td style={{ ...td, background: 'rgba(2, 132, 199, 0.036)' }} colSpan={5}>
                               <CryptoDependencyPanel api={api} cryptoId={c.id} onSelect={onSelect} />
                             </td>
                           </tr>

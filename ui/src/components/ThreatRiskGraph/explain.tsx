@@ -7,7 +7,7 @@ import type { TipContent } from './ui';
  * with the engine (server/src/lib/threatGraph).
  */
 
-const B: React.FC<{ children: React.ReactNode }> = ({ children }) => <strong style={{ color: '#f8fafc' }}>{children}</strong>;
+const B: React.FC<{ children: React.ReactNode }> = ({ children }) => <strong style={{ color: '#0f172a' }}>{children}</strong>;
 
 export const EXPLAIN: Record<string, TipContent> = {
   threats: {
