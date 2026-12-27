@@ -87,6 +87,9 @@ type LeasedJob struct {
 	Data struct {
 		CSRPEM         string `json:"csr_pem"`
 		CertificatePEM string `json:"certificate_pem"`
+		// ReplacesPEM comes with an ORDER step: the certificate in use that the order
+		// renews, when the grant asks for renewal information.
+		ReplacesPEM string `json:"replaces_certificate_pem"`
 	} `json:"data"`
 }
 
@@ -107,6 +110,34 @@ func (c *Client) Lease() (*LeasedJob, error) {
 // public material, as the server's job rules describe.
 func (c *Client) Report(jobID string, result map[string]any) error {
 	return c.Do("POST", "/api/clm/device/jobs/"+jobID+"/result", result, nil)
+}
+
+// RenewalCheck is one certificate a runner is asked to get renewal information for.
+type RenewalCheck struct {
+	BindingID      string `json:"binding_id"`
+	CertificatePEM string `json:"certificate_pem"`
+}
+
+// RenewalChecks lists the certificates in use under grants that name this runner and
+// ask for renewal information.
+func (c *Client) RenewalChecks() ([]RenewalCheck, error) {
+	var out struct {
+		Bindings []RenewalCheck `json:"bindings"`
+	}
+	if err := c.Do("GET", "/api/clm/device/renewal-info", nil, &out); err != nil {
+		return nil, err
+	}
+	return out.Bindings, nil
+}
+
+// ReportRenewalInfo passes on what the CA said about one certificate.
+func (c *Client) ReportRenewalInfo(bindingID, fingerprintSHA256 string, info *RenewalInfo) error {
+	body := map[string]any{"fingerprint_sha256": fingerprintSHA256,
+		"window_start": info.WindowStart.UTC().Format(time.RFC3339), "window_end": info.WindowEnd.UTC().Format(time.RFC3339)}
+	if info.ExplanationURL != "" {
+		body["explanation_url"] = info.ExplanationURL
+	}
+	return c.Do("POST", "/api/clm/device/bindings/"+bindingID+"/renewal-info", body, nil)
 }
 
 // ReportInstalled tells the server which certificate is installed for a binding, so it

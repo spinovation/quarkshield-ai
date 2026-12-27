@@ -186,7 +186,7 @@ func runOne(dir string, s *state, key ed25519.PrivateKey, approver ed25519.Publi
 		// The lease lasts ten minutes. Each progress report renews it while the CA works.
 		last := time.Time{}
 		progress := func(stage string) {
-			if time.Since(last) < 2*time.Minute && stage != "order placed" {
+			if time.Since(last) < 2*time.Minute && stage != "order placed" && stage != "order picked up" {
 				return
 			}
 			last = time.Now()
@@ -196,7 +196,7 @@ func runOne(dir string, s *state, key ed25519.PrivateKey, approver ed25519.Publi
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Minute)
 		defer cancel()
-		issued, err := clm.Order(ctx, dir, job, g, leased.Data.CSRPEM, clm.OrderOptions{Progress: progress})
+		issued, err := clm.Order(ctx, dir, job, g, leased.Data.CSRPEM, clm.OrderOptions{Progress: progress, ReplacesPEM: leased.Data.ReplacesPEM})
 		if err != nil {
 			return true, reportFailure(client, job, err)
 		}
@@ -261,6 +261,64 @@ func reportInstalled(dir string, s *state, client *clm.Client, sent map[string]s
 			fmt.Printf("reported binding %s: installed certificate %s\n", binding, fingerprint)
 		}
 		sent[binding], last[binding] = fingerprint, time.Now()
+	}
+}
+
+// renewalChecks is what a runner remembers between rounds about renewal information.
+type renewalChecks struct {
+	listed time.Time            // when the server was last asked which certificates to check
+	next   map[string]time.Time // by certificate fingerprint: when the CA is asked again
+}
+
+// checkRenewalInfo asks each CA when the certificates in use should be renewed, for the
+// grants that ask for it, and passes the answers to the server. The server is asked for
+// the list every 15 minutes; each CA is asked as often as it says, between one hour and
+// one day, and every six hours when it does not say.
+func checkRenewalInfo(dir string, s *state, approver ed25519.PublicKey, client *clm.Client, rc *renewalChecks) {
+	if time.Since(rc.listed) < 15*time.Minute {
+		return
+	}
+	rc.listed = time.Now()
+	checks, err := client.RenewalChecks()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "quarkshield-clm: the list of certificates to check for renewal could not be read: %v\n", err)
+		return
+	}
+	for _, c := range checks {
+		stored, ok := s.Grants[c.BindingID]
+		if !ok {
+			continue
+		}
+		g, err := clm.VerifyGrant(stored.Signed, approver)
+		if err != nil {
+			continue
+		}
+		fingerprint, err := clm.CertFingerprint(c.CertificatePEM)
+		if err != nil || time.Now().Before(rc.next[fingerprint]) {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		info, err := clm.RenewalWindow(ctx, dir, g, c.CertificatePEM)
+		cancel()
+		if errors.Is(err, clm.ErrNoRenewalInfo) {
+			rc.next[fingerprint] = time.Now().Add(24 * time.Hour)
+			continue
+		}
+		if err == nil {
+			err = client.ReportRenewalInfo(c.BindingID, fingerprint, info)
+		}
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "quarkshield-clm: renewal information for %s: %v\n", c.BindingID, err)
+			rc.next[fingerprint] = time.Now().Add(time.Hour)
+			continue
+		}
+		wait := info.RetryAfter
+		if wait == 0 {
+			wait = 6 * time.Hour
+		}
+		rc.next[fingerprint] = time.Now().Add(min(max(wait, time.Hour), 24*time.Hour))
+		fmt.Printf("checked  binding %s: the certificate authority suggests renewing between %s and %s\n", c.BindingID,
+			info.WindowStart.Format("2006-01-02 15:04"), info.WindowEnd.Format("2006-01-02 15:04 MST"))
 	}
 }
 
@@ -519,6 +577,7 @@ func main() {
 		}
 		client := &clm.Client{Server: s.Server, Key: key}
 		sentCerts, sentAt := map[string]string{}, map[string]time.Time{}
+		renewals := &renewalChecks{next: map[string]time.Time{}}
 		for {
 			// Grants are read again each round, so a sync-grants in another process is seen.
 			s = loadState(*dir)
@@ -527,6 +586,9 @@ func main() {
 					_ = clm.PruneVersions(*dir, binding, time.Now())
 				}
 				reportInstalled(*dir, s, client, sentCerts, sentAt)
+			}
+			if s.Role == "runner" {
+				checkRenewalInfo(*dir, s, approver, client, renewals)
 			}
 			handled, err := runOne(*dir, s, key, approver, client)
 			if err != nil {

@@ -26,7 +26,7 @@ import {
   readIssuedChain, retryDelayMs, transition,
 } from '../src/lib/clmJobs';
 import {
-  CANCEL_HOLD_MS, ScheduleFacts, Window, decideSchedule, holdUntil, nextWindowOpen, readInstalledCert, renewalDueAt, windowOpen,
+  ARI_FRESH_MS, CANCEL_HOLD_MS, ScheduleFacts, Window, ariRenewAt, decideSchedule, holdUntil, nextWindowOpen, readInstalledCert, renewalDueAt, renewalTiming, windowOpen,
 } from '../src/lib/clmSchedule';
 
 interface Vectors {
@@ -364,6 +364,70 @@ test('schedule: a renewal is due by the grant\'s rule, and held back after troub
   assert.equal(decideSchedule({ ...base, ended: [{ state: 'CANCELLED', closedAt: ago(23) }] }, at).heldUntil!.getTime(), at.getTime() + 3600 * 1000);
   // Nothing about the dates is guessed when the grant cannot be used.
   assert.equal(decideSchedule({ ...base, grantProblem: 'the grant has expired' }, at).dueAt, null);
+});
+
+test('schedule: the certificate authority\'s renewal window is used when the grant asks for it', () => {
+  const d = (s: string) => new Date(s);
+  // 90 days from 1 January. A third left means due on 2 March; a tenth left is 23 March.
+  const installed = { notBefore: d('2027-01-01T00:00:00Z'), notAfter: d('2027-04-01T00:00:00Z') };
+  const base: ScheduleFacts = {
+    licensed: true, paused: false, managedBy: 'clm', deviceActive: true, grantProblem: null, fraction: 1 / 3, maxOrdersPerSevenDays: 3, runnerActive: true,
+    installed, activeJobId: null, recentJobs: 0, ended: [],
+  };
+  const ari = (start: string, end: string, checked: string, seed = 'bnd_web04_portal_a1b2c3') => ({ windowStart: d(start), windowEnd: d(end), checkedAt: d(checked), seed });
+
+  // The chosen moment is inside the window, the same every time, and differs between bindings.
+  const start = d('2027-02-20T00:00:00Z'), end = d('2027-02-22T00:00:00Z');
+  const picks = new Set<number>();
+  for (let i = 0; i < 200; i++) {
+    const at = ariRenewAt(`bnd_${i}`, start, end);
+    assert.ok(at.getTime() >= start.getTime() && at.getTime() < end.getTime(), at.toISOString());
+    assert.equal(ariRenewAt(`bnd_${i}`, start, end).getTime(), at.getTime());
+    picks.add(at.getTime());
+  }
+  assert.ok(picks.size > 190, 'bindings are spread over the window');
+  const early = [...picks].filter(t => t < start.getTime() + 24 * 3600 * 1000).length;
+  assert.ok(early > 70 && early < 130, `about half fall in the first day, got ${early}`);
+
+  // An earlier window than the share of lifetime: the authority's window decides.
+  const now = d('2027-02-19T12:00:00Z');
+  let s = decideSchedule({ ...base, ari: ari('2027-02-20T00:00:00Z', '2027-02-22T00:00:00Z', '2027-02-19T06:00:00Z') }, now);
+  assert.equal(s.status, 'scheduled');
+  assert.equal(s.timedBy, 'ari');
+  assert.ok(s.dueAt!.getTime() >= start.getTime() && s.dueAt!.getTime() < end.getTime());
+  assert.match(s.reason, /certificate authority suggests renewing between 2027-02-20 and 2027-02-22/);
+  s = decideSchedule({ ...base, ari: ari('2027-02-20T00:00:00Z', '2027-02-22T00:00:00Z', '2027-02-21T23:00:00Z') }, d('2027-02-22T00:00:00Z'));
+  assert.equal(s.status, 'due');
+  assert.match(s.reason, /certificate authority suggested/);
+
+  // A window that is already over (the authority wants the certificate replaced now) is due at once.
+  s = decideSchedule({ ...base, ari: ari('2027-01-10T00:00:00Z', '2027-01-11T00:00:00Z', '2027-01-12T00:00:00Z') }, d('2027-01-12T01:00:00Z'));
+  assert.equal(s.status, 'due');
+  assert.equal(s.timedBy, 'ari');
+  // The weekly limit and the hold after a failure still apply.
+  assert.equal(decideSchedule({ ...base, recentJobs: 3, ari: ari('2027-01-10T00:00:00Z', '2027-01-11T00:00:00Z', '2027-01-12T00:00:00Z') }, d('2027-01-12T01:00:00Z')).status, 'held');
+
+  // A later window than the share of lifetime is followed, so 2 March passes without a renewal.
+  s = decideSchedule({ ...base, ari: ari('2027-03-10T00:00:00Z', '2027-03-12T00:00:00Z', '2027-03-04T00:00:00Z') }, d('2027-03-05T00:00:00Z'));
+  assert.equal(s.status, 'scheduled');
+  assert.equal(s.timedBy, 'ari');
+  // But never later than a tenth of the lifetime left (23 March).
+  s = decideSchedule({ ...base, ari: ari('2027-03-30T00:00:00Z', '2027-04-05T00:00:00Z', '2027-03-22T00:00:00Z') }, d('2027-03-22T12:00:00Z'));
+  assert.equal(s.dueAt!.toISOString(), '2027-03-23T00:00:00.000Z');
+  assert.equal(decideSchedule({ ...base, ari: ari('2027-03-30T00:00:00Z', '2027-04-05T00:00:00Z', '2027-03-23T00:00:00Z') }, d('2027-03-23T00:00:01Z')).status, 'due');
+
+  // An answer the runner has not refreshed for three days is dropped, and the share of lifetime decides again.
+  const stale = ari('2027-03-10T00:00:00Z', '2027-03-12T00:00:00Z', '2027-03-01T00:00:00Z');
+  assert.equal(renewalTiming(installed, 1 / 3, stale, new Date(stale.checkedAt.getTime() + ARI_FRESH_MS)).timedBy, 'ari');
+  s = decideSchedule({ ...base, ari: stale }, new Date(stale.checkedAt.getTime() + ARI_FRESH_MS + 1000));
+  assert.equal(s.timedBy, 'lifetime');
+  assert.equal(s.status, 'due');
+  assert.equal(s.dueAt!.toISOString(), '2027-03-02T00:00:00.000Z');
+
+  // No answer, or a window that is not one: the share of lifetime.
+  assert.equal(decideSchedule({ ...base, ari: null }, now).timedBy, 'lifetime');
+  assert.equal(decideSchedule({ ...base, ari: ari('2027-02-22T00:00:00Z', '2027-02-20T00:00:00Z', '2027-02-19T06:00:00Z') }, now).timedBy, 'lifetime');
+  assert.equal(decideSchedule({ ...base, installed: null, ari: ari('2027-02-20T00:00:00Z', '2027-02-22T00:00:00Z', '2027-02-19T06:00:00Z') }, now).timedBy, null);
 });
 
 const testCert = (days: number): string =>

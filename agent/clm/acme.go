@@ -5,8 +5,11 @@ package clm
 // the customer already has with the CA (external account binding). It uses only the
 // standard library.
 //
-// What it does not do: TLS-ALPN-01, renewal information (ARI), revocation, or picking
-// up an order after the program stops.
+// It can ask the CA when a certificate should be renewed (ARI, RFC 9773), tell the CA
+// which certificate an order replaces, and pick up an order it placed before the
+// program stopped.
+//
+// What it does not do: TLS-ALPN-01 and revocation.
 
 import (
 	"bytes"
@@ -134,6 +137,16 @@ type ACMEClient struct {
 	// AccountKey is found first, so a one-time key is not sent again.
 	EAB *EABKey
 
+	// Replaces is the certificate this order renews. When the CA offers renewal
+	// information, the order says so, which lets the CA link the two.
+	Replaces *x509.Certificate
+	// ResumeURL is an order this account placed earlier for the same request. It is
+	// picked up where it stopped; when the CA no longer has it, or it has failed or is
+	// for other names, a new order is placed. OnOrder is told the address of the order
+	// in use, so the caller can keep it.
+	ResumeURL string
+	OnOrder   func(orderURL string)
+
 	Solver   DNSSolver
 	Resolver Resolver
 	// CheckDNS makes the client wait until it can see the TXT record itself before it
@@ -161,13 +174,19 @@ type acmeDirectory struct {
 	NewNonce   string `json:"newNonce"`
 	NewAccount string `json:"newAccount"`
 	NewOrder   string `json:"newOrder"`
-	Meta       struct {
+	// RenewalInfo is empty when the CA does not offer renewal information.
+	RenewalInfo string `json:"renewalInfo"`
+	Meta        struct {
 		ExternalAccountRequired bool `json:"externalAccountRequired"`
 	} `json:"meta"`
 }
 
 type acmeOrder struct {
-	Status         string          `json:"status"`
+	Status      string `json:"status"`
+	Identifiers []struct {
+		Type  string `json:"type"`
+		Value string `json:"value"`
+	} `json:"identifiers"`
 	Authorizations []string        `json:"authorizations"`
 	Finalize       string          `json:"finalize"`
 	Certificate    string          `json:"certificate"`
@@ -409,13 +428,8 @@ func (c *ACMEClient) post(ctx context.Context, target string, payload any, useJW
 	}
 }
 
-func (c *ACMEClient) start(ctx context.Context) error {
-	if c.AccountKey == nil || c.AccountKey.Curve != elliptic.P256() {
-		return errors.New("the account key must be an ECDSA P-256 key")
-	}
-	if !c.TermsAgreed {
-		return errors.New("the certificate authority's terms have not been accepted in the runner's configuration")
-	}
+// loadDirectory reads the CA's directory. It needs no account.
+func (c *ACMEClient) loadDirectory(ctx context.Context) error {
 	if err := checkURL(c.DirectoryURL); err != nil {
 		return err
 	}
@@ -440,6 +454,23 @@ func (c *ACMEClient) start(ctx context.Context) error {
 			return err
 		}
 	}
+	if c.dir.RenewalInfo != "" {
+		return checkURL(c.dir.RenewalInfo)
+	}
+	return nil
+}
+
+func (c *ACMEClient) start(ctx context.Context) error {
+	if c.AccountKey == nil || c.AccountKey.Curve != elliptic.P256() {
+		return errors.New("the account key must be an ECDSA P-256 key")
+	}
+	if !c.TermsAgreed {
+		return errors.New("the certificate authority's terms have not been accepted in the runner's configuration")
+	}
+	if err := c.loadDirectory(ctx); err != nil {
+		return err
+	}
+	var err error
 	acct := map[string]any{"termsOfServiceAgreed": true}
 	if c.Contact != "" {
 		acct["contact"] = []string{"mailto:" + c.Contact}
@@ -691,30 +722,38 @@ func (c *ACMEClient) Obtain(ctx context.Context, csr *x509.CertificateRequest) (
 		names[n] = true
 		ids = append(ids, map[string]string{"type": "dns", "value": n})
 	}
-	res, data, err := c.post(ctx, c.dir.NewOrder, map[string]any{"identifiers": ids}, false, "")
+	orderURL, order, err := c.resume(ctx, names)
 	if err != nil {
 		return "", err
 	}
-	orderURL := res.Header.Get("Location")
-	if err := checkURL(orderURL); err != nil {
-		return "", err
-	}
-	var order acmeOrder
-	if err := json.Unmarshal(data, &order); err != nil {
-		return "", &ACMEError{Status: res.StatusCode, Detail: "the order could not be read"}
-	}
-	c.progress("order placed")
-	if len(order.Authorizations) > len(names) {
-		return "", errors.New("the certificate authority asked for more proofs than names were ordered")
-	}
-	// One name at a time: a wildcard and its base name share one record name.
-	for _, a := range order.Authorizations {
-		if err := c.solve(ctx, a, names); err != nil {
+	stage := "order picked up"
+	if orderURL == "" {
+		if orderURL, order, err = c.newOrder(ctx, ids); err != nil {
 			return "", err
 		}
+		stage = "order placed"
 	}
-	if _, _, err := c.post(ctx, order.Finalize, map[string]string{"csr": b64url.EncodeToString(csr.Raw)}, false, ""); err != nil {
-		return "", err
+	// The address is kept before anything else is done with the order.
+	if c.OnOrder != nil {
+		c.OnOrder(orderURL)
+	}
+	c.progress(stage)
+	if order.Status == "pending" {
+		if len(order.Authorizations) > len(names) {
+			return "", errors.New("the certificate authority asked for more proofs than names were ordered")
+		}
+		// One name at a time: a wildcard and its base name share one record name.
+		for _, a := range order.Authorizations {
+			if err := c.solve(ctx, a, names); err != nil {
+				return "", err
+			}
+		}
+	}
+	// An order picked up after the request was sent is already past this point.
+	if order.Status == "pending" || order.Status == "ready" {
+		if _, _, err := c.post(ctx, order.Finalize, map[string]string{"csr": b64url.EncodeToString(csr.Raw)}, false, ""); err != nil {
+			return "", err
+		}
 	}
 	for {
 		res, data, err := c.post(ctx, orderURL, nil, false, "")
@@ -745,4 +784,147 @@ func (c *ACMEClient) Obtain(ctx context.Context, csr *x509.CertificateRequest) (
 		return "", err
 	}
 	return string(chain), nil
+}
+
+// newOrder places an order. When the CA offers renewal information and the order renews
+// a certificate, it says which one; a CA that refuses that link is asked again without it.
+func (c *ACMEClient) newOrder(ctx context.Context, ids []map[string]string) (string, acmeOrder, error) {
+	var order acmeOrder
+	payload := map[string]any{"identifiers": ids}
+	if c.Replaces != nil && c.dir.RenewalInfo != "" {
+		if id, err := ARICertID(c.Replaces); err == nil {
+			payload["replaces"] = id
+		}
+	}
+	res, data, err := c.post(ctx, c.dir.NewOrder, payload, false, "")
+	var ae *ACMEError
+	if _, linked := payload["replaces"]; linked && errors.As(err, &ae) &&
+		(ae.Status == 409 || strings.HasSuffix(ae.Type, ":alreadyReplaced") || strings.HasSuffix(ae.Type, ":malformed")) {
+		// The link is a courtesy to the CA. The renewal itself must not depend on it.
+		delete(payload, "replaces")
+		res, data, err = c.post(ctx, c.dir.NewOrder, payload, false, "")
+	}
+	if err != nil {
+		return "", order, err
+	}
+	orderURL := res.Header.Get("Location")
+	if err := checkURL(orderURL); err != nil {
+		return "", order, err
+	}
+	if err := json.Unmarshal(data, &order); err != nil {
+		return "", order, &ACMEError{Status: res.StatusCode, Detail: "the order could not be read"}
+	}
+	return orderURL, order, nil
+}
+
+// resume looks at the order named by ResumeURL. It returns an empty address when a new
+// order has to be placed: nothing to pick up, the CA no longer has the order, the order
+// has failed, or it is for other names. A failure that may pass is returned as an error,
+// so the order is kept for the next try.
+func (c *ACMEClient) resume(ctx context.Context, names map[string]bool) (string, acmeOrder, error) {
+	var order acmeOrder
+	if c.ResumeURL == "" || checkURL(c.ResumeURL) != nil || !sameHost(c.ResumeURL, c.dir.NewOrder) {
+		return "", order, nil
+	}
+	_, data, err := c.post(ctx, c.ResumeURL, nil, false, "")
+	if err != nil {
+		var ae *ACMEError
+		if errors.As(err, &ae) && !ae.Temporary() {
+			return "", order, nil
+		}
+		return "", order, err
+	}
+	if json.Unmarshal(data, &order) != nil || len(order.Identifiers) != len(names) {
+		return "", acmeOrder{}, nil
+	}
+	for _, id := range order.Identifiers {
+		if id.Type != "dns" || !names[strings.ToLower(id.Value)] {
+			return "", acmeOrder{}, nil
+		}
+	}
+	switch order.Status {
+	case "pending", "ready", "processing", "valid":
+		if checkURL(order.Finalize) != nil {
+			return "", acmeOrder{}, nil
+		}
+		return c.ResumeURL, order, nil
+	}
+	return "", acmeOrder{}, nil // invalid, expired or unknown
+}
+
+func sameHost(a, b string) bool {
+	ua, err1 := url.Parse(a)
+	ub, err2 := url.Parse(b)
+	return err1 == nil && err2 == nil && ua.Host != "" && strings.EqualFold(ua.Host, ub.Host)
+}
+
+// RenewalInfo is what a CA says about when to renew one certificate (RFC 9773).
+type RenewalInfo struct {
+	WindowStart    time.Time
+	WindowEnd      time.Time
+	ExplanationURL string
+	// RetryAfter is how long the CA asks to wait before the next question, 0 if it
+	// did not say.
+	RetryAfter time.Duration
+}
+
+// ARICertID names a certificate to its CA: the issuer's key identifier and the serial
+// number, each in base64 for addresses, joined by a dot.
+func ARICertID(cert *x509.Certificate) (string, error) {
+	if cert == nil || len(cert.AuthorityKeyId) == 0 || cert.SerialNumber == nil || cert.SerialNumber.Sign() < 0 {
+		return "", errors.New("the certificate has no issuer key identifier or no usable serial number")
+	}
+	serial := cert.SerialNumber.Bytes()
+	// The serial as DER holds it: a leading zero byte when the top bit is set.
+	if len(serial) == 0 || serial[0]&0x80 != 0 {
+		serial = append([]byte{0}, serial...)
+	}
+	return b64url.EncodeToString(cert.AuthorityKeyId) + "." + b64url.EncodeToString(serial), nil
+}
+
+// ErrNoRenewalInfo says the CA does not offer renewal information.
+var ErrNoRenewalInfo = errors.New("the certificate authority does not offer renewal information")
+
+// RenewalInfo asks the CA when a certificate it issued should be renewed. The question
+// is not signed and needs no account.
+func (c *ACMEClient) RenewalInfo(ctx context.Context, cert *x509.Certificate) (*RenewalInfo, error) {
+	id, err := ARICertID(cert)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.loadDirectory(ctx); err != nil {
+		return nil, err
+	}
+	if c.dir.RenewalInfo == "" {
+		return nil, ErrNoRenewalInfo
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(c.dir.RenewalInfo, "/")+"/"+id, nil)
+	if err != nil {
+		return nil, err
+	}
+	res, err := c.httpClient().Do(req)
+	if err != nil {
+		return nil, &ACMEError{Detail: err.Error()}
+	}
+	data, _ := io.ReadAll(io.LimitReader(res.Body, 1<<16))
+	res.Body.Close()
+	if res.StatusCode != 200 {
+		return nil, problemOf(res.StatusCode, res.Header, data, c.now())
+	}
+	var body struct {
+		SuggestedWindow struct {
+			Start time.Time `json:"start"`
+			End   time.Time `json:"end"`
+		} `json:"suggestedWindow"`
+		ExplanationURL string `json:"explanationURL"`
+	}
+	if err := json.Unmarshal(data, &body); err != nil || body.SuggestedWindow.Start.IsZero() || !body.SuggestedWindow.End.After(body.SuggestedWindow.Start) {
+		return nil, &ACMEError{Status: 200, Detail: "the renewal information has no usable window"}
+	}
+	info := &RenewalInfo{WindowStart: body.SuggestedWindow.Start.UTC(), WindowEnd: body.SuggestedWindow.End.UTC(), RetryAfter: retryAfter(res.Header, c.now())}
+	// The explanation is shown to people, so only a plain https address is kept.
+	if u, err := url.Parse(body.ExplanationURL); err == nil && u.Scheme == "https" && u.Host != "" && u.User == nil && len(body.ExplanationURL) <= 500 {
+		info.ExplanationURL = body.ExplanationURL
+	}
+	return info, nil
 }

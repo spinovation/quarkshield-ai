@@ -749,9 +749,9 @@ Nothing has to be switched on. A binding renews by itself once all of these hold
 
 - The CLM license is active, the binding is not paused, and its grant is usable.
 - The helper has reported the certificate that is installed. `quarkshield-clm run` does this when it starts, when the certificate changes, and once an hour. A binding with no certificate yet needs its first renewal started by hand (step 11), or the certificate in use adopted (step 12c).
-- Only the share of the certificate's lifetime named in the grant is left.
+- Only the share of the certificate's lifetime named in the grant is left, or the time the certificate authority suggested has come (see "Renewal timing from the certificate authority" below).
 
-The server checks every five minutes. A renewal it starts is the same job as one started by hand, with trigger `expiry`, and passes the same checks.
+The server checks every five minutes. A renewal it starts is the same job as one started by hand, with trigger `expiry` (or `ari` when the certificate authority's window set the time), and passes the same checks.
 
 See the schedule of each binding:
 
@@ -768,6 +768,23 @@ Each binding has a `renewal` object:
 | `in_progress` | A renewal is running. |
 | `held` | Due, but held back. `reason` says why, and `heldUntil` says until when if that is known. |
 | `off` | Will not start by itself. `reason` says why (paused, no grant, no installed certificate reported, license not active, and so on). |
+
+The `renewal` object also has `timedBy` (`ari` or `lifetime`) and, when the certificate authority has answered, `renewalInfo` with the window, when it was last checked and the authority's explanation address if it gave one.
+
+**Renewal timing from the certificate authority (ARI)**
+
+Some ACME certificate authorities, Let's Encrypt among them, say when each certificate should be renewed (ACME Renewal Information, RFC 9773). They move that time forward when a certificate has to be replaced early, for example before a mass revocation. To use it, the approver sets `"use_ari": true` under `renewal` in the grant. Nothing is set on the runner.
+
+- The runner asks the certificate authority about each installed certificate of the grants that name it. It asks as often as the authority says, between one hour and one day, and every six hours when the authority does not say. The question needs no account and no credential.
+- The runner passes the window to the server. Each binding renews at its own fixed moment inside the window, so that many certificates do not renew at once.
+- A window that has already passed means "renew now": the renewal starts at the next check. The weekly limit and the hold after a failure still apply.
+- The window can also be later than the grant's share of lifetime. It is followed, but never later than the last tenth of the certificate's lifetime.
+- The share of lifetime in the grant decides again when the authority has no renewal information, when the grant sets `use_ari` to `false`, when the connector is a private certificate authority, or when the runner has not refreshed the answer for three days.
+- When the runner orders the new certificate it tells the authority which certificate the order replaces. If the authority refuses that link, the runner orders without it.
+
+**A runner that stops part way through an order**
+
+The runner keeps the address of an open order in `acme/orders/` in its directory. If the runner stops, loses its connection or is restarted, the next try of the same job picks that order up: names already proven are not proven again, and a certificate the authority has already issued is fetched, not issued a second time. A new order is placed only when the authority no longer has the order, the order has failed, or the note is for another signing request, account or certificate authority. Notes are removed when the certificate arrives, and after two weeks otherwise.
 
 **When a due renewal is held back**
 
@@ -851,6 +868,8 @@ The three private certificate authority connectors were tested against pretend V
 
 HTTP validation was tested against the pretend certificate authority, which fetches the answer over real HTTP on the test machine the way a certificate authority does: a full order in each of the three modes (a file server over the web root, the runner's own listener, and a web server that answers by itself), with the runner started under a tight umask, and the refusals (a wildcard, a missing web root, a port already in use, a web server that answers something else, nothing listening). Account binding was tested against the same pretend authority, which checks the binding's signature, key ID, address and account key and accepts each key once: a first order that binds, a second order that finds the account without sending the key again, the three signature strengths, and the refusals (wrong key, unknown key ID, used key, unreadable or malformed key file, no `eab` part when one is demanded). Both sides of these two checks are QuarkShield code. They were **not** tested against Let's Encrypt, ZeroSSL or any other real certificate authority, against another ACME implementation, on port 80, or with a real Nginx or Apache serving the answer; the Nginx lines in Step 12-HTTP were not run.
 
+Renewal timing from the certificate authority was tested in three parts. The runner's side ran against the pretend certificate authority: the certificate's name is worked out as in the example of RFC 9773, the window and the wait are read, a window that runs backwards is refused, and an order names the certificate it replaces and still goes through when the authority refuses that link. The server's rule is covered by automated tests: the moment inside the window, an earlier and a later window, the limit of the last tenth of lifetime, and an answer that has gone stale. The server's two new device calls, the stored columns and the scheduler were run against a throwaway PostgreSQL database with the functions called directly: a renewal started with trigger `ari` once the window had passed, and the runner's order step was handed the certificate it replaces. Picking up an order was tested against the pretend authority by cutting a run off at three points (after the order was placed, after one of two names was proven, and after the authority had issued): each time the next try used the same order and one certificate was issued. These were **not** tested with the real tools talking to a running server over the network, against Let's Encrypt or any other real certificate authority, or by stopping a real runner process.
+
 Installing was tested with real Nginx 1.31.11 and real Apache 2.4.66 on macOS, run as an ordinary user on high ports, with the commands named in `helper.json`. It was **not** tested on Linux, as root, on port 443, or with the built-in `systemctl` commands.
 
 Automatic renewal was tested on the same local server with the real tools and a 30-second check: two certificates past their renewal point were renewed without anyone starting a job, one of them waited in `ISSUED` for a window three days away, a new certificate was left alone, and a cancelled renewal was not started again. The window arithmetic is checked with the same cases on the server and in the helper. It was **not** tested over days of real time, on a real server's five-minute timer, or with the helper refusing an install that the server offered outside a window (the two would have to disagree about the time).
@@ -878,10 +897,10 @@ Not tested:
 | Azure China, and clouds other than Azure public and Azure Government | Not supported. |
 | HTTP validation through the helper on the web server, TLS-ALPN validation | With HTTP validation the runner itself must write into the web root or answer on port 80, or the web server must be set to answer by itself (Step 12-HTTP). The helper takes no part in the proof. |
 | ML-DSA certificates from a private certificate authority | ML-DSA profiles fail with a clear reason. |
-| Renewal timing from the certificate authority (ARI) | `use_ari` in the grant is read but not used. Renewals are timed by the lifetime fraction only. |
+| Renewal information for private certificate authorities, and showing the authority's window in the console | ARI works with ACME connectors only. The console shows the reason and the due date; the window itself is in the `renewal` object of the API. |
 | Starting the first certificate of a binding by itself | A binding with nothing installed and nothing adopted needs its first renewal started by hand. |
 | A warning when the next window is after the certificate's end date | The schedule shows both dates; nobody is told. |
-| Picking up an order after the runner stops part way | The step is tried again from the start, which places a new order. |
+| Picking up a request to a private certificate authority after the runner stops part way | Only ACME orders are picked up. AWS Private CA returns the same certificate for a repeat within about five minutes; Vault and AD CS issue again. |
 | Writing or signing a grant in the console | By design. The approver writes and signs the grant with `quarkshield-approver`; the console only uploads the signed file. |
 | A console view of the audit log | The log can be exported as a file, not read on screen. |
 | The tenant console on a phone-sized screen | The console's side menu covers the page at that width. This is so for every tab. |

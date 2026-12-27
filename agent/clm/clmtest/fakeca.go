@@ -106,6 +106,18 @@ type FakeCA struct {
 	EABRequired bool
 	EABKeys     map[string][]byte
 	EABUsed     map[string]int
+	// Renewal information (ARI, RFC 9773). NoARI leaves it out of the directory.
+	// ARIWindows sets the window for a certificate, by its ARI ID; other certificates
+	// this CA issued get a window two thirds through their lifetime. RefuseReplaces is
+	// the problem type a new order that names a replaced certificate is refused with.
+	NoARI          bool
+	ARIWindows     map[string][2]time.Time
+	ARIRetryAfter  int // seconds, 0 for none
+	ARIExplanation string
+	RefuseReplaces string
+	Replaced       map[string]int // ARI ID -> orders that said they replace it
+	ARIRequests    int
+	issuedByARI    map[string]*x509.Certificate
 
 	nonces   map[string]bool
 	accounts map[string]*ecdsa.PublicKey // by account address
@@ -169,6 +181,7 @@ func NewFakeCA() *FakeCA {
 		GoogleProject: "pretend-project", GoogleZone: "example-zone", GoogleEmail: "clm-runner@pretend-project.iam.gserviceaccount.com",
 		gPending: map[string]int{}, accessTokens: map[string]string{}, cloudTTL: map[string]int{}, cloudETag: map[string]string{},
 		nonces: map[string]bool{}, EABKeys: map[string][]byte{}, EABUsed: map[string]int{},
+		ARIWindows: map[string][2]time.Time{}, Replaced: map[string]int{}, issuedByARI: map[string]*x509.Certificate{},
 		accounts: map[string]*ecdsa.PublicKey{}, orders: map[string]*order{}, txt: map[string]map[string]string{}, CNAMEs: map[string]string{}}
 	ca.root, ca.rootKey = mustCA("Pretend Root (tests only)", nil, nil)
 	ca.inter, ca.interKey = mustCA("Pretend Issuing CA (tests only)", ca.root, ca.rootKey)
@@ -320,11 +333,20 @@ func (ca *FakeCA) verify(r *http.Request) (payload []byte, account string, err e
 }
 
 func (ca *FakeCA) orderView(o *order) map[string]any {
-	v := map[string]any{"status": o.status, "finalize": ca.Server.URL + "/finalize/" + o.id, "identifiers": []any{}}
+	ids, proven := []any{}, 0
 	var authz []string
-	for i := range o.names {
+	for i, n := range o.names {
+		ids = append(ids, map[string]string{"type": "dns", "value": n})
 		authz = append(authz, fmt.Sprintf("%s/authz/%s/%d", ca.Server.URL, o.id, i))
+		if o.valid[n] {
+			proven++
+		}
 	}
+	status := o.status
+	if status == "pending" && proven == len(o.names) {
+		status = "ready" // every name is proven; the order waits for the signing request
+	}
+	v := map[string]any{"status": status, "finalize": ca.Server.URL + "/finalize/" + o.id, "identifiers": ids}
 	v["authorizations"] = authz
 	if o.status == "valid" {
 		v["certificate"] = ca.Server.URL + "/cert/" + o.id
@@ -353,6 +375,9 @@ func (ca *FakeCA) issue(o *order, csr *x509.CertificateRequest) error {
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, ca.inter, pub, ca.interKey)
 	if err != nil {
 		return err
+	}
+	if leaf, err := x509.ParseCertificate(der); err == nil {
+		ca.issuedByARI[ARIID(leaf)] = leaf
 	}
 	o.chain = string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})) +
 		string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.inter.Raw}))
@@ -391,7 +416,13 @@ func (ca *FakeCA) serve(w http.ResponseWriter, r *http.Request) {
 		if ca.EABRequired {
 			dir["meta"] = map[string]any{"externalAccountRequired": true}
 		}
+		if !ca.NoARI {
+			dir["renewalInfo"] = ca.Server.URL + "/renewal-info"
+		}
 		_ = json.NewEncoder(w).Encode(dir)
+		return
+	case strings.HasPrefix(p, "/renewal-info/") && r.Method == http.MethodGet && !ca.NoARI:
+		ca.serveRenewalInfo(w, strings.TrimPrefix(p, "/renewal-info/"))
 		return
 	case p == "/nonce":
 		w.Header().Set("Replay-Nonce", ca.newNonce())
@@ -460,10 +491,25 @@ func (ca *FakeCA) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		var req struct {
 			Identifiers []struct{ Type, Value string } `json:"identifiers"`
+			Replaces    string                         `json:"replaces"`
 		}
 		if json.Unmarshal(payload, &req) != nil || len(req.Identifiers) == 0 {
 			ca.problem(w, 400, "malformed", "no identifiers")
 			return
+		}
+		if req.Replaces != "" {
+			switch {
+			case ca.RefuseReplaces != "":
+				ca.problem(w, 409, ca.RefuseReplaces, "the order cannot replace that certificate")
+				return
+			case ca.NoARI || ca.issuedByARI[req.Replaces] == nil:
+				ca.problem(w, 400, "malformed", "replaces names a certificate this CA did not issue")
+				return
+			case ca.Replaced[req.Replaces] > 0:
+				ca.problem(w, 409, "alreadyReplaced", "that certificate was already replaced")
+				return
+			}
+			ca.Replaced[req.Replaces]++
 		}
 		ca.seq++
 		o := &order{id: fmt.Sprintf("o%d", ca.seq), account: account, status: "pending", valid: map[string]bool{}, tokens: map[string]string{},
@@ -552,6 +598,10 @@ func (ca *FakeCA) serve(w http.ResponseWriter, r *http.Request) {
 				ca.problem(w, 403, "orderNotReady", "not every name is proven")
 				return
 			}
+		}
+		if o.status != "pending" {
+			ca.problem(w, 403, "orderNotReady", "the order already has its signing request")
+			return
 		}
 		var req struct {
 			CSR string `json:"csr"`
@@ -649,6 +699,49 @@ func (ca *FakeCA) checkEAB(protected, payload, signature string) (string, error)
 		return "", errors.New("unauthorized: the binding is for a different account key")
 	}
 	return kid, nil
+}
+
+// ARIID is the name RFC 9773 gives a certificate: the issuer's key identifier and the
+// serial number as DER holds it, each in base64 for addresses, joined by a dot.
+func ARIID(cert *x509.Certificate) string {
+	serial := cert.SerialNumber.Bytes()
+	if len(serial) == 0 || serial[0]&0x80 != 0 {
+		serial = append([]byte{0}, serial...)
+	}
+	return b64.EncodeToString(cert.AuthorityKeyId) + "." + b64.EncodeToString(serial)
+}
+
+// ForgetOrders drops every order, as a CA does once orders are old.
+func (ca *FakeCA) ForgetOrders() {
+	ca.mu.Lock()
+	defer ca.mu.Unlock()
+	ca.orders = map[string]*order{}
+}
+
+func (ca *FakeCA) serveRenewalInfo(w http.ResponseWriter, id string) {
+	ca.ARIRequests++
+	cert := ca.issuedByARI[id]
+	win, set := ca.ARIWindows[id]
+	if cert == nil && !set {
+		w.Header().Set("Content-Type", "application/problem+json")
+		w.WriteHeader(404)
+		_ = json.NewEncoder(w).Encode(map[string]string{"type": "urn:ietf:params:acme:error:malformed", "detail": "no such certificate"})
+		return
+	}
+	if !set {
+		life := cert.NotAfter.Sub(cert.NotBefore)
+		start := cert.NotBefore.Add(life * 2 / 3)
+		win = [2]time.Time{start, start.Add(life / 30)}
+	}
+	if ca.ARIRetryAfter > 0 {
+		w.Header().Set("Retry-After", fmt.Sprint(ca.ARIRetryAfter))
+	}
+	body := map[string]any{"suggestedWindow": map[string]string{"start": win[0].UTC().Format(time.RFC3339), "end": win[1].UTC().Format(time.RFC3339)}}
+	if ca.ARIExplanation != "" {
+		body["explanationURL"] = ca.ARIExplanation
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(body)
 }
 
 // fetchHTTP01 fetches the answer the way a CA does, from port 80 of the name unless

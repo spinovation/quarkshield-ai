@@ -25,7 +25,7 @@ const isoSeconds = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
 
 export interface Leased {
   job: { job_id: string; binding_id: string; grant_id: string; grant_version: number; kind: string; step: string; trigger: string; lease_expires_at: string };
-  data: { csr_pem?: string; certificate_pem?: string };
+  data: { csr_pem?: string; certificate_pem?: string; replaces_certificate_pem?: string };
 }
 
 /**
@@ -58,7 +58,7 @@ export const leaseNextJob = async (d: JobDevice, now = new Date()): Promise<Leas
   try {
     await client.query('BEGIN');
     const c = await client.query(
-      `SELECT j.*, b.paused, g.body AS grant_body FROM clm_jobs j
+      `SELECT j.*, b.paused, b.installed_cert_pem, g.body AS grant_body FROM clm_jobs j
          JOIN clm_bindings b ON b.id = j.binding_id
          JOIN clm_grants g ON g.binding_id = j.binding_id AND g.version = j.grant_version
         WHERE j.tenant_name = $1 AND j.active
@@ -114,10 +114,17 @@ export const leaseNextJob = async (d: JobDevice, now = new Date()): Promise<Leas
                 not_before = NULL, updated_at = $5 WHERE id = $1`, [j.id, state, d.id, leaseExpires, now]);
       await appendClmEvent(client, d.tenant, { eventType: 'JOB_LEASED', actor: `device:${d.id}`, jobId: j.id,
         details: { binding_id: j.binding_id, step, attempt: Number(j.attempts) + 1 } }, now);
+      // With renewal information on, the runner tells the authority which certificate
+      // the order replaces. The certificate is public; a grant that cannot be read was
+      // already refused above or is refused by the runner.
+      let replaces: string | undefined;
+      if (step === 'ORDER' && j.installed_cert_pem) {
+        try { if (parseGrant(Buffer.from(j.grant_body, 'latin1')).renewal.useAri) replaces = j.installed_cert_pem; } catch { /* no link */ }
+      }
       leased = {
         job: { job_id: j.id, binding_id: j.binding_id, grant_id: j.grant_id, grant_version: Number(j.grant_version), kind: j.kind,
           step, trigger: j.trigger, lease_expires_at: isoSeconds(leaseExpires) },
-        data: step === 'ORDER' ? { csr_pem: j.csr_pem } : step === 'DEPLOY' ? { certificate_pem: j.certificate_pem } : {},
+        data: step === 'ORDER' ? { csr_pem: j.csr_pem, ...(replaces ? { replaces_certificate_pem: replaces } : {}) } : step === 'DEPLOY' ? { certificate_pem: j.certificate_pem } : {},
       };
       break;
     }
@@ -209,8 +216,8 @@ export const reportJobResult = async (d: JobDevice, jobId: string, input: Result
       try {
         const c = readInstalledCert(j.certificate_pem);
         await client.query(
-          `UPDATE clm_bindings SET installed_fingerprint = $2, installed_serial = $3, installed_not_before = $4, installed_not_after = $5, installed_reported_at = $6 WHERE id = $1`,
-          [j.binding_id, c.fingerprintSha256, c.serial, c.notBefore, c.notAfter, now]);
+          `UPDATE clm_bindings SET installed_fingerprint = $2, installed_serial = $3, installed_not_before = $4, installed_not_after = $5, installed_reported_at = $6, installed_cert_pem = $7 WHERE id = $1`,
+          [j.binding_id, c.fingerprintSha256, c.serial, c.notBefore, c.notAfter, now, c.pem]);
       } catch (e) { if (!(e instanceof ClmError)) throw e; }
     }
     if (t.event) await appendClmEvent(client, d.tenant, { eventType: t.event, actor: `device:${d.id}`, jobId: j.id, details }, now);
@@ -231,7 +238,7 @@ export const reportJobResult = async (d: JobDevice, jobId: string, input: Result
  */
 export const startJob = async (
   client: { query: typeof pool.query }, tenant: string, bindingId: string,
-  by: { trigger: 'manual' | 'expiry'; createdBy: string; actor: string }, now: Date,
+  by: { trigger: 'manual' | 'expiry' | 'ari'; createdBy: string; actor: string }, now: Date,
 ): Promise<{ job: any } | { refusal: [number, string] }> => {
   const no = (status: number, message: string) => ({ refusal: [status, message] as [number, string] });
   const b = await client.query(

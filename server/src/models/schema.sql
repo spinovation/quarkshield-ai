@@ -681,6 +681,15 @@ ALTER TABLE clm_bindings ADD COLUMN IF NOT EXISTS installed_serial      TEXT;
 ALTER TABLE clm_bindings ADD COLUMN IF NOT EXISTS installed_not_before  TIMESTAMP WITH TIME ZONE;
 ALTER TABLE clm_bindings ADD COLUMN IF NOT EXISTS installed_not_after   TIMESTAMP WITH TIME ZONE;
 ALTER TABLE clm_bindings ADD COLUMN IF NOT EXISTS installed_reported_at TIMESTAMP WITH TIME ZONE;
+-- The installed certificate itself (public), so a runner can ask the certificate authority
+-- when to renew it (ARI, RFC 9773), and what the authority answered. The answer counts
+-- only while ari_fingerprint is the installed certificate.
+ALTER TABLE clm_bindings ADD COLUMN IF NOT EXISTS installed_cert_pem    TEXT;
+ALTER TABLE clm_bindings ADD COLUMN IF NOT EXISTS ari_fingerprint       TEXT;
+ALTER TABLE clm_bindings ADD COLUMN IF NOT EXISTS ari_window_start      TIMESTAMP WITH TIME ZONE;
+ALTER TABLE clm_bindings ADD COLUMN IF NOT EXISTS ari_window_end        TIMESTAMP WITH TIME ZONE;
+ALTER TABLE clm_bindings ADD COLUMN IF NOT EXISTS ari_explanation_url   TEXT;
+ALTER TABLE clm_bindings ADD COLUMN IF NOT EXISTS ari_checked_at        TIMESTAMP WITH TIME ZONE;
 
 -- clm_grants: approver-signed statements of what CLM may do for a binding. `body` is
 -- the exact signed bytes. Rows are never edited; a newer version supersedes an older one.
