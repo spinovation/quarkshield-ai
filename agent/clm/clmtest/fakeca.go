@@ -3,7 +3,8 @@
 // FakeCA speaks enough ACME (RFC 8555) and enough of the Cloudflare, Route 53, Azure and Google DNS APIs, of DNS dynamic
 // update, and of the Vault, AWS Private CA and AD CS issuing APIs to run a
 // whole order on one machine. It checks what a real CA checks about a request: the
-// signature, the nonce, the address signed for, and the TXT record. It issues
+// signature, the nonce, the address signed for, the TXT record or the HTTP-01 answer,
+// and an external account binding. It issues
 // certificates from a throwaway CA that nothing trusts. It is never part of a release.
 package clmtest
 
@@ -11,9 +12,11 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
+	"crypto/sha512"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/base64"
@@ -21,6 +24,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"math/big"
 	"net"
@@ -94,9 +98,18 @@ type FakeCA struct {
 	Lifetime     time.Duration // certificate lifetime, default 90 days
 	HideTXT      bool          // the resolver never shows TXT records
 	CNAMEs       map[string]string
+	// HTTP01Target is the host:port this CA fetches HTTP-01 answers from, in place of
+	// port 80 of the name. The name still goes in the Host header.
+	HTTP01Target string
+	// EABRequired makes new accounts need an external account binding. EABKeys are the
+	// keys it accepts, by key ID; each is good for one new account.
+	EABRequired bool
+	EABKeys     map[string][]byte
+	EABUsed     map[string]int
 
 	nonces   map[string]bool
 	accounts map[string]*ecdsa.PublicKey // by account address
+	lastJWK  *ecdsa.PublicKey            // the key of the request being served, when it carried one
 	orders   map[string]*order
 	txt      map[string]map[string]string // name -> record id -> value
 	seq      int
@@ -110,7 +123,10 @@ type FakeCA struct {
 	OrdersPlaced int
 	TXTCreated   int
 	TXTDeleted   int
-	Accounts     int
+	Accounts     int // account requests answered
+	// AccountsCreated counts new accounts; HTTPFetches the HTTP-01 answers fetched.
+	AccountsCreated int
+	HTTPFetches     int
 }
 
 type order struct {
@@ -119,6 +135,8 @@ type order struct {
 	names   []string
 	valid   map[string]bool
 	tokens  map[string]string
+	method  map[string]string // name -> the challenge type that was answered
+	why     map[string]string // name -> why validation failed
 	status  string
 	polls   int
 	chain   string
@@ -150,7 +168,7 @@ func NewFakeCA() *FakeCA {
 		AzureZone: "example.com", AzureMetadata: map[string]map[string]string{},
 		GoogleProject: "pretend-project", GoogleZone: "example-zone", GoogleEmail: "clm-runner@pretend-project.iam.gserviceaccount.com",
 		gPending: map[string]int{}, accessTokens: map[string]string{}, cloudTTL: map[string]int{}, cloudETag: map[string]string{},
-		nonces:   map[string]bool{},
+		nonces: map[string]bool{}, EABKeys: map[string][]byte{}, EABUsed: map[string]int{},
 		accounts: map[string]*ecdsa.PublicKey{}, orders: map[string]*order{}, txt: map[string]map[string]string{}, CNAMEs: map[string]string{}}
 	ca.root, ca.rootKey = mustCA("Pretend Root (tests only)", nil, nil)
 	ca.inter, ca.interKey = mustCA("Pretend Issuing CA (tests only)", ca.root, ca.rootKey)
@@ -293,8 +311,9 @@ func (ca *FakeCA) verify(r *http.Request) (payload []byte, account string, err e
 	if !ecdsa.Verify(pub, digest[:], new(big.Int).SetBytes(sig[:32]), new(big.Int).SetBytes(sig[32:])) {
 		return nil, "", errors.New("unauthorized: bad signature")
 	}
+	ca.lastJWK = nil
 	if head.JWK != nil {
-		ca.accounts[account] = pub
+		ca.lastJWK = pub // the account is created by the newAccount handler, not here
 	}
 	payload, _ = b64.DecodeString(jws.Payload)
 	return payload, account, nil
@@ -368,7 +387,11 @@ func (ca *FakeCA) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case p == "/dir" && r.Method == http.MethodGet:
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"newNonce": ca.Server.URL + "/nonce", "newAccount": ca.Server.URL + "/acct", "newOrder": ca.Server.URL + "/order"})
+		dir := map[string]any{"newNonce": ca.Server.URL + "/nonce", "newAccount": ca.Server.URL + "/acct", "newOrder": ca.Server.URL + "/order"}
+		if ca.EABRequired {
+			dir["meta"] = map[string]any{"externalAccountRequired": true}
+		}
+		_ = json.NewEncoder(w).Encode(dir)
 		return
 	case p == "/nonce":
 		w.Header().Set("Replay-Nonce", ca.newNonce())
@@ -388,14 +411,45 @@ func (ca *FakeCA) serve(w http.ResponseWriter, r *http.Request) {
 	switch parts[0] {
 	case "acct":
 		var a struct {
-			TermsOfServiceAgreed bool `json:"termsOfServiceAgreed"`
+			TermsOfServiceAgreed   bool                                            `json:"termsOfServiceAgreed"`
+			OnlyReturnExisting     bool                                            `json:"onlyReturnExisting"`
+			ExternalAccountBinding *struct{ Protected, Payload, Signature string } `json:"externalAccountBinding"`
 		}
 		_ = json.Unmarshal(payload, &a)
+		if ca.lastJWK == nil {
+			ca.problem(w, 400, "malformed", "a new account request carries the account key")
+			return
+		}
+		if ca.accounts[account] != nil {
+			ca.Accounts++
+			w.Header().Set("Location", account)
+			ca.reply(w, 200, map[string]string{"status": "valid"})
+			return
+		}
+		if a.OnlyReturnExisting {
+			ca.problem(w, 400, "accountDoesNotExist", "no account for this key")
+			return
+		}
 		if !a.TermsOfServiceAgreed {
 			ca.problem(w, 403, "userActionRequired", "the terms must be accepted")
 			return
 		}
+		if ca.EABRequired || a.ExternalAccountBinding != nil {
+			if a.ExternalAccountBinding == nil {
+				ca.problem(w, 403, "externalAccountRequired", "this CA needs an external account binding")
+				return
+			}
+			kid, err := ca.checkEAB(a.ExternalAccountBinding.Protected, a.ExternalAccountBinding.Payload, a.ExternalAccountBinding.Signature)
+			if err != nil {
+				kind, detail, _ := strings.Cut(err.Error(), ": ")
+				ca.problem(w, 403, kind, detail)
+				return
+			}
+			ca.EABUsed[kid]++
+		}
+		ca.accounts[account] = ca.lastJWK
 		ca.Accounts++
+		ca.AccountsCreated++
 		w.Header().Set("Location", account)
 		ca.reply(w, 201, map[string]string{"status": "valid"})
 	case "order":
@@ -412,7 +466,8 @@ func (ca *FakeCA) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		ca.seq++
-		o := &order{id: fmt.Sprintf("o%d", ca.seq), account: account, status: "pending", valid: map[string]bool{}, tokens: map[string]string{}}
+		o := &order{id: fmt.Sprintf("o%d", ca.seq), account: account, status: "pending", valid: map[string]bool{}, tokens: map[string]string{},
+			method: map[string]string{}, why: map[string]string{}}
 		for _, id := range req.Identifiers {
 			if id.Type != "dns" || strings.HasSuffix(id.Value, ".invalid") {
 				ca.problem(w, 400, "rejectedIdentifier", "the name "+id.Value+" cannot be issued")
@@ -427,7 +482,7 @@ func (ca *FakeCA) serve(w http.ResponseWriter, r *http.Request) {
 		ca.OrdersPlaced++
 		w.Header().Set("Location", ca.Server.URL+"/orderstatus/"+o.id)
 		ca.reply(w, 201, ca.orderView(o))
-	case "authz", "chal":
+	case "authz", "chal", "chalhttp":
 		o := ca.orders[parts[1]]
 		var i int
 		if o == nil || o.account != account || len(parts) != 3 {
@@ -441,9 +496,24 @@ func (ca *FakeCA) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		name := o.names[i]
 		base := strings.TrimPrefix(name, "*.")
-		ch := map[string]any{"type": "dns-01", "url": fmt.Sprintf("%s/chal/%s/%d", ca.Server.URL, o.id, i), "token": o.tokens[name], "status": "pending"}
+		chDNS := map[string]any{"type": "dns-01", "url": fmt.Sprintf("%s/chal/%s/%d", ca.Server.URL, o.id, i), "token": o.tokens[name], "status": "pending"}
+		chHTTP := map[string]any{"type": "http-01", "url": fmt.Sprintf("%s/chalhttp/%s/%d", ca.Server.URL, o.id, i), "token": o.tokens[name], "status": "pending"}
+		ch := chDNS
+		if parts[0] == "chalhttp" || (parts[0] == "authz" && o.method[name] == "http-01") {
+			ch = chHTTP
+		}
 		status := "pending"
+		if parts[0] == "chalhttp" {
+			o.method[name] = "http-01"
+			found, why := ca.fetchHTTP01(name, o.tokens[name], thumbprint(ca.accounts[account]))
+			o.valid[name], o.why[name] = found, why
+			if !found {
+				o.status = "invalid"
+			}
+		}
 		if parts[0] == "chal" {
+			o.method[name] = "dns-01"
+			o.why[name] = "no TXT record with the expected value at _acme-challenge." + base
 			// Look for the TXT record, following one CNAME, as a CA would.
 			record := "_acme-challenge." + base
 			if t, ok := ca.CNAMEs[record]; ok {
@@ -463,14 +533,14 @@ func (ca *FakeCA) serve(w http.ResponseWriter, r *http.Request) {
 			status, ch["status"] = "valid", "valid"
 		} else if done {
 			status, ch["status"] = "invalid", "invalid"
-			ch["error"] = map[string]string{"type": "urn:ietf:params:acme:error:unauthorized", "detail": "no TXT record with the expected value at _acme-challenge." + base}
+			ch["error"] = map[string]string{"type": "urn:ietf:params:acme:error:unauthorized", "detail": o.why[name]}
 		}
-		if parts[0] == "chal" {
+		if parts[0] != "authz" {
 			ca.reply(w, 200, ch)
 			return
 		}
 		ca.reply(w, 200, map[string]any{"status": status, "identifier": map[string]string{"type": "dns", "value": base},
-			"wildcard": strings.HasPrefix(name, "*."), "challenges": []any{ch, map[string]any{"type": "http-01", "url": ca.Server.URL + "/unused", "token": "unused-unused-unused"}}})
+			"wildcard": strings.HasPrefix(name, "*."), "challenges": []any{chDNS, chHTTP}})
 	case "finalize":
 		o := ca.orders[parts[1]]
 		if o == nil || o.account != account {
@@ -531,6 +601,86 @@ func (ca *FakeCA) serve(w http.ResponseWriter, r *http.Request) {
 	default:
 		ca.problem(w, 404, "malformed", "no such address")
 	}
+}
+
+var eabAlgs = map[string]func() hash.Hash{"HS256": sha256.New, "HS384": sha512.New384, "HS512": sha512.New}
+
+// checkEAB checks an external account binding the way a CA does: a known key that has
+// not been used, signed for the new account address, over the very key of the request.
+func (ca *FakeCA) checkEAB(protected, payload, signature string) (string, error) {
+	ph, _ := b64.DecodeString(protected)
+	var head map[string]any
+	if json.Unmarshal(ph, &head) != nil {
+		return "", errors.New("malformed: the binding's header cannot be read")
+	}
+	alg, _ := head["alg"].(string)
+	kid, _ := head["kid"].(string)
+	newHash := eabAlgs[alg]
+	if newHash == nil {
+		return "", errors.New("malformed: the binding must use HS256, HS384 or HS512")
+	}
+	if _, has := head["nonce"]; has {
+		return "", errors.New("malformed: the binding must not carry a nonce")
+	}
+	if u, _ := head["url"].(string); u != ca.Server.URL+"/acct" {
+		return "", errors.New("unauthorized: the binding is signed for a different address")
+	}
+	key, ok := ca.EABKeys[kid]
+	if !ok {
+		return "", errors.New("unauthorized: the binding's key ID is not known")
+	}
+	if ca.EABUsed[kid] > 0 {
+		return "", errors.New("unauthorized: the binding key was already used")
+	}
+	mac := hmac.New(newHash, key)
+	mac.Write([]byte(protected + "." + payload))
+	sig, _ := b64.DecodeString(signature)
+	if !hmac.Equal(sig, mac.Sum(nil)) {
+		return "", errors.New("unauthorized: the binding's signature is wrong")
+	}
+	raw, _ := b64.DecodeString(payload)
+	var jwk struct{ Crv, Kty, X, Y string }
+	if json.Unmarshal(raw, &jwk) != nil || jwk.Kty != "EC" || jwk.Crv != "P-256" {
+		return "", errors.New("malformed: the binding does not hold an account key")
+	}
+	x, _ := b64.DecodeString(jwk.X)
+	y, _ := b64.DecodeString(jwk.Y)
+	if new(big.Int).SetBytes(x).Cmp(ca.lastJWK.X) != 0 || new(big.Int).SetBytes(y).Cmp(ca.lastJWK.Y) != 0 {
+		return "", errors.New("unauthorized: the binding is for a different account key")
+	}
+	return kid, nil
+}
+
+// fetchHTTP01 fetches the answer the way a CA does, from port 80 of the name unless
+// HTTP01Target says otherwise. It is called with the lock held; the server it reaches
+// is never this one.
+func (ca *FakeCA) fetchHTTP01(name, token, thumb string) (bool, string) {
+	if strings.HasPrefix(name, "*.") {
+		return false, "a wildcard cannot be proven over HTTP"
+	}
+	target := ca.HTTP01Target
+	if target == "" {
+		target = name + ":80"
+	}
+	ca.HTTPFetches++
+	req, err := http.NewRequest(http.MethodGet, "http://"+target+"/.well-known/acme-challenge/"+token, nil)
+	if err != nil {
+		return false, err.Error()
+	}
+	req.Host = name
+	res, err := (&http.Client{Timeout: 5 * time.Second}).Do(req)
+	if err != nil {
+		return false, "the address could not be fetched: " + err.Error()
+	}
+	defer res.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
+	if res.StatusCode != 200 {
+		return false, fmt.Sprintf("the address answered %d", res.StatusCode)
+	}
+	if strings.TrimSpace(string(body)) != token+"."+thumb {
+		return false, "the address did not answer with the expected value"
+	}
+	return true, ""
 }
 
 // serveDNS is the part of the Cloudflare API the runner uses.

@@ -54,6 +54,14 @@ type ConnectorConfig struct {
 	// NoFollowCNAME turns off publishing at the CNAME target of _acme-challenge.<name>.
 	NoFollowCNAME bool `json:"no_follow_cname,omitempty"`
 
+	// Challenge is how control of the names is proven to an ACME CA: dns-01 (default) or
+	// http-01. http-01 uses the http part in place of dns; see httpchallenge.go.
+	Challenge string               `json:"challenge,omitempty"`
+	HTTP      *HTTPChallengeConfig `json:"http,omitempty"`
+	// EAB ties the runner's new ACME account to the customer's account with the CA, for
+	// a CA that asks for external account binding.
+	EAB *EABConfig `json:"eab,omitempty"`
+
 	// One of these goes with the private CA types.
 	Vault        *VaultConfig        `json:"vault,omitempty"`
 	AWSPrivateCA *AWSPrivateCAConfig `json:"aws_private_ca,omitempty"`
@@ -148,6 +156,9 @@ func LoadRunnerConfig(path string) (*RunnerConfig, error) {
 			return nil, fmt.Errorf("%s: contact_email is not an email address", at)
 		}
 		if c.Type != "" && c.Type != "acme" {
+			if c.Challenge != "" || c.HTTP != nil || c.EAB != nil {
+				return nil, fmt.Errorf("%s: challenge, http and eab are used only with an ACME connector", at)
+			}
 			if err := c.checkPrivateCA(); err != nil {
 				return nil, fmt.Errorf("%s: %v", at, err)
 			}
@@ -155,6 +166,12 @@ func LoadRunnerConfig(path string) (*RunnerConfig, error) {
 		}
 		if c.Vault != nil || c.AWSPrivateCA != nil || c.ADCS != nil {
 			return nil, fmt.Errorf("%s: vault, aws_private_ca and adcs need the matching type", at)
+		}
+		if err := c.checkChallenge(); err != nil {
+			return nil, fmt.Errorf("%s: %v", at, err)
+		}
+		if c.Challenge == "http-01" {
+			continue
 		}
 		if c.DNSCheck != "" && c.DNSCheck != "resolve" && c.DNSCheck != "wait" {
 			return nil, fmt.Errorf("%s: dns_check must be resolve or wait", at)
