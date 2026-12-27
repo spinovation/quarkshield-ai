@@ -42,8 +42,8 @@ const CHIP: Record<FipsStatus, { label: string; color: string }> = {
   restricted:     { label: 'Legacy only', color: '#fb923c' },
   disallowed:     { label: 'Disallowed', color: '#dc2626' },
   non_fips:       { label: 'Not approved', color: '#dc2626' },
-  not_applicable: { label: 'N/A', color: '#64748b' },
-  unknown:        { label: 'Unknown', color: '#64748b' },
+  not_applicable: { label: 'N/A', color: '#475569' },
+  unknown:        { label: 'Unknown', color: '#475569' },
 };
 
 const card = (bg = '#0f172a'): React.CSSProperties => ({ background: bg, border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.9rem 1rem' });
@@ -101,8 +101,8 @@ export const PkiHierarchyView: React.FC<{ tenant: string }> = ({ tenant }) => {
     }
   };
 
-  if (loading) return <div style={{ color: '#64748b', padding: '1.5rem', textAlign: 'center' }}><RefreshCw size={16} className="spin" style={{ verticalAlign: '-3px', marginRight: 8 }} />Loading CA hierarchy…</div>;
-  if (error) return <div style={{ ...card('rgba(239,68,68,0.08)'), borderColor: 'rgba(220, 38, 38, 0.4)', color: '#fca5a5' }}>{error}</div>;
+  if (loading) return <div style={{ color: '#475569', padding: '1.5rem', textAlign: 'center' }}><RefreshCw size={16} className="spin" style={{ verticalAlign: '-3px', marginRight: 8 }} />Loading CA hierarchy…</div>;
+  if (error) return <div style={{ ...card('rgba(239,68,68,0.08)'), borderColor: 'rgba(220, 38, 38, 0.4)', color: '#dc2626' }}>{error}</div>;
   if (!forest) return null;
 
   const r = forest.readiness;
@@ -120,18 +120,18 @@ export const PkiHierarchyView: React.FC<{ tenant: string }> = ({ tenant }) => {
             <div style={{ fontWeight: 600, color: '#0f172a', wordBreak: 'break-word' }}>
               <GitBranch size={12} style={{ verticalAlign: '-1px', marginRight: 5, color: '#0f172a' }} />
               {n.subjectDn}
-              <span style={{ color: '#64748b', fontWeight: 400, fontSize: '0.74rem' }}> · {roleLabel(n.role)}{n.signatureLabel ? ` · ${n.signatureLabel}` : ''}</span>
+              <span style={{ color: '#475569', fontWeight: 400, fontSize: '0.74rem' }}> · {roleLabel(n.role)}{n.signatureLabel ? ` · ${n.signatureLabel}` : ''}</span>
             </div>
             <Chip s={n.a1Status} />
           </div>
           {n.orphan && (
-            <div style={{ fontSize: '0.72rem', color: '#b45309', marginTop: '0.25rem' }}>
+            <div style={{ fontSize: '0.72rem', color: '#b45309', fontWeight: 600, marginTop: '0.25rem' }}>
               <AlertTriangle size={12} style={{ verticalAlign: '-2px', marginRight: 4 }} />
               Orphan CA — issuer not among discovered certificates (incomplete capture; not assumed to chain to a public root).
             </div>
           )}
           {n.parentId && (
-            <div style={{ fontSize: '0.64rem', color: '#64748b', marginTop: '0.2rem' }}>
+            <div style={{ fontSize: '0.64rem', color: '#475569', marginTop: '0.2rem' }}>
               linked to issuer via {n.linkRule === 'aki-ski' ? 'AKI→SKI (RFC 5280)' : n.linkRule === 'dn' ? 'issuer/subject DN match' : n.linkRule} ({n.linkConfidence} confidence)
             </div>
           )}
@@ -161,7 +161,7 @@ export const PkiHierarchyView: React.FC<{ tenant: string }> = ({ tenant }) => {
 
       {/* Agentless ingestion: probe a public TLS host into this tenant's hierarchy. */}
       <div style={{ ...card('rgba(0,0,0,0.25)'), marginBottom: '0.9rem', padding: '0.7rem 0.9rem' }}>
-        <div style={{ fontSize: '0.74rem', color: '#64748b', marginBottom: '0.45rem' }}>
+        <div style={{ fontSize: '0.74rem', color: '#475569', marginBottom: '0.45rem' }}>
           Add certificates to the hierarchy — probe a public TLS endpoint (agentless):
         </div>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -176,7 +176,7 @@ export const PkiHierarchyView: React.FC<{ tenant: string }> = ({ tenant }) => {
           <button
             onClick={runProbe}
             disabled={probing || !probeTarget.trim()}
-            style={{ background: probing || !probeTarget.trim() ? 'rgba(2, 132, 199, 0.16)' : '#0284c7', color: probing || !probeTarget.trim() ? '#64748b' : '#0f172a', border: 'none', borderRadius: 6, padding: '0.45rem 0.9rem', fontSize: '0.82rem', fontWeight: 700, cursor: probing || !probeTarget.trim() ? 'default' : 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}
+            style={{ background: probing || !probeTarget.trim() ? 'rgba(2, 132, 199, 0.16)' : '#0284c7', color: probing || !probeTarget.trim() ? '#475569' : '#0f172a', border: 'none', borderRadius: 6, padding: '0.45rem 0.9rem', fontSize: '0.82rem', fontWeight: 700, cursor: probing || !probeTarget.trim() ? 'default' : 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}
           >
             {probing ? <><RefreshCw size={13} className="spin" /> Probing…</> : <><Network size={13} /> Probe</>}
           </button>
@@ -185,17 +185,17 @@ export const PkiHierarchyView: React.FC<{ tenant: string }> = ({ tenant }) => {
       </div>
 
       {!forest.measured ? (
-        <div style={{ ...card('rgba(0,0,0,0.2)'), color: '#64748b' }}>
+        <div style={{ ...card('rgba(0,0,0,0.2)'), color: '#475569' }}>
           No certificates discovered for this tenant yet. The CA hierarchy fills in as endpoint
           trust-stores, TLS probes and PKI/KMS connectors surface certificates.
         </div>
       ) : (
         <>
           <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
-            {[['Certificates', r.totalCerts, '#e2e8f0'], ['Root CAs', r.roots, '#e2e8f0'], ['Shor-forgeable roots', r.classicalRoots, r.classicalRoots > 0 ? '#f87171' : '#64748b'], ['Orphan CAs', r.orphanCas, r.orphanCas > 0 ? '#fbbf24' : '#64748b']].map(([l, v, col]) => (
+            {[['Certificates', r.totalCerts, '#e2e8f0'], ['Root CAs', r.roots, '#e2e8f0'], ['Shor-forgeable roots', r.classicalRoots, r.classicalRoots > 0 ? '#f87171' : '#475569'], ['Orphan CAs', r.orphanCas, r.orphanCas > 0 ? '#fbbf24' : '#475569']].map(([l, v, col]) => (
               <div key={String(l)} style={{ ...card('rgba(0,0,0,0.25)'), padding: '0.5rem 0.9rem' }}>
                 <div style={{ fontSize: '1.3rem', fontWeight: 800, color: col as string }}>{v as number}</div>
-                <div style={{ fontSize: '0.64rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.03em' }}>{l as string}</div>
+                <div style={{ fontSize: '0.64rem', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.03em' }}>{l as string}</div>
               </div>
             ))}
           </div>
@@ -206,7 +206,7 @@ export const PkiHierarchyView: React.FC<{ tenant: string }> = ({ tenant }) => {
         </>
       )}
 
-      <div style={{ ...card('rgba(0,0,0,0.2)'), marginTop: '0.8rem', fontSize: '0.74rem', color: '#64748b', fontStyle: 'italic' }}>
+      <div style={{ ...card('rgba(0,0,0,0.2)'), marginTop: '0.8rem', fontSize: '0.74rem', color: '#475569', fontStyle: 'italic' }}>
         {forest.scopeNote}
       </div>
     </div>

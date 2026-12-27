@@ -253,7 +253,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
                 Super Admin Only
               </span>
             </div>
-            <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted, #64748b)', maxWidth: '780px' }}>
+            <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted, #475569)', maxWidth: '780px' }}>
               {isPlatformStack ? (
                 <>Privileged infrastructure inventory documenting <strong>quarkshield.ai</strong> production runtime packages, database drivers, scanner binaries, and container layers. Evaluated against NVD &amp; GitHub Security Advisories.</>
               ) : (
@@ -276,7 +276,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
             <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f172a' }}>
               {isPlatformStack ? 'quarkshield.ai Core Stack' : `${activeTenant} — Tenant SBOM`}
             </span>
-            <span style={{ fontSize: '0.74rem', color: '#7c3aed', borderLeft: '1px solid #e2e8f0', paddingLeft: '0.6rem' }}>
+            <span style={{ fontSize: '0.74rem', color: '#7c3aed', fontWeight: 600, borderLeft: '1px solid #e2e8f0', paddingLeft: '0.6rem' }}>
               {isPlatformStack ? 'github.com/spinovation/quarkshield-ai' : 'Endpoint agents + connected repos'}
             </span>
           </div>
@@ -303,7 +303,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
                 Continuous Supply Chain Analysis
               </span>
             </div>
-            <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted, #64748b)', maxWidth: '780px' }}>
+            <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted, #475569)', maxWidth: '780px' }}>
               Automated software inventory correlated across enrolled endpoint operating systems and connected code repositories. Real-time NVD/GitHub CVE detection with CVSS ratings and 1-click remediation scripts.
             </p>
           </div>
@@ -341,7 +341,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
           gap: '0.4rem'
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)', fontWeight: 600, textTransform: 'uppercase' }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted, #475569)', fontWeight: 600, textTransform: 'uppercase' }}>
               Software Components
             </span>
             <Package size={18} color="var(--accent-cyan, #38bdf8)" />
@@ -349,7 +349,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
           <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#0f172a' }}>
             {stats.totalComponents}
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted, #64748b)' }}>
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted, #475569)' }}>
             Tracked across npm, PyPI, Go &amp; OS manifests
           </div>
         </div>
@@ -373,7 +373,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
           <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#dc2626' }}>
             {stats.vulnerableComponents}
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted, #64748b)' }}>
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted, #475569)' }}>
             {stats.cleanCount} packages clean of known CVEs
           </div>
         </div>
@@ -397,7 +397,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
           <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#b45309' }}>
             {stats.criticalCount + stats.highCount}
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted, #64748b)' }}>
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted, #475569)' }}>
             {stats.criticalCount} Critical • {stats.highCount} High • {stats.mediumCount} Medium
           </div>
         </div>
@@ -421,7 +421,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
           <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#059669' }}>
             {stats.patchablePercent}%
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted, #64748b)' }}>
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted, #475569)' }}>
             {stats.patchableCount} of {stats.vulnerableComponents} have safe target upgrade fixes
           </div>
         </div>
@@ -453,7 +453,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
               Component-level inventory withheld (GDPR)
             </h4>
           </div>
-          <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-muted, #64748b)', maxWidth: '760px', lineHeight: 1.5 }}>
+          <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-muted, #475569)', maxWidth: '760px', lineHeight: 1.5 }}>
             As super-admin you can see <strong>aggregate metrics</strong> for <strong>{activeTenant}</strong> (component
             counts, vulnerability and severity distribution, patchability — shown above), but not individual package
             names, versions, hosts or CVE rows. To troubleshoot this tenant's data, ask their admin to enable a
@@ -477,7 +477,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
           {/* Search Box */}
           <div style={{ position: 'relative', flex: '1 1 280px', maxWidth: '420px' }}>
-            <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted, #64748b)' }} />
+            <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted, #475569)' }} />
             <input
               type="text"
               placeholder="Search component, PURL, CVE-ID, or repository..."
@@ -601,7 +601,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', borderTop: '1px solid #e2e8f0', paddingTop: '0.75rem' }}>
           {/* Ecosystem Filter */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)', fontWeight: 600, marginRight: '0.25rem' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #475569)', fontWeight: 600, marginRight: '0.25rem' }}>
               Ecosystem:
             </span>
             {['all', 'npm', 'pypi', 'golang', 'os_pkg'].map(eco => (
@@ -616,7 +616,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
                   fontWeight: 600,
                   cursor: 'pointer',
                   background: ecosystemFilter === eco ? 'rgba(2, 132, 199, 0.16)' : 'rgba(15, 23, 42, 0.024)',
-                  color: ecosystemFilter === eco ? '#0284c7' : 'var(--text-muted, #64748b)',
+                  color: ecosystemFilter === eco ? '#0284c7' : 'var(--text-muted, #475569)',
                   transition: 'all 0.15s ease'
                 }}
               >
@@ -627,7 +627,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
 
           {/* Severity Filter */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)', fontWeight: 600, marginRight: '0.25rem' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #475569)', fontWeight: 600, marginRight: '0.25rem' }}>
               Severity:
             </span>
             {[
@@ -648,7 +648,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
                   fontWeight: 600,
                   cursor: 'pointer',
                   background: severityFilter === sev.id ? 'rgba(124, 58, 237, 0.16)' : 'rgba(15, 23, 42, 0.024)',
-                  color: severityFilter === sev.id ? '#7c3aed' : 'var(--text-muted, #64748b)',
+                  color: severityFilter === sev.id ? '#7c3aed' : 'var(--text-muted, #475569)',
                   transition: 'all 0.15s ease'
                 }}
               >
@@ -670,18 +670,18 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
             <thead>
               <tr style={{ background: 'rgba(15, 23, 42, 0.018)', borderBottom: '1px solid #e2e8f0' }}>
-                <th style={{ padding: '0.85rem 1.15rem', color: 'var(--text-muted, #64748b)', fontWeight: 600 }}>Software Component &amp; PURL</th>
-                <th style={{ padding: '0.85rem 1rem', color: 'var(--text-muted, #64748b)', fontWeight: 600 }}>Version</th>
-                <th style={{ padding: '0.85rem 1rem', color: 'var(--text-muted, #64748b)', fontWeight: 600 }}>Ecosystem</th>
-                <th style={{ padding: '0.85rem 1rem', color: 'var(--text-muted, #64748b)', fontWeight: 600 }}>CVE Vulnerabilities</th>
-                <th style={{ padding: '0.85rem 1rem', color: 'var(--text-muted, #64748b)', fontWeight: 600 }}>Severity</th>
-                <th style={{ padding: '0.85rem 1.15rem', color: 'var(--text-muted, #64748b)', fontWeight: 600 }}>Actionable Fix &amp; Remediation</th>
+                <th style={{ padding: '0.85rem 1.15rem', color: 'var(--text-muted, #475569)', fontWeight: 600 }}>Software Component &amp; PURL</th>
+                <th style={{ padding: '0.85rem 1rem', color: 'var(--text-muted, #475569)', fontWeight: 600 }}>Version</th>
+                <th style={{ padding: '0.85rem 1rem', color: 'var(--text-muted, #475569)', fontWeight: 600 }}>Ecosystem</th>
+                <th style={{ padding: '0.85rem 1rem', color: 'var(--text-muted, #475569)', fontWeight: 600 }}>CVE Vulnerabilities</th>
+                <th style={{ padding: '0.85rem 1rem', color: 'var(--text-muted, #475569)', fontWeight: 600 }}>Severity</th>
+                <th style={{ padding: '0.85rem 1.15rem', color: 'var(--text-muted, #475569)', fontWeight: 600 }}>Actionable Fix &amp; Remediation</th>
               </tr>
             </thead>
             <tbody>
               {paginatedComponents.length === 0 ? (
                 <tr>
-                  <td colSpan={6} style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-muted, #64748b)' }}>
+                  <td colSpan={6} style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-muted, #475569)' }}>
                     No software components matching the selected criteria.
                   </td>
                 </tr>
@@ -706,12 +706,12 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
                           <Package size={15} color={hasVulns ? '#f87171' : '#34d399'} />
                           <strong style={{ color: '#0f172a', fontSize: '0.88rem' }}>{comp.name}</strong>
                           {comp.license && (
-                            <span style={{ fontSize: '0.66rem', padding: '0.1rem 0.35rem', borderRadius: '3px', background: 'rgba(15, 23, 42, 0.036)', color: 'var(--text-muted, #64748b)' }}>
+                            <span style={{ fontSize: '0.66rem', padding: '0.1rem 0.35rem', borderRadius: '3px', background: 'rgba(15, 23, 42, 0.036)', color: 'var(--text-muted, #475569)' }}>
                               {comp.license}
                             </span>
                           )}
                         </div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)', fontFamily: 'var(--font-mono, monospace)', marginTop: '0.2rem' }}>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #475569)', fontFamily: 'var(--font-mono, monospace)', marginTop: '0.2rem' }}>
                           {comp.purl || `pkg:${comp.ecosystem}/${comp.name}@${comp.version}`}
                         </div>
                         <div style={{ fontSize: '0.7rem', color: '#0f172a', marginTop: '0.15rem' }}>
@@ -779,7 +779,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
                                 }}>
                                   {v.cveId} ({v.cvssScore})
                                 </span>
-                                <Info size={13} color="var(--text-muted, #94a3b8)" />
+                                <Info size={13} color="var(--text-muted, #64748b)" />
                               </button>
                             ))}
                           </div>
@@ -811,7 +811,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
                         {hasVulns && primaryVuln ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                              <span style={{ fontSize: '0.74rem', color: 'var(--text-muted, #64748b)' }}>Target Fix:</span>
+                              <span style={{ fontSize: '0.74rem', color: 'var(--text-muted, #475569)' }}>Target Fix:</span>
                               <strong style={{ color: '#059669', fontSize: '0.82rem', fontFamily: 'var(--font-mono, monospace)' }}>
                                 {primaryVuln.fixedVersion}
                               </strong>
@@ -853,7 +853,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
                             </div>
                           </div>
                         ) : (
-                          <span style={{ fontSize: '0.76rem', color: 'var(--text-muted, #64748b)' }}>
+                          <span style={{ fontSize: '0.76rem', color: 'var(--text-muted, #475569)' }}>
                             No remediation required
                           </span>
                         )}
@@ -874,7 +874,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
           padding: '0.85rem 1.25rem',
           borderTop: '1px solid #e2e8f0',
           fontSize: '0.8rem',
-          color: 'var(--text-muted, #64748b)'
+          color: 'var(--text-muted, #475569)'
         }}>
           <div>
             Showing {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, filteredComponents.length)} of {filteredComponents.length} components
@@ -961,7 +961,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
               </div>
               <button
                 onClick={() => setActiveAdvisory(null)}
-                style={{ background: 'none', border: 'none', color: 'var(--text-muted, #64748b)', cursor: 'pointer' }}
+                style={{ background: 'none', border: 'none', color: 'var(--text-muted, #475569)', cursor: 'pointer' }}
               >
                 <X size={20} />
               </button>
@@ -972,13 +972,13 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
             </div>
 
             <div style={{ background: 'rgba(15, 23, 42, 0.032)', padding: '1rem', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted, #64748b)', fontWeight: 600 }}>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted, #475569)', fontWeight: 600 }}>
                 AFFECTED COMPONENT:
               </div>
               <div style={{ fontSize: '0.85rem', color: '#0f172a', fontFamily: 'var(--font-mono, monospace)' }}>
                 {activeAdvisory.comp.name} v{activeAdvisory.comp.version} ({activeAdvisory.comp.ecosystem})
               </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)' }}>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #475569)' }}>
                 Path: {activeAdvisory.comp.file_path}
               </div>
             </div>
@@ -1098,7 +1098,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
                 </button>
                 <button
                   onClick={() => setShowSuperAdminDocModal(false)}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-muted, #64748b)', cursor: 'pointer' }}
+                  style={{ background: 'none', border: 'none', color: 'var(--text-muted, #475569)', cursor: 'pointer' }}
                 >
                   <X size={20} />
                 </button>
@@ -1115,7 +1115,7 @@ export default function SbomInventory({ tenant = '', apiUrl = '', isSuperAdmin =
               color: 'var(--text-secondary, #0f172a)'
             }}>
               {guideLoading ? (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '3rem', gap: '0.5rem', color: '#7c3aed' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '3rem', gap: '0.5rem', color: '#7c3aed', fontWeight: 600 }}>
                   <RefreshCw size={20} className="animate-spin" /> Loading privileged architectural document...
                 </div>
               ) : (

@@ -346,8 +346,8 @@ const FIPS_CHIP: Record<NonNullable<Asset['fipsStatus']>, { label: string; color
   restricted:     { label: 'FIPS: legacy use only',    color: '#fb923c', bg: 'rgba(251, 146, 60, 0.12)' },
   disallowed:     { label: 'FIPS: disallowed',         color: '#dc2626', bg: 'rgba(239, 68, 68, 0.12)' },
   non_fips:       { label: 'FIPS: not approved',       color: '#dc2626', bg: 'rgba(239, 68, 68, 0.12)' },
-  not_applicable: { label: 'Module — CMVP pending',    color: '#64748b', bg: 'rgba(255, 255, 255, 0.05)' },
-  unknown:        { label: 'FIPS: not determined',     color: '#64748b', bg: 'rgba(255, 255, 255, 0.05)' },
+  not_applicable: { label: 'Module — CMVP pending',    color: '#475569', bg: 'rgba(255, 255, 255, 0.05)' },
+  unknown:        { label: 'FIPS: not determined',     color: '#475569', bg: 'rgba(255, 255, 255, 0.05)' },
 };
 
 // CMVP module chip. Wording discipline: a certificate is shown as what the PROVIDER publishes
@@ -357,8 +357,8 @@ const CMVP_CHIP: Record<NonNullable<Asset['cmvp']>['status'], { color: string; b
   active:     { color: '#059669', bg: 'rgba(16, 185, 129, 0.12)' },
   historical: { color: '#b45309', bg: 'rgba(245, 158, 11, 0.12)' },
   revoked:    { color: '#dc2626', bg: 'rgba(239, 68, 68, 0.12)' },
-  none:       { color: '#64748b', bg: 'rgba(255, 255, 255, 0.05)' },
-  unverified: { color: '#64748b', bg: 'rgba(255, 255, 255, 0.05)' },
+  none:       { color: '#475569', bg: 'rgba(255, 255, 255, 0.05)' },
+  unverified: { color: '#475569', bg: 'rgba(255, 255, 255, 0.05)' },
 };
 
 const cmvpChipLabel = (c: NonNullable<Asset['cmvp']>): string => {
@@ -413,8 +413,8 @@ const VERDICT_CHIP: Record<ComplianceVerdict, { label: string; color: string; bg
   approved_unvalidated: { label: 'Approved algorithm · module not validated', color: '#b45309', bg: 'rgba(245, 158, 11, 0.12)', help: 'The algorithm is approved, but it is not confirmed to run in a CMVP-validated module in FIPS-approved mode.' },
   restricted_use:       { label: 'Legacy use only', color: '#fb923c', bg: 'rgba(251, 146, 60, 0.12)', help: 'The algorithm is allowed only for legacy or verification use.' },
   noncompliant:         { label: 'Non-compliant algorithm', color: '#dc2626', bg: 'rgba(239, 68, 68, 0.12)', help: 'The algorithm is disallowed or not FIPS-approved, whatever module performs it.' },
-  not_determined:       { label: 'Not determined', color: '#64748b', bg: 'rgba(255, 255, 255, 0.05)', help: 'The algorithm could not be classified.' },
-  not_applicable:       { label: 'Not an algorithm', color: '#64748b', bg: 'rgba(255, 255, 255, 0.05)', help: 'A package or module row, not an algorithm instance.' },
+  not_determined:       { label: 'Not determined', color: '#475569', bg: 'rgba(255, 255, 255, 0.05)', help: 'The algorithm could not be classified.' },
+  not_applicable:       { label: 'Not an algorithm', color: '#475569', bg: 'rgba(255, 255, 255, 0.05)', help: 'A package or module row, not an algorithm instance.' },
 };
 const verdictChipTitle = (a: Asset): string => {
   const v = a.complianceVerdict ? VERDICT_CHIP[a.complianceVerdict] : undefined;
@@ -2508,7 +2508,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
           {/* Subtitle */}
           <p style={{
             fontSize: '0.88rem',
-            color: '#64748b',
+            color: '#475569',
             margin: '0 0 1.75rem 0',
             textAlign: 'center',
             fontWeight: 500
@@ -2561,7 +2561,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                 display: 'block',
                 fontSize: '0.74rem',
                 fontWeight: 800,
-                color: '#64748b',
+                color: '#475569',
                 letterSpacing: '0.04em',
                 marginBottom: '0.45rem',
                 textTransform: 'uppercase'
@@ -2578,7 +2578,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                 height: '46px',
                 transition: 'border-color 0.2s'
               }}>
-                <Mail size={18} color="#64748b" style={{ marginRight: '0.75rem', flexShrink: 0 }} />
+                <Mail size={18} color="#475569" style={{ marginRight: '0.75rem', flexShrink: 0 }} />
                 <input
                   type="email"
                   required
@@ -2604,7 +2604,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                 <label style={{
                   fontSize: '0.74rem',
                   fontWeight: 800,
-                  color: '#64748b',
+                  color: '#475569',
                   letterSpacing: '0.04em',
                   textTransform: 'uppercase'
                 }}>
@@ -2640,7 +2640,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                 padding: '0 0.85rem',
                 height: '46px'
               }}>
-                <Lock size={18} color="#64748b" style={{ marginRight: '0.75rem', flexShrink: 0 }} />
+                <Lock size={18} color="#475569" style={{ marginRight: '0.75rem', flexShrink: 0 }} />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
@@ -2662,7 +2662,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                   style={{
                     background: 'transparent',
                     border: 'none',
-                    color: '#64748b',
+                    color: '#475569',
                     cursor: 'pointer',
                     padding: '4px',
                     display: 'flex',
@@ -2680,12 +2680,12 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                 display: 'block',
                 fontSize: '0.74rem',
                 fontWeight: 800,
-                color: '#64748b',
+                color: '#475569',
                 letterSpacing: '0.04em',
                 marginBottom: '0.45rem',
                 textTransform: 'uppercase'
               }}>
-                2FA Security Code <span style={{ color: '#64748b', fontWeight: 500 }}>(If Enabled)</span>
+                2FA Security Code <span style={{ color: '#475569', fontWeight: 500 }}>(If Enabled)</span>
               </label>
               <div style={{
                 display: 'flex',
@@ -2696,7 +2696,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                 padding: '0 0.85rem',
                 height: '46px'
               }}>
-                <ShieldCheck size={18} color="#64748b" style={{ marginRight: '0.75rem', flexShrink: 0 }} />
+                <ShieldCheck size={18} color="#475569" style={{ marginRight: '0.75rem', flexShrink: 0 }} />
                 <input
                   type="text"
                   maxLength={6}
@@ -2725,7 +2725,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                 marginTop: '0.6rem',
                 height: '46px',
                 background: '#2563eb',
-                color: '#0f172a',
+                color: '#ffffff',
                 border: 'none',
                 borderRadius: '10px',
                 fontWeight: 700,
@@ -2765,13 +2765,13 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                 alignItems: 'center',
                 gap: '0.45rem',
                 fontSize: '0.85rem',
-                color: '#64748b',
+                color: '#475569',
                 textDecoration: 'none',
                 fontWeight: 600,
                 transition: 'color 0.15s'
               }}
               onMouseEnter={(e) => e.currentTarget.style.color = '#2563eb'}
-              onMouseLeave={(e) => e.currentTarget.style.color = '#64748b'}
+              onMouseLeave={(e) => e.currentTarget.style.color = '#475569'}
             >
               <Globe size={16} />
               <span>Back to QuarkShield.ai</span>
@@ -2814,13 +2814,13 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowTenantForgotPasswordModal(false)}
-                    style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer' }}
+                    style={{ background: 'none', border: 'none', color: '#475569', cursor: 'pointer' }}
                   >
                     <X size={18} />
                   </button>
                 </div>
 
-                <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b', lineHeight: 1.5 }}>
+                <p style={{ margin: 0, fontSize: '0.85rem', color: '#475569', lineHeight: 1.5 }}>
                   Enter your registered work email. A temporary password will be dispatched to your inbox from <strong style={{ color: '#0284c7' }}>Support@quarkshield.ai</strong>.
                 </p>
 
@@ -2854,7 +2854,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                 {!tenantForgotSuccess && (
                   <form onSubmit={handleTenantForgotPassword} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#64748b', marginBottom: '0.35rem' }}>
+                      <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#475569', marginBottom: '0.35rem' }}>
                         Work Email Address *
                       </label>
                       <input
@@ -2884,7 +2884,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         style={{
                           background: 'rgba(15, 23, 42, 0.03)',
                           border: '1px solid #e2e8f0',
-                          color: '#64748b',
+                          color: '#475569',
                           borderRadius: '6px',
                           padding: '0.5rem 1rem',
                           fontSize: '0.85rem',
@@ -2899,7 +2899,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         style={{
                           background: 'linear-gradient(135deg, #0284c7 0%, #0284c7 100%)',
                           border: 'none',
-                          color: '#0f172a',
+                          color: '#ffffff',
                           borderRadius: '6px',
                           padding: '0.5rem 1.25rem',
                           fontSize: '0.85rem',
@@ -2921,7 +2921,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       style={{
                         background: 'linear-gradient(135deg, #0284c7 0%, #0284c7 100%)',
                         border: 'none',
-                        color: '#0f172a',
+                        color: '#ffffff',
                         borderRadius: '6px',
                         padding: '0.5rem 1.25rem',
                         fontSize: '0.85rem',
@@ -2980,7 +2980,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                   </div>
                   <div>
                     <h3 style={{ margin: 0, fontSize: '1.15rem', color: '#0f172a' }}>Mandatory Password Update</h3>
-                    <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.8rem', color: '#64748b' }}>
+                    <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.8rem', color: '#475569' }}>
                       Zero-Trust Policy: Set your permanent password
                     </p>
                   </div>
@@ -3026,7 +3026,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
 
                 <form onSubmit={handleTenantForceChangePassword} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#64748b', marginBottom: '0.35rem' }}>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#475569', marginBottom: '0.35rem' }}>
                       New Password (min 8 characters) *
                     </label>
                     <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
@@ -3056,7 +3056,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           right: '0.6rem',
                           background: 'transparent',
                           border: 'none',
-                          color: '#64748b',
+                          color: '#475569',
                           cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center'
@@ -3068,7 +3068,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#64748b', marginBottom: '0.35rem' }}>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#475569', marginBottom: '0.35rem' }}>
                       Confirm New Password *
                     </label>
                     <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
@@ -3098,7 +3098,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           right: '0.6rem',
                           background: 'transparent',
                           border: 'none',
-                          color: '#64748b',
+                          color: '#475569',
                           cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center'
@@ -3116,7 +3116,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       marginTop: '0.4rem',
                       background: 'linear-gradient(135deg, #0284c7 0%, #0284c7 100%)',
                       border: 'none',
-                      color: '#0f172a',
+                      color: '#ffffff',
                       borderRadius: '6px',
                       padding: '0.65rem 1rem',
                       fontSize: '0.9rem',
@@ -3150,12 +3150,12 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
         <div style={{ textAlign: 'center', maxWidth: 440, padding: '2rem', background: '#ffffff', border: '1px solid rgba(124, 58, 237, 0.4)', borderRadius: 16 }}>
           <div style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>🔒</div>
           <h2 style={{ margin: '0 0 0.5rem' }}>Your session has expired</h2>
-          <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
+          <p style={{ color: '#475569', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
             Please sign in again to load your live cryptographic inventory. (We don't show cached or sample data when the session expires.)
           </p>
           <button
             onClick={() => { try { sessionStorage.removeItem('quarkshield_token'); localStorage.removeItem('quarkshield_token'); } catch { /* ignore */ } if (onLogout) onLogout(); else window.location.href = '/'; }}
-            style={{ fontWeight: 600, fontSize: '0.95rem', padding: '0.65rem 1.4rem', borderRadius: 10, color: '#0f172a', background: '#7c3aed', border: '1px solid rgba(124, 58, 237, 0.4)', cursor: 'pointer' }}
+            style={{ fontWeight: 600, fontSize: '0.95rem', padding: '0.65rem 1.4rem', borderRadius: 10, color: '#ffffff', background: '#7c3aed', border: '1px solid rgba(124, 58, 237, 0.4)', cursor: 'pointer' }}
           >Sign in again</button>
         </div>
       </div>
@@ -3177,7 +3177,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
       {isSupportMirror && (
         <div style={{
           background: 'linear-gradient(90deg, #78350f 0%, #b45309 50%, #78350f 100%)',
-          color: '#0f172a',
+          color: '#ffffff',
           padding: '0.65rem 1.25rem',
           display: 'flex',
           alignItems: 'center',
@@ -3352,7 +3352,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                     borderRadius: '6px',
                     background: isTabActive ? 'rgba(2, 132, 199, 0.108)' : 'transparent',
                     border: isTabActive ? '1px solid rgba(2, 132, 199, 0.3)' : '1px solid transparent',
-                    color: isTabActive ? 'var(--accent-cyan, #0284c7)' : 'var(--text-secondary, #64748b)',
+                    color: isTabActive ? 'var(--accent-cyan, #0284c7)' : 'var(--text-secondary, #475569)',
                     fontSize: '0.84rem',
                     fontWeight: isTabActive ? 600 : 500,
                     textAlign: 'left',
@@ -3363,7 +3363,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', overflow: 'hidden' }}>
-                    <Icon size={17} color={isTabActive ? 'var(--accent-cyan, #38bdf8)' : 'var(--text-muted, #64748b)'} style={{ flexShrink: 0 }} />
+                    <Icon size={17} color={isTabActive ? 'var(--accent-cyan, #38bdf8)' : 'var(--text-muted, #475569)'} style={{ flexShrink: 0 }} />
                     <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {tab.label}
                     </span>
@@ -3375,7 +3375,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       padding: '0.1rem 0.35rem',
                       borderRadius: '4px',
                       background: isTabActive ? 'rgba(2, 132, 199, 0.16)' : 'rgba(15, 23, 42, 0.048)',
-                      color: isTabActive ? '#0284c7' : 'var(--text-muted, #64748b)',
+                      color: isTabActive ? '#0284c7' : 'var(--text-muted, #475569)',
                       border: '1px solid #e2e8f0',
                       flexShrink: 0
                     }}>
@@ -3399,7 +3399,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                     >
                       <ChevronRight 
                         size={14} 
-                        color={isTabActive ? 'var(--accent-cyan, #38bdf8)' : 'var(--text-muted, #64748b)'} 
+                        color={isTabActive ? 'var(--accent-cyan, #38bdf8)' : 'var(--text-muted, #475569)'} 
                         style={{ 
                           transform: isSettingsMenuOpen ? 'rotate(90deg)' : 'none', 
                           transition: 'transform 0.2s ease',
@@ -3449,7 +3449,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             borderRadius: '5px',
                             background: isSubActive ? 'rgba(2, 132, 199, 0.144)' : 'transparent',
                             border: isSubActive ? '1px solid rgba(2, 132, 199, 0.35)' : '1px solid transparent',
-                            color: isSubActive ? '#0284c7' : 'var(--text-muted, #64748b)',
+                            color: isSubActive ? '#0284c7' : 'var(--text-muted, #475569)',
                             fontSize: '0.78rem',
                             fontWeight: isSubActive ? 600 : 500,
                             textAlign: 'left',
@@ -3459,7 +3459,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', overflow: 'hidden' }}>
-                            <SubIcon size={14} color={isSubActive ? '#38bdf8' : 'var(--text-muted, #64748b)'} style={{ flexShrink: 0 }} />
+                            <SubIcon size={14} color={isSubActive ? '#38bdf8' : 'var(--text-muted, #475569)'} style={{ flexShrink: 0 }} />
                             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub.label}</span>
                           </div>
                         </button>
@@ -3482,13 +3482,13 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
               display: 'flex', alignItems: 'center', gap: '0.65rem',
               padding: '0.6rem 0.75rem', borderRadius: '6px',
               background: 'transparent', border: '1px solid transparent',
-              color: 'var(--text-secondary, #64748b)', fontSize: '0.84rem', fontWeight: 500,
+              color: 'var(--text-secondary, #475569)', fontSize: '0.84rem', fontWeight: 500,
               textAlign: 'left', cursor: 'pointer', width: '100%', transition: 'all 0.15s ease'
             }}
             onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = 'rgba(255,255,255,0.05)'; }}
             onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = 'transparent'; }}
           >
-            <BookOpen size={17} color="var(--text-muted, #64748b)" style={{ flexShrink: 0 }} />
+            <BookOpen size={17} color="var(--text-muted, #475569)" style={{ flexShrink: 0 }} />
             <span>Guide</span>
           </button>
 
@@ -3506,7 +3506,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', color: '#0f172a', fontWeight: 700, fontSize: '1.05rem' }}>
                     <BookOpen size={18} color="var(--accent-cyan, #38bdf8)" /> QuarkShield Guide — Risk Ratings & PQC Roadmap
                   </div>
-                  <button onClick={() => setShowGuideModal(false)} style={{ background: 'transparent', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: '1.1rem' }}>✕</button>
+                  <button onClick={() => setShowGuideModal(false)} style={{ background: 'transparent', border: 'none', color: '#475569', cursor: 'pointer', fontSize: '1.1rem' }}>✕</button>
                 </div>
                 <div style={{ padding: '1.2rem 1.4rem', color: '#0f172a', fontSize: '0.88rem', lineHeight: 1.65 }}>
                   {/* Topic selector — one per left-frame item */}
@@ -3516,7 +3516,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         padding: '0.3rem 0.7rem', borderRadius: '999px', fontSize: '0.76rem', fontWeight: 600, cursor: 'pointer',
                         border: guideTopic === id ? '1px solid rgba(2, 132, 199, 0.45)' : '1px solid #e2e8f0',
                         background: guideTopic === id ? 'rgba(2, 132, 199, 0.135)' : 'transparent',
-                        color: guideTopic === id ? '#0284c7' : '#64748b'
+                        color: guideTopic === id ? '#0284c7' : '#475569'
                       }}>{label}</button>
                     ))}
                   </div>
@@ -3543,7 +3543,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                   </div>)}
 
                   {guideTopic === 'threat' && (<div>
-                    <h3 style={{ color: '#0f172a', fontSize: '0.98rem', marginTop: 0 }}>Threat &amp; Risk Graph <span style={{ fontSize: '0.72rem', color: '#64748b' }}>(Risk Assurance add-on)</span></h3>
+                    <h3 style={{ color: '#0f172a', fontSize: '0.98rem', marginTop: 0 }}>Threat &amp; Risk Graph <span style={{ fontSize: '0.72rem', color: '#475569' }}>(Risk Assurance add-on)</span></h3>
                     <p><span style={{ color: '#0284c7', fontWeight: 700 }}>Purpose · </span>A full threat model connecting your assets, cryptography, SBOM and attack paths to NIST controls + STRIDE / MITRE ATT&amp;CK — to answer "what's my real exposure, and what breaks if I rotate this key."</p>
                     <p><span style={{ color: '#0284c7', fontWeight: 700 }}>How to use · </span>Switch <strong>Architecture / Threat / Data-Flow</strong> views; open <strong>Asset Risk Detail → "What breaks?"</strong> on a key; review <strong>Threat Scenarios</strong> / <strong>Attack Paths</strong>; run <strong>Probe Endpoints</strong> to map live connectivity.</p>
                     <p><span style={{ color: '#0284c7', fontWeight: 700 }}>What you'll see · </span>An architecture graph with connectivity arrows; per-asset blast-radius + PQC migration size impact; ranked threat scenarios; and Residual Risk + Quantum Risk Rating tiles (formulas on the <strong>Risk Ratings &amp; Roadmap</strong> tab).</p>
@@ -3571,7 +3571,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                   </div>)}
 
                   {guideTopic === 'risk' && (<div>
-                  <p style={{ marginTop: 0, color: '#64748b' }}>QuarkShield reports two <strong>different</strong> risk measures. They answer different questions, so they will not always line up.</p>
+                  <p style={{ marginTop: 0, color: '#475569' }}>QuarkShield reports two <strong>different</strong> risk measures. They answer different questions, so they will not always line up.</p>
 
                   <h3 style={{ color: '#0f172a', fontSize: '0.98rem', marginBottom: '0.3rem' }}>1 · PQC Roadmap grade (A–F) — quantum readiness</h3>
                   <p style={{ margin: '0 0 0.4rem 0' }}>A single letter for how exposed your environment is to the quantum transition:</p>
@@ -3605,7 +3605,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                     <li><strong>Top Migration Priorities</strong> — highest residual-risk assets first, each with its size impact.</li>
                     <li><strong>Remediation &amp; Roadmap</strong> — concrete fixes mapped to NIST FIPS 203/204/205 and the CNSA 2.0 / OMB phases.</li>
                   </ul>
-                  <p style={{ margin: '0.7rem 0 0 0', color: '#64748b', fontSize: '0.8rem' }}>Open the full roadmap from <strong>Cryptographic BOM → View PQC Roadmap</strong>.</p>
+                  <p style={{ margin: '0.7rem 0 0 0', color: '#475569', fontSize: '0.8rem' }}>Open the full roadmap from <strong>Cryptographic BOM → View PQC Roadmap</strong>.</p>
                   </div>)}
                 </div>
               </div>
@@ -3656,7 +3656,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                   background: 'rgba(15, 23, 42, 0.03)',
                   flexShrink: 0
                 }}>
-                  <User size={18} color="#64748b" />
+                  <User size={18} color="#475569" />
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                   <div 
@@ -3673,7 +3673,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                   >
                     {emailInput}
                   </div>
-                  <div style={{ fontSize: '0.72rem', fontWeight: 500, color: isPartner ? '#7c3aed' : 'var(--text-muted, #64748b)' }}>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 500, color: isPartner ? '#7c3aed' : 'var(--text-muted, #475569)' }}>
                     {displayRole}
                   </div>
                 </div>
@@ -3686,7 +3686,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                   style={{
                     background: 'transparent',
                     border: 'none',
-                    color: 'var(--text-muted, #64748b)',
+                    color: 'var(--text-muted, #475569)',
                     cursor: 'pointer',
                     padding: '5px',
                     borderRadius: '4px',
@@ -3696,7 +3696,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                     transition: 'all 0.15s ease'
                   }}
                   onMouseEnter={e => (e.currentTarget.style.color = 'var(--accent-cyan, #38bdf8)')}
-                  onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-muted, #64748b)')}
+                  onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-muted, #475569)')}
                   title="User License & 2FA Security Settings"
                 >
                   <Key size={16} />
@@ -3708,7 +3708,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                   style={{
                     background: 'transparent',
                     border: 'none',
-                    color: 'var(--text-muted, #64748b)',
+                    color: 'var(--text-muted, #475569)',
                     cursor: 'pointer',
                     padding: '5px',
                     borderRadius: '4px',
@@ -3718,7 +3718,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                     transition: 'all 0.15s ease'
                   }}
                   onMouseEnter={e => (e.currentTarget.style.color = '#dc2626')}
-                  onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-muted, #64748b)')}
+                  onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-muted, #475569)')}
                   title="Log Out of Tenant Portal"
                 >
                   <LogOut size={16} />
@@ -3796,11 +3796,11 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                     <span style={{ textTransform: 'uppercase', letterSpacing: '0.04em' }}>Corporate Tier</span>
                     <span style={{ color: '#0f172a' }}>•</span>
                     <span style={{ color: '#0f172a', fontWeight: 800, fontFamily: 'monospace' }}>{machines.length}</span>
-                    <span style={{ color: 'var(--text-muted, #64748b)' }}>/ {totalCapacity} seats</span>
+                    <span style={{ color: 'var(--text-muted, #475569)' }}>/ {totalCapacity} seats</span>
                   </span>
                 </div>
-                <div style={{ fontSize: '0.76rem', color: 'var(--text-muted, #64748b)' }}>
-                  Dedicated Tenant Pod • Workspace: <span style={{ color: '#0284c7', fontFamily: 'monospace' }}>{client.name}</span> • App Port: <span style={{ color: '#7c3aed', fontFamily: 'monospace' }}>{client.appPort || 5002}</span> • DB Port: <span style={{ color: '#7c3aed', fontFamily: 'monospace' }}>{client.dbPort || 5434}</span>
+                <div style={{ fontSize: '0.76rem', color: 'var(--text-muted, #475569)' }}>
+                  Dedicated Tenant Pod • Workspace: <span style={{ color: '#0284c7', fontFamily: 'monospace' }}>{client.name}</span> • App Port: <span style={{ color: '#7c3aed', fontWeight: 600, fontFamily: 'monospace' }}>{client.appPort || 5002}</span> • DB Port: <span style={{ color: '#7c3aed', fontWeight: 600, fontFamily: 'monospace' }}>{client.dbPort || 5434}</span>
                 </div>
               </div>
             </div>
@@ -3852,7 +3852,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                   }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <div>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 600 }}>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted, #475569)', textTransform: 'uppercase', fontWeight: 600 }}>
                           Enrolled Workstations
                         </div>
                         <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#0284c7', marginTop: '0.25rem' }}>
@@ -3862,9 +3862,9 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           const onlineCount = machines.filter(m => m.status === 'online').length;
                           const total = machines.length;
                           const allOnline = total > 0 && onlineCount === total;
-                          const color = allOnline ? '#4ade80' : (onlineCount === 0 ? '#f87171' : '#fbbf24');
+                          const color = allOnline ? '#059669' : (onlineCount === 0 ? '#dc2626' : '#b45309');
                           return (
-                            <div style={{ fontSize: '0.76rem', color, marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                            <div style={{ fontSize: '0.76rem', color, fontWeight: 600, marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                               <CheckCircle2 size={12} />
                               <span>{onlineCount} of {total} reporting{total > 0 && !allOnline ? ` · ${total - onlineCount} offline` : ''}</span>
                             </div>
@@ -3886,17 +3886,17 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                   }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <div>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 600 }}>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted, #475569)', textTransform: 'uppercase', fontWeight: 600 }}>
                           Seat Allocation
                         </div>
                         <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#0f172a', marginTop: '0.25rem' }}>
-                          {usedSeats} <span style={{ fontSize: '1rem', color: 'var(--text-muted, #64748b)', fontWeight: 500 }}>/ {totalCapacity}</span>
+                          {usedSeats} <span style={{ fontSize: '1rem', color: 'var(--text-muted, #475569)', fontWeight: 500 }}>/ {totalCapacity}</span>
                         </div>
-                        <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary, #64748b)', marginTop: '0.2rem' }}>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary, #475569)', marginTop: '0.2rem' }}>
                           {totalCapacity - usedSeats} Seats Available for Enrollment
                         </div>
                       </div>
-                      <div style={{ background: 'rgba(124, 58, 237, 0.108)', padding: '0.65rem', borderRadius: '8px', color: '#7c3aed' }}>
+                      <div style={{ background: 'rgba(124, 58, 237, 0.108)', padding: '0.65rem', borderRadius: '8px', color: '#7c3aed', fontWeight: 600 }}>
                         <Key size={22} />
                       </div>
                     </div>
@@ -3911,13 +3911,13 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                   }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <div>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 600 }}>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted, #475569)', textTransform: 'uppercase', fontWeight: 600 }}>
                           Discovered Cryptographic Assets
                         </div>
                         <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#059669', marginTop: '0.25rem' }}>
                           {stats.totalAssets || assets.length || 0}
                         </div>
-                        <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary, #64748b)', marginTop: '0.2rem' }}>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary, #475569)', marginTop: '0.2rem' }}>
                           {assets.filter(a => a.source === 'git_repo').length > 0
                             ? `${assets.filter(a => a.source !== 'git_repo').length} Endpoints • ${assets.filter(a => a.source === 'git_repo').length} Git Repositories`
                             : 'Endpoints, Git Repositories & Cloud Ciphers'}
@@ -3938,13 +3938,13 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                   }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <div>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 600 }}>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted, #475569)', textTransform: 'uppercase', fontWeight: 600 }}>
                           Quantum Risk Rating
                         </div>
                         <div style={{ fontSize: '1.85rem', fontWeight: 800, color: (stats.avgRiskScore || 84) > 75 ? '#dc2626' : '#b45309', marginTop: '0.25rem' }}>
                           {stats.avgRiskScore || 84} <span style={{ fontSize: '0.9rem', color: (stats.avgRiskScore || 84) > 75 ? '#dc2626' : '#b45309' }}>/ 100</span>
                         </div>
-                        <div style={{ fontSize: '0.76rem', color: '#b45309', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                        <div style={{ fontSize: '0.76rem', color: '#b45309', fontWeight: 600, marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                           <AlertTriangle size={12} />
                           <span>{stats.vulnerableAssets || assets.filter(a => a.isVulnerable).length} Shor-Vulnerable Assets</span>
                         </div>
@@ -3966,7 +3966,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.9rem' }}>
                     <Clock size={17} color="#7c3aed" />
                     <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: '#0f172a' }}>Scheduled Pulls</h3>
-                    <span style={{ fontSize: '0.74rem', color: 'var(--text-muted, #64748b)' }}>
+                    <span style={{ fontSize: '0.74rem', color: 'var(--text-muted, #475569)' }}>
                       · auto-queue a telemetry pull daily, by group
                     </span>
                   </div>
@@ -3981,7 +3981,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         }}>
                           <span style={{
                             fontSize: '0.74rem', fontWeight: 700,
-                            color: s.group ? '#d8b4fe' : '#0284c7',
+                            color: s.group ? '#7c3aed' : '#0284c7',
                             background: s.group ? 'rgba(124, 58, 237, 0.108)' : 'rgba(2, 132, 199, 0.108)',
                             border: `1px solid ${s.group ? 'rgba(124, 58, 237, 0.3)' : 'rgba(2, 132, 199, 0.3)'}`,
                             borderRadius: '5px', padding: '0.1rem 0.45rem'
@@ -3991,9 +3991,9 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           <span style={{ fontSize: '0.85rem', color: '#0f172a', fontWeight: 600, fontFamily: 'monospace' }}>
                             {String(s.hour).padStart(2, '0')}:{String(s.minute).padStart(2, '0')}
                           </span>
-                          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)' }}>{s.timezone} · daily</span>
+                          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted, #475569)' }}>{s.timezone} · daily</span>
                           {s.lastRunAt && (
-                            <span style={{ fontSize: '0.68rem', color: '#64748b' }}>
+                            <span style={{ fontSize: '0.68rem', color: '#475569' }}>
                               last run {new Date(s.lastRunAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                             </span>
                           )}
@@ -4002,7 +4002,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                               onClick={() => handleToggleSchedule(s.id, !s.enabled)}
                               style={{
                                 fontSize: '0.7rem', fontWeight: 600, cursor: 'pointer',
-                                color: s.enabled ? '#059669' : '#64748b',
+                                color: s.enabled ? '#059669' : '#475569',
                                 background: s.enabled ? 'rgba(5, 150, 105, 0.108)' : '#e2e8f0',
                                 border: `1px solid ${s.enabled ? 'rgba(5, 150, 105, 0.3)' : '#e2e8f0'}`,
                                 borderRadius: '5px', padding: '0.15rem 0.5rem'
@@ -4026,7 +4026,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
 
                   {/* Add-schedule row */}
                   <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.6rem', flexWrap: 'wrap' }}>
-                    <label style={{ fontSize: '0.68rem', color: '#64748b', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                    <label style={{ fontSize: '0.68rem', color: '#475569', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
                       Group
                       <select value={schedForm.group} onChange={e => setSchedForm({ ...schedForm, group: e.target.value })}
                         style={{ background: 'rgba(15, 23, 42, 0.03)', color: '#0f172a', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '0.3rem 0.4rem', fontSize: '0.8rem' }}>
@@ -4034,21 +4034,21 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         {fleetGroups.map(g => <option key={g.name} value={g.name}>{g.name}</option>)}
                       </select>
                     </label>
-                    <label style={{ fontSize: '0.68rem', color: '#64748b', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                    <label style={{ fontSize: '0.68rem', color: '#475569', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
                       Time
                       <span style={{ display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
                         <select value={schedForm.hour} onChange={e => setSchedForm({ ...schedForm, hour: e.target.value })}
                           style={{ background: 'rgba(15, 23, 42, 0.03)', color: '#0f172a', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '0.3rem 0.3rem', fontSize: '0.8rem' }}>
                           {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}</option>)}
                         </select>
-                        <span style={{ color: '#64748b' }}>:</span>
+                        <span style={{ color: '#475569' }}>:</span>
                         <select value={schedForm.minute} onChange={e => setSchedForm({ ...schedForm, minute: e.target.value })}
                           style={{ background: 'rgba(15, 23, 42, 0.03)', color: '#0f172a', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '0.3rem 0.3rem', fontSize: '0.8rem' }}>
                           {['0', '15', '30', '45'].map(m => <option key={m} value={m}>{m.padStart(2, '0')}</option>)}
                         </select>
                       </span>
                     </label>
-                    <label style={{ fontSize: '0.68rem', color: '#64748b', display: 'flex', flexDirection: 'column', gap: '0.2rem', flex: '1 1 160px' }}>
+                    <label style={{ fontSize: '0.68rem', color: '#475569', display: 'flex', flexDirection: 'column', gap: '0.2rem', flex: '1 1 160px' }}>
                       Timezone
                       <input value={schedForm.timezone} onChange={e => setSchedForm({ ...schedForm, timezone: e.target.value })}
                         placeholder="e.g. America/New_York"
@@ -4064,7 +4064,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       <Plus size={14} /> Add schedule
                     </button>
                   </div>
-                  <p style={{ fontSize: '0.68rem', color: '#64748b', margin: '0.6rem 0 0 0' }}>
+                  <p style={{ fontSize: '0.68rem', color: '#475569', margin: '0.6rem 0 0 0' }}>
                     Each run queues a pull for the matching endpoints. Agents apply it on their next check-in —
                     continuously with the persistent service, otherwise when the app is open.
                   </p>
@@ -4083,7 +4083,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         <Laptop size={18} color="#0284c7" />
                         <span>Enrolled Workstations Consuming Seats ({machines.length} Active Devices)</span>
                       </h2>
-                      <p style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)', margin: '0.2rem 0 0 0' }}>
+                      <p style={{ fontSize: '0.8rem', color: 'var(--text-muted, #475569)', margin: '0.2rem 0 0 0' }}>
                         Endpoints authenticated and actively reporting cryptographic posture for {client.displayName}.
                       </p>
                     </div>
@@ -4203,7 +4203,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
 
                   {/* One-click filter by Group (DEF-42) */}
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.9rem', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.7rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 700, marginRight: '0.2rem' }}>Filter:</span>
+                    <span style={{ fontSize: '0.7rem', color: '#475569', textTransform: 'uppercase', fontWeight: 700, marginRight: '0.2rem' }}>Filter:</span>
                     {(() => {
                       const chip = (label: string, value: string, count?: number) => {
                         const active = groupFilter === value;
@@ -4232,7 +4232,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                   <ScrollableTable>
                     <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
                       <thead>
-                        <tr style={{ borderBottom: '1px solid #e2e8f0', color: 'var(--text-muted, #64748b)', fontSize: '0.75rem', textTransform: 'uppercase' }}>
+                        <tr style={{ borderBottom: '1px solid #e2e8f0', color: 'var(--text-muted, #475569)', fontSize: '0.75rem', textTransform: 'uppercase' }}>
                           <th onClick={() => toggleFleetSort('group')} style={{ padding: '0.75rem 0.5rem', cursor: 'pointer', userSelect: 'none' }}>Group{sortArrow('group')}</th>
                           <th onClick={() => toggleFleetSort('host')} style={{ padding: '0.75rem 0.5rem', cursor: 'pointer', userSelect: 'none' }}>Workstation / Host{sortArrow('host')}</th>
                           <th onClick={() => toggleFleetSort('uuid')} style={{ padding: '0.75rem 0.5rem', cursor: 'pointer', userSelect: 'none' }}>Hardware UUID{sortArrow('uuid')}</th>
@@ -4257,7 +4257,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                   onChange={(e) => handleSetGroup(m.id, e.target.value)}
                                   title="Move this workstation to a group"
                                   style={{
-                                    background: 'rgba(124, 58, 237, 0.072)', color: m.group && m.group !== 'Default' ? '#d8b4fe' : '#64748b',
+                                    background: 'rgba(124, 58, 237, 0.072)', color: m.group && m.group !== 'Default' ? '#7c3aed' : '#475569',
                                     border: '1px solid rgba(124, 58, 237, 0.25)', borderRadius: '5px',
                                     fontSize: '0.74rem', fontWeight: 600, padding: '0.2rem 0.3rem', cursor: 'pointer', maxWidth: '140px'
                                   }}
@@ -4278,14 +4278,14 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                   <div>
                                     <div>{displayName}</div>
                                     {m.computerName && m.computerName !== m.hostname && (
-                                      <div style={{ fontSize: '0.7rem', color: '#64748b', fontFamily: 'monospace' }}>
+                                      <div style={{ fontSize: '0.7rem', color: '#475569', fontFamily: 'monospace' }}>
                                         {m.hostname}
                                       </div>
                                     )}
-                                    <div style={{ fontSize: '0.68rem', color: '#64748b', marginTop: '0.1rem', display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
+                                    <div style={{ fontSize: '0.68rem', color: '#475569', marginTop: '0.1rem', display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
                                       <span>Agent v{m.agentVersion || '—'}</span>
                                       {m.upgradeInFlight ? (
-                                        <span style={{ color: '#b45309' }} title="An update was queued; waiting for the agent to apply it and report back">
+                                        <span style={{ color: '#b45309', fontWeight: 600 }} title="An update was queued; waiting for the agent to apply it and report back">
                                           updating…
                                         </span>
                                       ) : (m.upgradeState === 'pushable' || m.upgradeState === 'manual' || m.upgradeState === 'unsupported') && (
@@ -4297,7 +4297,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                                 ? `Agent v${m.latestVersion} is available, but this version is too old to update itself. Install v${m.latestVersion} on the endpoint once; later releases can be pushed from here.`
                                                 : `Agent v${m.latestVersion} is available, but it has no build for this platform.`
                                           }
-                                          style={{ color: m.upgradeState === 'pushable' ? '#059669' : '#64748b' }}
+                                          style={{ color: m.upgradeState === 'pushable' ? '#059669' : '#475569' }}
                                         >
                                           {m.upgradeState === 'pushable' ? `v${m.latestVersion} available` : m.upgradeState === 'manual' ? `v${m.latestVersion} available — reinstall needed` : `v${m.latestVersion} available — no build`}
                                         </span>
@@ -4319,7 +4319,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                   {m.hardwareUuid ? `${m.hardwareUuid.substring(0, 13)}...` : 'N/A'}
                                 </span>
                               </td>
-                              <td style={{ padding: '0.85rem 0.5rem', color: 'var(--text-secondary, #64748b)' }}>
+                              <td style={{ padding: '0.85rem 0.5rem', color: 'var(--text-secondary, #475569)' }}>
                                 <span style={{
                                   fontSize: '0.72rem',
                                   padding: '0.15rem 0.45rem',
@@ -4333,17 +4333,17 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                   {isMac ? 'macOS (arm64)' : isWin ? 'Windows (x64)' : m.os}
                                 </span>
                                 {(m.cryptoModules || []).map((c, i) => (
-                                  <div key={i} title={cmvpChipTitle(c)} style={{ fontSize: '0.66rem', color: '#64748b', marginTop: '0.25rem', cursor: 'help', maxWidth: '22rem' }}>
+                                  <div key={i} title={cmvpChipTitle(c)} style={{ fontSize: '0.66rem', color: '#475569', marginTop: '0.25rem', cursor: 'help', maxWidth: '22rem' }}>
                                     {cmvpChipLabel(c)}
                                   </div>
                                 ))}
                               </td>
-                              <td style={{ padding: '0.85rem 0.5rem', color: 'var(--text-secondary, #64748b)' }}>
+                              <td style={{ padding: '0.85rem 0.5rem', color: 'var(--text-secondary, #475569)' }}>
                                 <div style={{ fontFamily: 'monospace', fontSize: '0.82rem' }}>
-                                  {m.ip} <span style={{ fontSize: '0.64rem', color: '#64748b' }}>LAN</span>
+                                  {m.ip} <span style={{ fontSize: '0.64rem', color: '#475569' }}>LAN</span>
                                 </div>
                                 {m.publicIp && (
-                                  <div style={{ fontFamily: 'monospace', fontSize: '0.74rem', color: '#64748b', marginTop: '0.15rem' }}>
+                                  <div style={{ fontFamily: 'monospace', fontSize: '0.74rem', color: '#475569', marginTop: '0.15rem' }}>
                                     {m.publicIp} <span style={{ fontSize: '0.62rem' }}>public</span>
                                   </div>
                                 )}
@@ -4358,12 +4358,12 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                 {m.assetCount} assets ({m.vulnerableCount} vulnerable)
                                 {(m.dedupedCertCount ?? 0) > 0 && (
                                   <div
-                                    style={{ fontSize: '0.68rem', fontWeight: 500, color: '#64748b', marginTop: '0.25rem', lineHeight: 1.35 }}
+                                    style={{ fontSize: '0.68rem', fontWeight: 500, color: '#475569', marginTop: '0.25rem', lineHeight: 1.35 }}
                                     title={`The agent reported ${(m.rawAssetCount ?? (m.assetCount + (m.dedupedCertCount || 0))).toLocaleString()} raw artifacts. ${Number(m.dedupedCertCount).toLocaleString()} of them are public CA certificates from OS / app trust stores (ca-bundle, ca-certificates, cacert.pem …). These are public trust anchors — not this tenant's keys and not migratable to PQC by you — so the console de-duplicates them into trust-anchor rows to keep the count meaningful.`}
                                   >
                                     ↳ {Number(m.dedupedCertCount).toLocaleString()} public-CA trust-store certs de-duplicated
                                     {typeof m.rawAssetCount === 'number' && m.rawAssetCount > 0 && (
-                                      <span style={{ color: '#64748b' }}> · agent raw: {m.rawAssetCount.toLocaleString()}</span>
+                                      <span style={{ color: '#475569' }}> · agent raw: {m.rawAssetCount.toLocaleString()}</span>
                                     )}
                                   </div>
                                 )}
@@ -4384,12 +4384,12 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                               <td style={{ padding: '0.85rem 0.5rem' }}>
                                 {(() => {
                                   const isOnline = m.status === 'online';
-                                  const dot = isOnline ? '#4ade80' : '#94a3b8';
+                                  const dot = isOnline ? '#4ade80' : '#64748b';
                                   return (
                                     <span style={{
                                       fontSize: '0.72rem',
                                       fontWeight: 600,
-                                      color: isOnline ? '#059669' : '#64748b',
+                                      color: isOnline ? '#059669' : '#475569',
                                       background: isOnline ? 'rgba(5, 150, 105, 0.108)' : '#e2e8f0',
                                       padding: '0.15rem 0.45rem',
                                       borderRadius: '4px',
@@ -4494,7 +4494,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           <h4 style={{ margin: 0, fontSize: '0.9rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                             <Layers size={15} color="#0284c7" /> Daily Compliance Snapshots (Audit History)
                           </h4>
-                          <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.74rem', color: '#64748b' }}>
+                          <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.74rem', color: '#475569' }}>
                             Archived daily historical scan data per tenant without inflating active workstation license seats.
                           </p>
                         </div>
@@ -4502,7 +4502,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       <div style={{ overflowX: 'auto' }}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem', textAlign: 'left' }}>
                           <thead>
-                            <tr style={{ borderBottom: '1px solid #e2e8f0', color: '#64748b', fontSize: '0.72rem', textTransform: 'uppercase' }}>
+                            <tr style={{ borderBottom: '1px solid #e2e8f0', color: '#475569', fontSize: '0.72rem', textTransform: 'uppercase' }}>
                               <th style={{ padding: '0.5rem' }}>Snapshot Date</th>
                               <th style={{ padding: '0.5rem' }}>Active Workstations</th>
                               <th style={{ padding: '0.5rem' }}>Total Assets</th>
@@ -4592,7 +4592,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           CycloneDX 1.6
                         </span>
                       </div>
-                      <p style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.82rem', margin: '0.35rem 0 0 0' }}>
+                      <p style={{ color: 'var(--text-muted, #475569)', fontSize: '0.82rem', margin: '0.35rem 0 0 0' }}>
                         Comprehensive Cryptographic Bill of Materials (CBOM) and integrated Software Bill of Materials (SBOM) tracking cryptographic keys, certificates, OS packages, software libraries, and CVE correlations across {client.displayName}.
                       </p>
                     </div>
@@ -4621,7 +4621,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             alignItems: 'center',
                             gap: '0.4rem',
                             background: cbomSubTab === 'assets' ? 'rgba(2, 132, 199, 0.16)' : 'transparent',
-                            color: cbomSubTab === 'assets' ? '#0284c7' : 'var(--text-muted, #64748b)',
+                            color: cbomSubTab === 'assets' ? '#0284c7' : 'var(--text-muted, #475569)',
                             transition: 'all 0.15s ease'
                           }}
                         >
@@ -4640,7 +4640,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             alignItems: 'center',
                             gap: '0.4rem',
                             background: cbomSubTab === 'cyclonedx' ? 'rgba(2, 132, 199, 0.16)' : 'transparent',
-                            color: cbomSubTab === 'cyclonedx' ? '#0284c7' : 'var(--text-muted, #64748b)',
+                            color: cbomSubTab === 'cyclonedx' ? '#0284c7' : 'var(--text-muted, #475569)',
                             transition: 'all 0.15s ease'
                           }}
                         >
@@ -4659,7 +4659,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             alignItems: 'center',
                             gap: '0.4rem',
                             background: cbomSubTab === 'json' ? 'rgba(2, 132, 199, 0.16)' : 'transparent',
-                            color: cbomSubTab === 'json' ? '#0284c7' : 'var(--text-muted, #64748b)',
+                            color: cbomSubTab === 'json' ? '#0284c7' : 'var(--text-muted, #475569)',
                             transition: 'all 0.15s ease'
                           }}
                         >
@@ -4681,7 +4681,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             alignItems: 'center',
                             gap: '0.4rem',
                             background: cbomSubTab === 'drift' ? 'rgba(2, 132, 199, 0.16)' : 'transparent',
-                            color: cbomSubTab === 'drift' ? '#0284c7' : 'var(--text-muted, #64748b)',
+                            color: cbomSubTab === 'drift' ? '#0284c7' : 'var(--text-muted, #475569)',
                             transition: 'all 0.15s ease'
                           }}
                         >
@@ -4700,7 +4700,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             alignItems: 'center',
                             gap: '0.4rem',
                             background: cbomSubTab === 'sbom' ? 'rgba(2, 132, 199, 0.16)' : 'transparent',
-                            color: cbomSubTab === 'sbom' ? '#0284c7' : 'var(--text-muted, #64748b)',
+                            color: cbomSubTab === 'sbom' ? '#0284c7' : 'var(--text-muted, #475569)',
                             transition: 'all 0.15s ease'
                           }}
                         >
@@ -4719,7 +4719,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             alignItems: 'center',
                             gap: '0.4rem',
                             background: cbomSubTab === 'signing' ? 'rgba(2, 132, 199, 0.16)' : 'transparent',
-                            color: cbomSubTab === 'signing' ? '#0284c7' : 'var(--text-muted, #64748b)',
+                            color: cbomSubTab === 'signing' ? '#0284c7' : 'var(--text-muted, #475569)',
                             transition: 'all 0.15s ease'
                           }}
                         >
@@ -4738,7 +4738,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             alignItems: 'center',
                             gap: '0.4rem',
                             background: cbomSubTab === 'certs' ? 'rgba(2, 132, 199, 0.16)' : 'transparent',
-                            color: cbomSubTab === 'certs' ? '#0284c7' : 'var(--text-muted, #64748b)',
+                            color: cbomSubTab === 'certs' ? '#0284c7' : 'var(--text-muted, #475569)',
                             transition: 'all 0.15s ease'
                           }}
                         >
@@ -4757,7 +4757,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             alignItems: 'center',
                             gap: '0.4rem',
                             background: cbomSubTab === 'automation' ? 'rgba(2, 132, 199, 0.16)' : 'transparent',
-                            color: cbomSubTab === 'automation' ? '#0284c7' : 'var(--text-muted, #64748b)',
+                            color: cbomSubTab === 'automation' ? '#0284c7' : 'var(--text-muted, #475569)',
                             transition: 'all 0.15s ease'
                           }}
                         >
@@ -4776,7 +4776,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             alignItems: 'center',
                             gap: '0.4rem',
                             background: cbomSubTab === 'pki' ? 'rgba(2, 132, 199, 0.16)' : 'transparent',
-                            color: cbomSubTab === 'pki' ? '#0284c7' : 'var(--text-muted, #64748b)',
+                            color: cbomSubTab === 'pki' ? '#0284c7' : 'var(--text-muted, #475569)',
                             transition: 'all 0.15s ease'
                           }}
                         >
@@ -4915,7 +4915,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           <Layers size={18} color="#0284c7" />
                           <span>Cryptographic Asset Inventory ({filteredAssets.length})</span>
                         </h3>
-                        <p style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.82rem', margin: 0 }}>
+                        <p style={{ color: 'var(--text-muted, #475569)', fontSize: '0.82rem', margin: 0 }}>
                           Operational view of all discovered cryptographic keys, certificates, ciphers, and repository primitives across {client.displayName}.
                         </p>
                       </div>
@@ -4923,7 +4923,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
                         {/* Source Filter Dropdown */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                          <Filter size={14} color="#64748b" />
+                          <Filter size={14} color="#475569" />
                           <select
                             value={sourceFilter}
                             onChange={(e) => {
@@ -4976,7 +4976,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                     <div style={{ overflowX: 'auto', maxHeight: '550px' }}>
                       <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
                         <thead style={{ position: 'sticky', top: 0, background: '#ffffff', zIndex: 2 }}>
-                          <tr style={{ borderBottom: '1px solid #e2e8f0', color: 'var(--text-muted, #64748b)', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                          <tr style={{ borderBottom: '1px solid #e2e8f0', color: 'var(--text-muted, #475569)', fontSize: '0.74rem', textTransform: 'uppercase' }}>
                             <th style={{ padding: '0.65rem 0.5rem' }}>Asset Identifier / Name</th>
                             <th style={{ padding: '0.65rem 0.5rem' }}>Type</th>
                             <th style={{ padding: '0.65rem 0.5rem' }}>Source</th>
@@ -4993,17 +4993,17 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                               <td style={{ padding: '0.7rem 0.5rem', color: '#0f172a', fontWeight: 500 }}>
                                 <div style={{ fontWeight: 600 }}>{a.name}</div>
                                 {a.path && (
-                                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted, #64748b)', fontFamily: 'monospace', marginTop: '0.15rem' }}>
+                                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted, #475569)', fontFamily: 'monospace', marginTop: '0.15rem' }}>
                                     {a.path}
                                   </div>
                                 )}
                               </td>
-                              <td style={{ padding: '0.7rem 0.5rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', fontSize: '0.72rem' }}>
+                              <td style={{ padding: '0.7rem 0.5rem', color: 'var(--text-muted, #475569)', textTransform: 'uppercase', fontSize: '0.72rem' }}>
                                 <span style={{
                                   padding: '0.15rem 0.4rem',
                                   borderRadius: '3px',
                                   background: a.source === 'git_repo' ? 'rgba(124, 58, 237, 0.108)' : 'rgba(15, 23, 42, 0.03)',
-                                  color: a.source === 'git_repo' ? '#7c3aed' : 'var(--text-secondary, #64748b)',
+                                  color: a.source === 'git_repo' ? '#7c3aed' : 'var(--text-secondary, #475569)',
                                   fontWeight: 600
                                 }}>
                                   {a.type}
@@ -5039,12 +5039,12 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                               <td style={{ padding: '0.7rem 0.5rem', fontFamily: 'monospace', color: a.algorithm?.includes('ML-') ? '#059669' : '#0284c7' }}>
                                 {a.algorithm}
                               </td>
-                              <td style={{ padding: '0.7rem 0.5rem', fontFamily: 'monospace', color: 'var(--text-secondary, #64748b)' }}>
+                              <td style={{ padding: '0.7rem 0.5rem', fontFamily: 'monospace', color: 'var(--text-secondary, #475569)' }}>
                                 {a.keySize ? `${a.keySize} bits` : 'N/A'}
                               </td>
-                              <td style={{ padding: '0.7rem 0.5rem', color: 'var(--text-muted, #64748b)' }}>
+                              <td style={{ padding: '0.7rem 0.5rem', color: 'var(--text-muted, #475569)' }}>
                                 {a.source === 'git_repo' ? (
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#7c3aed', fontSize: '0.78rem' }}>
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#7c3aed', fontWeight: 600, fontSize: '0.78rem' }}>
                                     <GitBranch size={13} color="#7c3aed" />
                                     <span title={a.sourceRef || a.hostname}>{a.hostname || a.sourceRef || 'Git Repository'}</span>
                                   </span>
@@ -5059,7 +5059,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                     <span title={a.sourceRef || a.hostname}>{a.hostname || a.sourceRef || 'Enterprise CA'}</span>
                                   </span>
                                 ) : a.source === 'pqc_proxy' ? (
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#b45309', fontSize: '0.78rem' }}>
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#b45309', fontWeight: 600, fontSize: '0.78rem' }}>
                                     <Radio size={13} color="#b45309" />
                                     <span title={a.sourceRef || a.hostname}>{a.hostname || a.sourceRef || 'Hybrid TLS Proxy'}</span>
                                   </span>
@@ -5070,9 +5070,9 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                   </span>
                                 )}
                               </td>
-                              <td style={{ padding: '0.7rem 0.5rem', color: 'var(--text-muted, #64748b)', fontSize: '0.76rem', whiteSpace: 'nowrap' }}>
+                              <td style={{ padding: '0.7rem 0.5rem', color: 'var(--text-muted, #475569)', fontSize: '0.76rem', whiteSpace: 'nowrap' }}>
                                 {(() => {
-                                  if (!a.createdAt) return <span style={{ color: '#64748b' }}>—</span>;
+                                  if (!a.createdAt) return <span style={{ color: '#475569' }}>—</span>;
                                   const d = new Date(a.createdAt);
                                   const mins = Math.floor((Date.now() - d.getTime()) / 60000);
                                   const rel = mins < 1 ? 'just now'
@@ -5081,7 +5081,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                     : `${Math.floor(mins / 1440)}d ago`;
                                   const stale = mins >= 1440 * 7; // >7 days
                                   return (
-                                    <span title={d.toLocaleString()} style={{ color: stale ? '#b45309' : 'var(--text-muted, #64748b)' }}>
+                                    <span title={d.toLocaleString()} style={{ color: stale ? '#b45309' : 'var(--text-muted, #475569)' }}>
                                       {rel}
                                     </span>
                                   );
@@ -5130,7 +5130,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         paddingTop: '0.85rem',
                         borderTop: '1px solid #e2e8f0',
                         fontSize: '0.8rem',
-                        color: 'var(--text-muted, #64748b)',
+                        color: 'var(--text-muted, #475569)',
                         flexWrap: 'wrap',
                         gap: '0.5rem'
                       }}>
@@ -5144,7 +5144,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             style={{
                               background: assetPage === 1 ? 'transparent' : 'rgba(15, 23, 42, 0.048)',
                               border: '1px solid #e2e8f0',
-                              color: assetPage === 1 ? '#64748b' : '#0f172a',
+                              color: assetPage === 1 ? '#475569' : '#0f172a',
                               padding: '0.35rem 0.75rem',
                               borderRadius: '6px',
                               cursor: assetPage === 1 ? 'not-allowed' : 'pointer',
@@ -5154,7 +5154,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           >
                             Previous
                           </button>
-                          <span style={{ padding: '0 0.5rem', color: '#64748b' }}>
+                          <span style={{ padding: '0 0.5rem', color: '#475569' }}>
                             Page <strong style={{ color: '#0f172a' }}>{assetPage}</strong> of <strong style={{ color: '#0f172a' }}>{totalAssetPages}</strong>
                           </span>
                           <button
@@ -5163,7 +5163,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             style={{
                               background: assetPage === totalAssetPages ? 'transparent' : 'rgba(15, 23, 42, 0.048)',
                               border: '1px solid #e2e8f0',
-                              color: assetPage === totalAssetPages ? '#64748b' : '#0f172a',
+                              color: assetPage === totalAssetPages ? '#475569' : '#0f172a',
                               padding: '0.35rem 0.75rem',
                               borderRadius: '6px',
                               cursor: assetPage === totalAssetPages ? 'not-allowed' : 'pointer',
@@ -5193,7 +5193,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       {/* 4 Scoped KPI Metric Cards */}
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginTop: '0.25rem' }}>
                         <div style={{ background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1rem' }}>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 600, display: 'flex', justifyContent: 'space-between' }}>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #475569)', textTransform: 'uppercase', fontWeight: 600, display: 'flex', justifyContent: 'space-between' }}>
                             <span>Enrolled Endpoints</span>
                             <Laptop size={15} color="#0284c7" />
                           </div>
@@ -5207,40 +5207,40 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         </div>
 
                         <div style={{ background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1rem' }}>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 600, display: 'flex', justifyContent: 'space-between' }}>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #475569)', textTransform: 'uppercase', fontWeight: 600, display: 'flex', justifyContent: 'space-between' }}>
                             <span>Fleet Risk Score</span>
                             <ShieldAlert size={15} color={stats.avgRiskScore > 75 ? '#f87171' : '#38bdf8'} />
                           </div>
                           <div style={{ fontSize: '1.75rem', fontWeight: 800, color: stats.avgRiskScore > 75 ? '#dc2626' : '#0f172a', margin: '0.3rem 0 0.15rem 0' }}>
-                            {stats.avgRiskScore} <span style={{ fontSize: '0.9rem', color: 'var(--text-muted, #64748b)' }}>/ 100</span>
+                            {stats.avgRiskScore} <span style={{ fontSize: '0.9rem', color: 'var(--text-muted, #475569)' }}>/ 100</span>
                           </div>
-                          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted, #64748b)' }}>
+                          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted, #475569)' }}>
                             Weighted quantum vulnerability
                           </div>
                         </div>
 
                         <div style={{ background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1rem' }}>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 600, display: 'flex', justifyContent: 'space-between' }}>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #475569)', textTransform: 'uppercase', fontWeight: 600, display: 'flex', justifyContent: 'space-between' }}>
                             <span>Total CBOM Assets</span>
                             <Layers size={15} color="#0284c7" />
                           </div>
                           <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', margin: '0.3rem 0 0.15rem 0' }}>
                             {stats.totalAssets || assets.length}
                           </div>
-                          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted, #64748b)' }}>
+                          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted, #475569)' }}>
                             Certificates, keys, repos &amp; ciphers
                           </div>
                         </div>
 
                         <div style={{ background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1rem' }}>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 600, display: 'flex', justifyContent: 'space-between' }}>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #475569)', textTransform: 'uppercase', fontWeight: 600, display: 'flex', justifyContent: 'space-between' }}>
                             <span>Shor Vulnerable</span>
                             <AlertOctagon size={15} color="#dc2626" />
                           </div>
                           <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#dc2626', margin: '0.3rem 0 0.15rem 0' }}>
                             {stats.vulnerableAssets}
                           </div>
-                          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary, #64748b)' }}>
+                          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary, #475569)' }}>
                             Require ML-KEM / ML-DSA
                           </div>
                         </div>
@@ -5252,17 +5252,17 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             <div
                               title="FIPS ALGORITHM approval (SP 800-131A Rev. 2, FIPS 203/204/205). This does not establish CMVP module validation, which is shown separately."
                               style={{ background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1rem' }}>
-                              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 600, display: 'flex', justifyContent: 'space-between' }}>
+                              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #475569)', textTransform: 'uppercase', fontWeight: 600, display: 'flex', justifyContent: 'space-between' }}>
                                 <span>FIPS Non-Compliant Algorithms</span>
                                 <ShieldCheck size={15} color={nonCompliant ? '#f87171' : '#4ade80'} />
                               </div>
                               <div style={{ fontSize: '1.75rem', fontWeight: 800, color: nonCompliant ? '#dc2626' : '#0f172a', margin: '0.3rem 0 0.15rem 0' }}>
                                 {nonCompliant}
                               </div>
-                              <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary, #64748b)' }}>
+                              <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary, #475569)' }}>
                                 {sunset} approved with sunset · {undetermined} not determined
                               </div>
-                              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted, #64748b)', marginTop: '0.2rem' }}>
+                              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted, #475569)', marginTop: '0.2rem' }}>
                                 Algorithm approval only — module validation is shown separately
                               </div>
                             </div>
@@ -5284,20 +5284,20 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             <div
                               title="Approved algorithm performed by a module whose current CMVP certificate was matched: a provider-published certificate for a cloud key, or on a host an exact identity match with FIPS-approved mode confirmed. Evidence as observed, not a certification."
                               style={{ background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1rem' }}>
-                              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 600, display: 'flex', justifyContent: 'space-between' }}>
+                              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #475569)', textTransform: 'uppercase', fontWeight: 600, display: 'flex', justifyContent: 'space-between' }}>
                                 <span>In a Validated Module</span>
-                                <ShieldCheck size={15} color={compliant ? '#4ade80' : '#94a3b8'} />
+                                <ShieldCheck size={15} color={compliant ? '#4ade80' : '#64748b'} />
                               </div>
                               <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', margin: '0.3rem 0 0.15rem 0' }}>
                                 {compliant}
                               </div>
-                              <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary, #64748b)' }}>
+                              <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary, #475569)' }}>
                                 {n('approved_unvalidated')} {link('approved, module not validated', 'approved_unvalidated')}
                                 {stale ? <> · {stale} {link('certificate historical', 'validated_sunsetting')}</> : null}
                                 {offList ? <> · {offList} {link('algorithm not on module list', 'compliant_module_algo_unverified')}</> : null}
                                 {assumed ? <> · {assumed} {link('system module assumed', 'compliant_assumed_module')}</> : null}
                               </div>
-                              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted, #64748b)', marginTop: '0.2rem', display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted, #475569)', marginTop: '0.2rem', display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
                                 {compliant ? link('show compliant', 'compliant') : null}
                                 {verdictFilter !== 'all' && <span onClick={() => setVerdictFilter('all')} style={{ cursor: 'pointer', color: '#0284c7' }}>clear filter</span>}
                                 <span onClick={() => { if (!isExportingEvidence) void downloadComplianceEvidence(); }} style={{ cursor: 'pointer', textDecoration: 'underline' }}>
@@ -5330,7 +5330,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                 border: '1px solid',
                                 borderColor: cbomCategory === cat ? 'rgba(2, 132, 199, 0.4)' : '#e2e8f0',
                                 background: cbomCategory === cat ? 'rgba(2, 132, 199, 0.135)' : 'rgba(15, 23, 42, 0.02)',
-                                color: cbomCategory === cat ? '#0284c7' : 'var(--text-secondary, #64748b)',
+                                color: cbomCategory === cat ? '#0284c7' : 'var(--text-secondary, #475569)',
                                 fontSize: '0.76rem',
                                 fontWeight: 600,
                                 cursor: 'pointer',
@@ -5368,7 +5368,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       <div style={{ overflowX: 'auto', maxHeight: '550px' }}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
                           <thead style={{ position: 'sticky', top: 0, background: '#ffffff', zIndex: 2 }}>
-                            <tr style={{ borderBottom: '1px solid #e2e8f0', color: 'var(--text-muted, #64748b)', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            <tr style={{ borderBottom: '1px solid #e2e8f0', color: 'var(--text-muted, #475569)', fontSize: '0.74rem', textTransform: 'uppercase' }}>
                               <th style={{ padding: '0.65rem 0.5rem' }}>Component Identifier</th>
                               <th style={{ padding: '0.65rem 0.5rem' }}>Asset Type</th>
                               <th style={{ padding: '0.65rem 0.5rem' }}>Algorithm &amp; Size</th>
@@ -5397,7 +5397,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                               <tr key={a.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
                                 <td style={{ padding: '0.7rem 0.5rem' }}>
                                   <div style={{ color: '#0f172a', fontWeight: 600 }}>{a.name}</div>
-                                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted, #64748b)', fontFamily: 'monospace' }}>
+                                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted, #475569)', fontFamily: 'monospace' }}>
                                     {a.path || `cryptoProperties.assetType: ${a.type}`}
                                   </div>
                                 </td>
@@ -5409,7 +5409,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                     padding: '0.15rem 0.45rem',
                                     borderRadius: '3px',
                                     background: a.source === 'git_repo' ? 'rgba(124, 58, 237, 0.108)' : 'rgba(15, 23, 42, 0.03)',
-                                    color: a.source === 'git_repo' ? '#7c3aed' : 'var(--text-secondary, #64748b)'
+                                    color: a.source === 'git_repo' ? '#7c3aed' : 'var(--text-secondary, #475569)'
                                   }}>
                                     {a.type}
                                   </span>
@@ -5419,7 +5419,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                     {a.algorithm}
                                   </span>
                                   {a.keySize && (
-                                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)', marginLeft: '0.35rem' }}>
+                                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted, #475569)', marginLeft: '0.35rem' }}>
                                       ({a.keySize}b)
                                     </span>
                                   )}
@@ -5451,7 +5451,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                     </span>
                                   )}
                                 </td>
-                                <td style={{ padding: '0.7rem 0.5rem', fontSize: '0.74rem', color: 'var(--text-muted, #64748b)' }}>
+                                <td style={{ padding: '0.7rem 0.5rem', fontSize: '0.74rem', color: 'var(--text-muted, #475569)' }}>
                                   {Array.isArray(a.complianceViolations) && a.complianceViolations.length > 0 ? (
                                     <span style={{ color: '#dc2626' }}>{a.complianceViolations.join(', ')}</span>
                                   ) : (
@@ -5494,9 +5494,9 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                     </div>
                                   )}
                                 </td>
-                                <td style={{ padding: '0.7rem 0.5rem', color: 'var(--text-muted, #64748b)' }}>
+                                <td style={{ padding: '0.7rem 0.5rem', color: 'var(--text-muted, #475569)' }}>
                                  {a.source === 'git_repo' ? (
-                                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#7c3aed', fontSize: '0.78rem' }}>
+                                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#7c3aed', fontWeight: 600, fontSize: '0.78rem' }}>
                                      <GitBranch size={13} color="#7c3aed" />
                                      <span title={a.sourceRef || a.hostname}>{a.hostname || a.sourceRef || 'Git Repository'}</span>
                                    </span>
@@ -5511,7 +5511,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                      <span title={a.sourceRef || a.hostname}>{a.hostname || a.sourceRef || 'Enterprise CA'}</span>
                                    </span>
                                  ) : a.source === 'pqc_proxy' ? (
-                                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#b45309', fontSize: '0.78rem' }}>
+                                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#b45309', fontWeight: 600, fontSize: '0.78rem' }}>
                                      <Radio size={13} color="#b45309" />
                                      <span title={a.sourceRef || a.hostname}>{a.hostname || a.sourceRef || 'Hybrid TLS Proxy'}</span>
                                    </span>
@@ -5545,7 +5545,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           <Code2 size={18} color="#0284c7" />
                           <span>Standardized CycloneDX 1.6 Cryptographic BOM Schema</span>
                         </h3>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)' }}>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #475569)' }}>
                           Machine-readable CBOM format for SIEM ingestion, compliance auditors, and CI/CD pipelines.
                         </div>
                       </div>
@@ -5558,7 +5558,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           style={{
                             background: cbomAttestationMode ? 'rgba(124, 58, 237, 0.16)' : 'rgba(15, 23, 42, 0.03)',
                             border: cbomAttestationMode ? '1px solid rgba(124, 58, 237, 0.4)' : '1px solid #e2e8f0',
-                            color: cbomAttestationMode ? '#7c3aed' : '#64748b',
+                            color: cbomAttestationMode ? '#7c3aed' : '#475569',
                             padding: '0.4rem 0.85rem',
                             borderRadius: '6px',
                             fontSize: '0.78rem',
@@ -5570,7 +5570,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             transition: 'all 0.15s ease'
                           }}
                         >
-                          <ShieldCheck size={13} color={cbomAttestationMode ? '#c084fc' : '#94a3b8'} />
+                          <ShieldCheck size={13} color={cbomAttestationMode ? '#c084fc' : '#64748b'} />
                           {cbomAttestationMode ? 'CDXA Attestation: ON' : 'Include CDXA Attestation: OFF'}
                         </button>
 
@@ -5657,9 +5657,9 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         borderRadius: '8px',
                         padding: '1rem'
                       }}>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total Drift Events</div>
+                        <div style={{ fontSize: '0.75rem', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total Drift Events</div>
                         <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0284c7', marginTop: '0.35rem' }}>{driftEvents.length}</div>
-                        <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.2rem' }}>Continuous cryptographic diffs</div>
+                        <div style={{ fontSize: '0.72rem', color: '#475569', marginTop: '0.2rem' }}>Continuous cryptographic diffs</div>
                       </div>
 
                       <div style={{
@@ -5668,11 +5668,11 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         borderRadius: '8px',
                         padding: '1rem'
                       }}>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Assets Added</div>
+                        <div style={{ fontSize: '0.75rem', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Assets Added</div>
                         <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#059669', marginTop: '0.35rem' }}>
                           {driftEvents.filter(e => e.changeType === 'added').length}
                         </div>
-                        <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.2rem' }}>Newly discovered keys &amp; certs</div>
+                        <div style={{ fontSize: '0.72rem', color: '#475569', marginTop: '0.2rem' }}>Newly discovered keys &amp; certs</div>
                       </div>
 
                       <div style={{
@@ -5681,11 +5681,11 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         borderRadius: '8px',
                         padding: '1rem'
                       }}>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Assets Decommissioned</div>
-                        <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#64748b', marginTop: '0.35rem' }}>
+                        <div style={{ fontSize: '0.75rem', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Assets Decommissioned</div>
+                        <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#475569', marginTop: '0.35rem' }}>
                           {driftEvents.filter(e => e.changeType === 'removed').length}
                         </div>
-                        <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.2rem' }}>Removed from monitored endpoints</div>
+                        <div style={{ fontSize: '0.72rem', color: '#475569', marginTop: '0.2rem' }}>Removed from monitored endpoints</div>
                       </div>
 
                       <div style={{
@@ -5694,11 +5694,11 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         borderRadius: '8px',
                         padding: '1rem'
                       }}>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Vulnerable Additions</div>
+                        <div style={{ fontSize: '0.75rem', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Vulnerable Additions</div>
                         <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#dc2626', marginTop: '0.35rem' }}>
                           {driftEvents.filter(e => e.changeType === 'added' && e.isVulnerable).length}
                         </div>
-                        <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.2rem' }}>Classical / quantum-vulnerable</div>
+                        <div style={{ fontSize: '0.72rem', color: '#475569', marginTop: '0.2rem' }}>Classical / quantum-vulnerable</div>
                       </div>
                     </div>
 
@@ -5706,7 +5706,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: 1, minWidth: '220px' }}>
                         <div style={{ position: 'relative', width: '100%', maxWidth: '360px' }}>
-                          <Search size={14} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#64748b' }} />
+                          <Search size={14} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#475569' }} />
                           <input
                             type="text"
                             placeholder="Filter drift by asset, algorithm, or machine..."
@@ -5757,12 +5757,12 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8rem' }}>
                         <thead>
                           <tr style={{ borderBottom: '1px solid #e2e8f0', background: 'transparent' }}>
-                            <th style={{ padding: '0.75rem 1rem', color: '#64748b', fontWeight: 600 }}>Change</th>
-                            <th style={{ padding: '0.75rem 1rem', color: '#64748b', fontWeight: 600 }}>Asset Name</th>
-                            <th style={{ padding: '0.75rem 1rem', color: '#64748b', fontWeight: 600 }}>Algorithm</th>
-                            <th style={{ padding: '0.75rem 1rem', color: '#64748b', fontWeight: 600 }}>Quantum Status</th>
-                            <th style={{ padding: '0.75rem 1rem', color: '#64748b', fontWeight: 600 }}>Machine ID</th>
-                            <th style={{ padding: '0.75rem 1rem', color: '#64748b', fontWeight: 600 }}>Detected At</th>
+                            <th style={{ padding: '0.75rem 1rem', color: '#475569', fontWeight: 600 }}>Change</th>
+                            <th style={{ padding: '0.75rem 1rem', color: '#475569', fontWeight: 600 }}>Asset Name</th>
+                            <th style={{ padding: '0.75rem 1rem', color: '#475569', fontWeight: 600 }}>Algorithm</th>
+                            <th style={{ padding: '0.75rem 1rem', color: '#475569', fontWeight: 600 }}>Quantum Status</th>
+                            <th style={{ padding: '0.75rem 1rem', color: '#475569', fontWeight: 600 }}>Machine ID</th>
+                            <th style={{ padding: '0.75rem 1rem', color: '#475569', fontWeight: 600 }}>Detected At</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -5813,20 +5813,20 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                     {ev.isVulnerable ? 'Quantum Vulnerable' : 'Post-Quantum Secure'}
                                   </span>
                                 </td>
-                                <td style={{ padding: '0.75rem 1rem', color: '#64748b', fontSize: '0.75rem', fontFamily: 'monospace' }}>
+                                <td style={{ padding: '0.75rem 1rem', color: '#475569', fontSize: '0.75rem', fontFamily: 'monospace' }}>
                                   {ev.machineId ? ev.machineId.substring(0, 16) : '-'}
                                 </td>
-                                <td style={{ padding: '0.75rem 1rem', color: '#64748b', fontSize: '0.75rem' }}>
+                                <td style={{ padding: '0.75rem 1rem', color: '#475569', fontSize: '0.75rem' }}>
                                   {ev.detectedAt ? new Date(ev.detectedAt).toLocaleString() : '-'}
                                 </td>
                               </tr>
                             ))}
                           {driftEvents.length === 0 && !isLoadingDrift && (
                             <tr>
-                              <td colSpan={6} style={{ padding: '2.5rem', textAlign: 'center', color: '#64748b' }}>
+                              <td colSpan={6} style={{ padding: '2.5rem', textAlign: 'center', color: '#475569' }}>
                                 <Activity size={24} style={{ margin: '0 auto 0.75rem', opacity: 0.5, color: '#0284c7' }} />
-                                <div style={{ fontWeight: 600, color: '#64748b' }}>No Cryptographic Drift Detected</div>
-                                <div style={{ fontSize: '0.75rem', marginTop: '0.25rem', color: '#64748b' }}>
+                                <div style={{ fontWeight: 600, color: '#475569' }}>No Cryptographic Drift Detected</div>
+                                <div style={{ fontSize: '0.75rem', marginTop: '0.25rem', color: '#475569' }}>
                                   Monitored endpoints have not reported added or removed cryptographic assets relative to their baseline.
                                 </div>
                               </td>
@@ -5894,14 +5894,14 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         borderRadius: '7px',
                         background: activeTab === id ? 'rgba(2, 132, 199, 0.108)' : 'transparent',
                         border: activeTab === id ? '1px solid rgba(2, 132, 199, 0.3)' : '1px solid #e2e8f0',
-                        color: activeTab === id ? 'var(--accent-cyan, #0284c7)' : 'var(--text-secondary, #64748b)',
+                        color: activeTab === id ? 'var(--accent-cyan, #0284c7)' : 'var(--text-secondary, #475569)',
                         fontSize: '0.82rem',
                         fontWeight: activeTab === id ? 600 : 500,
                         cursor: 'pointer',
                         transition: 'all 0.15s ease'
                       }}
                     >
-                      <Icon size={15} color={activeTab === id ? 'var(--accent-cyan, #38bdf8)' : 'var(--text-muted, #64748b)'} />
+                      <Icon size={15} color={activeTab === id ? 'var(--accent-cyan, #38bdf8)' : 'var(--text-muted, #475569)'} />
                       <span>{label}</span>
                     </button>
                   ))}
@@ -5983,7 +5983,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                     fontSize: '0.7rem',
                     fontWeight: 700,
                     letterSpacing: '0.08em',
-                    color: '#64748b',
+                    color: '#475569',
                     textTransform: 'uppercase',
                     marginTop: '0.25rem',
                     paddingLeft: '0.25rem'
@@ -6015,7 +6015,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             cursor: 'pointer',
                             background: isActive ? 'rgba(2, 132, 199, 0.126)' : 'transparent',
                             border: isActive ? '1px solid rgba(2, 132, 199, 0.3)' : '1px solid transparent',
-                            color: isActive ? '#0f172a' : '#64748b',
+                            color: isActive ? '#0f172a' : '#475569',
                             fontSize: '0.8rem',
                             transition: 'background 0.15s ease'
                           }}
@@ -6027,7 +6027,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', overflow: 'hidden', flex: 1, minWidth: 0 }}>
-                            <MessageSquare size={14} color={isActive ? '#38bdf8' : '#64748b'} style={{ flexShrink: 0 }} />
+                            <MessageSquare size={14} color={isActive ? '#38bdf8' : '#475569'} style={{ flexShrink: 0 }} />
                             <span style={{
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
@@ -6044,7 +6044,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             style={{
                               background: 'transparent',
                               border: 'none',
-                              color: '#64748b',
+                              color: '#475569',
                               cursor: 'pointer',
                               padding: '2px 4px',
                               display: 'flex',
@@ -6058,7 +6058,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                               e.currentTarget.style.opacity = '1';
                             }}
                             onMouseLeave={(e) => {
-                              e.currentTarget.style.color = '#64748b';
+                              e.currentTarget.style.color = '#475569';
                               e.currentTarget.style.opacity = isActive ? '0.9' : '0.6';
                             }}
                           >
@@ -6109,7 +6109,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         <h3 style={{ fontSize: '1.05rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
                           QuarkShield AI • PQC Copilot
                         </h3>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)', marginTop: '0.1rem' }}>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #475569)', marginTop: '0.1rem' }}>
                           Scoped to {client.displayName || 'Enterprise'} ({stats.totalAssets || assets.length} Discovered Assets)
                         </div>
                       </div>
@@ -6121,7 +6121,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         alignItems: 'center',
                         gap: '0.45rem',
                         fontSize: '0.78rem',
-                        color: liveWebSearch ? '#0284c7' : '#64748b',
+                        color: liveWebSearch ? '#0284c7' : '#475569',
                         cursor: 'pointer',
                         userSelect: 'none',
                         fontWeight: 500
@@ -6277,7 +6277,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                   >
                                     <File size={12} color="#0284c7" />
                                     <span>{att.name}</span>
-                                    <span style={{ color: '#64748b' }}>({(att.size / 1024).toFixed(1)} KB)</span>
+                                    <span style={{ color: '#475569' }}>({(att.size / 1024).toFixed(1)} KB)</span>
                                   </div>
                                 ))}
                               </div>
@@ -6301,7 +6301,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                   borderRadius: '4px 4px 0 0',
                                   borderBottom: '1px solid #e2e8f0',
                                   fontSize: '0.7rem',
-                                  color: 'var(--text-muted, #64748b)'
+                                  color: 'var(--text-muted, #475569)'
                                 }}>
                                   <span>{msg.language || 'config'}</span>
                                   <button
@@ -6331,7 +6331,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(2, 132, 199, 0.135)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                           <Sparkles size={16} color="#0284c7" />
                         </div>
-                        <div style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.8rem', fontStyle: 'italic' }}>
+                        <div style={{ color: 'var(--text-muted, #475569)', fontSize: '0.8rem', fontStyle: 'italic' }}>
                           QuarkShield Copilot is reasoning through cryptographic dependencies...
                         </div>
                       </div>
@@ -6359,11 +6359,11 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         >
                           <File size={13} color="#0284c7" />
                           <span style={{ maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{att.name}</span>
-                          <span style={{ color: '#64748b', fontSize: '0.7rem' }}>({(att.size / 1024).toFixed(1)} KB)</span>
+                          <span style={{ color: '#475569', fontSize: '0.7rem' }}>({(att.size / 1024).toFixed(1)} KB)</span>
                           <button
                             type="button"
                             onClick={() => removePendingAttachment(idx)}
-                            style={{ background: 'transparent', border: 'none', color: '#64748b', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center' }}
+                            style={{ background: 'transparent', border: 'none', color: '#475569', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center' }}
                           >
                             <X size={12} color="#dc2626" />
                           </button>
@@ -6425,7 +6425,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       style={{
                         background: pendingAttachments.length > 0 ? 'rgba(2, 132, 199, 0.135)' : 'rgba(15, 23, 42, 0.024)',
                         border: pendingAttachments.length > 0 ? '1px solid rgba(2, 132, 199, 0.4)' : '1px solid #e2e8f0',
-                        color: pendingAttachments.length > 0 ? '#0284c7' : '#64748b',
+                        color: pendingAttachments.length > 0 ? '#0284c7' : '#475569',
                         borderRadius: '8px',
                         width: '36px',
                         height: '36px',
@@ -6442,7 +6442,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       }}
                       onMouseLeave={(e) => {
                         if (pendingAttachments.length === 0) {
-                          e.currentTarget.style.color = '#64748b';
+                          e.currentTarget.style.color = '#475569';
                           e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.08)';
                         }
                       }}
@@ -6458,7 +6458,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       style={{
                         background: isListening ? 'rgba(220, 38, 38, 0.16)' : 'rgba(15, 23, 42, 0.024)',
                         border: isListening ? '1px solid rgba(220, 38, 38, 0.4)' : '1px solid #e2e8f0',
-                        color: isListening ? '#dc2626' : '#64748b',
+                        color: isListening ? '#dc2626' : '#475569',
                         borderRadius: '8px',
                         width: '36px',
                         height: '36px',
@@ -6477,7 +6477,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       }}
                       onMouseLeave={(e) => {
                         if (!isListening) {
-                          e.currentTarget.style.color = '#64748b';
+                          e.currentTarget.style.color = '#475569';
                           e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.08)';
                         }
                       }}
@@ -6559,7 +6559,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           Workspace Settings &amp; Security Controls
                         </h1>
                       </div>
-                      <p style={{ margin: 0, color: 'var(--text-muted, #64748b)', fontSize: '0.84rem' }}>
+                      <p style={{ margin: 0, color: 'var(--text-muted, #475569)', fontSize: '0.84rem' }}>
                         Configure user profile, update password, review 2FA, manage team members, inspect enterprise licenses, and deploy PQC agents for {displayCustomerName}.
                       </p>
                     </div>
@@ -6576,7 +6576,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       fontSize: '0.78rem'
                     }}>
                       <Building size={14} color="var(--accent-cyan, #38bdf8)" />
-                      <span style={{ color: 'var(--text-muted, #64748b)' }}>Node:</span>
+                      <span style={{ color: 'var(--text-muted, #475569)' }}>Node:</span>
                       <strong style={{ color: '#0f172a' }}>{cleanSlug}.quarkshield.ai</strong>
                     </div>
                   </div>
@@ -6613,14 +6613,14 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             borderRadius: '8px',
                             background: isSubActive ? 'rgba(2, 132, 199, 0.108)' : 'rgba(15, 23, 42, 0.018)',
                             border: isSubActive ? '1px solid rgba(2, 132, 199, 0.4)' : '1px solid #e2e8f0',
-                            color: isSubActive ? 'var(--accent-cyan, #0284c7)' : 'var(--text-secondary, #64748b)',
+                            color: isSubActive ? 'var(--accent-cyan, #0284c7)' : 'var(--text-secondary, #475569)',
                             fontSize: '0.84rem',
                             fontWeight: isSubActive ? 700 : 500,
                             cursor: 'pointer',
                             transition: 'all 0.15s ease'
                           }}
                         >
-                          <Icon size={16} color={isSubActive ? 'var(--accent-cyan, #38bdf8)' : 'var(--text-muted, #64748b)'} />
+                          <Icon size={16} color={isSubActive ? 'var(--accent-cyan, #38bdf8)' : 'var(--text-muted, #475569)'} />
                           <span>{tab.label}</span>
                           {tab.badge && (
                             <span style={{
@@ -6629,7 +6629,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                               padding: '0.1rem 0.4rem',
                               borderRadius: '4px',
                               background: isSubActive ? 'rgba(2, 132, 199, 0.16)' : 'rgba(15, 23, 42, 0.036)',
-                              color: isSubActive ? '#0284c7' : 'var(--text-muted, #64748b)',
+                              color: isSubActive ? '#0284c7' : 'var(--text-muted, #475569)',
                               border: '1px solid #e2e8f0'
                             }}>
                               {tab.badge}
@@ -6715,7 +6715,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                               <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0, color: '#0f172a' }}>
                                 Personal &amp; Standard Information
                               </h3>
-                              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)' }}>
+                              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #475569)' }}>
                                 Identity parameters &amp; contact coordinates
                               </span>
                             </div>
@@ -6735,7 +6735,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
 
                         <form onSubmit={handleSaveProfileInfo} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                           <div>
-                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary, #64748b)', marginBottom: '0.35rem' }}>
+                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '0.35rem' }}>
                               Full Name / Display Alias
                             </label>
                             <input
@@ -6757,7 +6757,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           </div>
 
                           <div>
-                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary, #64748b)', marginBottom: '0.35rem' }}>
+                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '0.35rem' }}>
                               Department / Organizational Unit
                             </label>
                             <input
@@ -6779,11 +6779,11 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           </div>
 
                           <div>
-                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary, #64748b)', marginBottom: '0.35rem' }}>
+                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '0.35rem' }}>
                               Direct Phone / Contact Number
                             </label>
                             <div style={{ position: 'relative' }}>
-                              <Phone size={15} color="var(--text-muted, #64748b)" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
+                              <Phone size={15} color="var(--text-muted, #475569)" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
                               <input
                                 type="text"
                                 value={profilePhone}
@@ -6805,7 +6805,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
 
                           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', paddingTop: '0.25rem' }}>
                             <div>
-                              <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.72rem', display: 'block', marginBottom: '0.2rem' }}>
+                              <span style={{ color: 'var(--text-muted, #475569)', fontSize: '0.72rem', display: 'block', marginBottom: '0.2rem' }}>
                                 Authenticated Email
                               </span>
                               <div style={{
@@ -6827,7 +6827,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                               </div>
                             </div>
                             <div>
-                              <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.72rem', display: 'block', marginBottom: '0.2rem' }}>
+                              <span style={{ color: 'var(--text-muted, #475569)', fontSize: '0.72rem', display: 'block', marginBottom: '0.2rem' }}>
                                 Customer Identifier
                               </span>
                               <div style={{
@@ -6883,7 +6883,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                               <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0, color: '#0f172a' }}>
                                 Password Management
                               </h3>
-                              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)' }}>
+                              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #475569)' }}>
                                 Argon2id memory-hard cryptographic hash
                               </span>
                             </div>
@@ -6903,7 +6903,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
 
                         <form onSubmit={handleUpdatePassword} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                           <div>
-                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary, #64748b)', marginBottom: '0.35rem' }}>
+                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '0.35rem' }}>
                               Current Password
                             </label>
                             <div style={{ position: 'relative' }}>
@@ -6933,7 +6933,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                   transform: 'translateY(-50%)',
                                   background: 'transparent',
                                   border: 'none',
-                                  color: 'var(--text-muted, #64748b)',
+                                  color: 'var(--text-muted, #475569)',
                                   cursor: 'pointer',
                                   padding: '2px'
                                 }}
@@ -6944,7 +6944,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           </div>
 
                           <div>
-                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary, #64748b)', marginBottom: '0.35rem' }}>
+                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '0.35rem' }}>
                               New Password
                             </label>
                             <div style={{ position: 'relative' }}>
@@ -6974,7 +6974,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                   transform: 'translateY(-50%)',
                                   background: 'transparent',
                                   border: 'none',
-                                  color: 'var(--text-muted, #64748b)',
+                                  color: 'var(--text-muted, #475569)',
                                   cursor: 'pointer',
                                   padding: '2px'
                                 }}
@@ -6985,7 +6985,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           </div>
 
                           <div>
-                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary, #64748b)', marginBottom: '0.35rem' }}>
+                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '0.35rem' }}>
                               Confirm New Password
                             </label>
                             <div style={{ position: 'relative' }}>
@@ -7015,7 +7015,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                   transform: 'translateY(-50%)',
                                   background: 'transparent',
                                   border: 'none',
-                                  color: 'var(--text-muted, #64748b)',
+                                  color: 'var(--text-muted, #475569)',
                                   cursor: 'pointer',
                                   padding: '2px'
                                 }}
@@ -7029,7 +7029,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           {newPassword && (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', marginTop: '0.2rem' }}>
                               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem' }}>
-                                <span style={{ color: 'var(--text-muted, #64748b)' }}>Entropy Strength:</span>
+                                <span style={{ color: 'var(--text-muted, #475569)' }}>Entropy Strength:</span>
                                 <span style={{
                                   fontWeight: 700,
                                   color: newPassword.length >= 12 && /[A-Z]/.test(newPassword) && /[0-9]/.test(newPassword) && /[^A-Za-z0-9]/.test(newPassword)
@@ -7091,7 +7091,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0, color: '#0f172a' }}>
                               Two-Factor Authentication (2FA) &amp; Session Guard
                             </h3>
-                            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)' }}>
+                            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #475569)' }}>
                               Hardware &amp; TOTP authenticator challenge status for {emailInput}
                             </span>
                           </div>
@@ -7125,25 +7125,25 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         fontSize: '0.82rem'
                       }}>
                         <div>
-                          <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.72rem', display: 'block' }}>Primary Method</span>
+                          <span style={{ color: 'var(--text-muted, #475569)', fontSize: '0.72rem', display: 'block' }}>Primary Method</span>
                           <strong style={{ color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.15rem' }}>
                             <QrCode size={14} color="#0284c7" /> Authenticator App (RFC 6238 TOTP)
                           </strong>
                         </div>
                         <div>
-                          <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.72rem', display: 'block' }}>Post-Quantum Key Exchange</span>
+                          <span style={{ color: 'var(--text-muted, #475569)', fontSize: '0.72rem', display: 'block' }}>Post-Quantum Key Exchange</span>
                           <strong style={{ color: 'var(--accent-cyan, #0284c7)', marginTop: '0.15rem', display: 'block' }}>
                             ML-KEM-768 (FIPS 203 Hybrid)
                           </strong>
                         </div>
                         <div>
-                          <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.72rem', display: 'block' }}>Recovery Safeguard</span>
+                          <span style={{ color: 'var(--text-muted, #475569)', fontSize: '0.72rem', display: 'block' }}>Recovery Safeguard</span>
                           <strong style={{ color: '#0f172a', marginTop: '0.15rem', display: 'block' }}>
                             8 Emergency Single-Use Codes
                           </strong>
                         </div>
                         <div>
-                          <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.72rem', display: 'block' }}>Session Re-Challenge</span>
+                          <span style={{ color: 'var(--text-muted, #475569)', fontSize: '0.72rem', display: 'block' }}>Session Re-Challenge</span>
                           <strong style={{ color: '#0f172a', marginTop: '0.15rem', display: 'block' }}>
                             Every 12 Hours or on IP Change
                           </strong>
@@ -7214,7 +7214,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                 {filteredUserLogs.length} Events Recorded
                               </span>
                             </h3>
-                            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)' }}>
+                            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #475569)' }}>
                               Cryptographic ledger of authentication, credential rotations, 2FA verifications, and compliance exports
                             </span>
                           </div>
@@ -7240,7 +7240,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       {/* Filter & Search Bar */}
                       <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
                         <div style={{ position: 'relative', flex: 1, minWidth: '220px' }}>
-                          <Search size={14} color="var(--text-muted, #64748b)" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
+                          <Search size={14} color="var(--text-muted, #475569)" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
                           <input
                             type="text"
                             value={logSearch}
@@ -7260,7 +7260,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                          <Filter size={14} color="var(--text-muted, #64748b)" />
+                          <Filter size={14} color="var(--text-muted, #475569)" />
                           <select
                             value={logCategoryFilter}
                             onChange={e => setLogCategoryFilter(e.target.value as any)}
@@ -7313,7 +7313,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         <div style={{ overflowX: 'auto' }}>
                           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
                             <thead>
-                              <tr style={{ borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: 'var(--text-muted, #64748b)', fontSize: '0.72rem', textTransform: 'uppercase' }}>
+                              <tr style={{ borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: 'var(--text-muted, #475569)', fontSize: '0.72rem', textTransform: 'uppercase' }}>
                                 <th style={{ padding: '0.65rem 0.85rem' }}>Timestamp</th>
                                 <th style={{ padding: '0.65rem 0.85rem' }}>Event Code</th>
                                 <th style={{ padding: '0.65rem 0.85rem' }}>Category</th>
@@ -7325,7 +7325,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             <tbody>
                               {filteredUserLogs.length === 0 ? (
                                 <tr>
-                                  <td colSpan={6} style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted, #64748b)' }}>
+                                  <td colSpan={6} style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted, #475569)' }}>
                                     No audit log records match the current filter.
                                   </td>
                                 </tr>
@@ -7342,9 +7342,9 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
 
                                   return (
                                     <tr key={log.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                                      <td style={{ padding: '0.65rem 0.85rem', color: 'var(--text-muted, #64748b)', whiteSpace: 'nowrap', fontFamily: 'monospace', fontSize: '0.74rem' }}>
+                                      <td style={{ padding: '0.65rem 0.85rem', color: 'var(--text-muted, #475569)', whiteSpace: 'nowrap', fontFamily: 'monospace', fontSize: '0.74rem' }}>
                                         {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-                                        <div style={{ fontSize: '0.68rem', color: '#64748b' }}>
+                                        <div style={{ fontSize: '0.68rem', color: '#475569' }}>
                                           {new Date(log.timestamp).toISOString().split('T')[0]}
                                         </div>
                                       </td>
@@ -7369,7 +7369,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                       <td style={{ padding: '0.65rem 0.85rem', color: '#0f172a', maxWidth: '340px' }}>
                                         {log.description}
                                       </td>
-                                      <td style={{ padding: '0.65rem 0.85rem', color: 'var(--text-muted, #64748b)', fontFamily: 'monospace', fontSize: '0.74rem', whiteSpace: 'nowrap' }}>
+                                      <td style={{ padding: '0.65rem 0.85rem', color: 'var(--text-muted, #475569)', fontFamily: 'monospace', fontSize: '0.74rem', whiteSpace: 'nowrap' }}>
                                         {log.ipAddress}
                                       </td>
                                       <td style={{ padding: '0.65rem 0.85rem', whiteSpace: 'nowrap' }}>
@@ -7406,7 +7406,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                             <Users size={19} color="var(--accent-cyan, #38bdf8)" /> Report Stakeholders
                           </h3>
-                          <p style={{ margin: '0.3rem 0 0', fontSize: '0.82rem', color: 'var(--text-muted, #64748b)' }}>
+                          <p style={{ margin: '0.3rem 0 0', fontSize: '0.82rem', color: 'var(--text-muted, #475569)' }}>
                             Management &amp; stakeholders who receive the PQC Executive Roadmap report by email in one click. Add as many recipients as you need.
                           </p>
                         </div>
@@ -7424,13 +7424,13 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       )}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginBottom: '1rem' }}>
                         {reportStakeholders.length === 0 && (
-                          <div style={{ fontSize: '0.84rem', color: 'var(--text-muted, #64748b)', fontStyle: 'italic', padding: '0.5rem 0' }}>No stakeholders yet. Add management or stakeholders below.</div>
+                          <div style={{ fontSize: '0.84rem', color: 'var(--text-muted, #475569)', fontStyle: 'italic', padding: '0.5rem 0' }}>No stakeholders yet. Add management or stakeholders below.</div>
                         )}
                         {reportStakeholders.map((s) => (
                           <div key={s.email} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', padding: '0.6rem 0.85rem', background: 'rgba(15, 23, 42, 0.02)', border: '1px solid #e2e8f0', borderRadius: '7px' }}>
                             <div style={{ overflow: 'hidden' }}>
                               <span style={{ color: '#0f172a', fontSize: '0.88rem', fontWeight: 600 }}>{s.name || s.email}</span>
-                              {s.name && <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.82rem', marginLeft: '0.5rem' }}>{s.email}</span>}
+                              {s.name && <span style={{ color: 'var(--text-muted, #475569)', fontSize: '0.82rem', marginLeft: '0.5rem' }}>{s.email}</span>}
                             </div>
                             <button onClick={() => removeStakeholder(s.email)} disabled={stkSaving} title="Remove" style={{ background: 'transparent', border: '1px solid rgba(220, 38, 38, 0.35)', color: '#dc2626', padding: '0.25rem 0.6rem', borderRadius: '5px', fontSize: '0.74rem', cursor: 'pointer' }}>Remove</button>
                           </div>
@@ -7459,7 +7459,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         <Layers size={18} color="#7c3aed" />
                         <h2 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, color: '#0f172a' }}>Workstation Groups</h2>
                       </div>
-                      <p style={{ fontSize: '0.82rem', color: 'var(--text-muted, #64748b)', margin: '0 0 1.1rem 0' }}>
+                      <p style={{ fontSize: '0.82rem', color: 'var(--text-muted, #475569)', margin: '0 0 1.1rem 0' }}>
                         Organize endpoints into groups (e.g. Engineering, Finance, a region). Pick a group when enrolling,
                         move workstations between groups, and schedule pulls per group. Unassigned endpoints are in <strong style={{ color: '#0f172a' }}>Default</strong>.
                       </p>
@@ -7484,8 +7484,8 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         {fleetGroups.map(g => (
                           <div key={g.name} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', background: 'rgba(15, 23, 42, 0.018)', border: '1px solid #e2e8f0', borderRadius: '9px', padding: '0.5rem 0.8rem' }}>
                             <div>
-                              <div style={{ fontSize: '0.86rem', fontWeight: 700, color: g.name.toLowerCase() === 'default' ? '#0f172a' : '#d8b4fe' }}>{g.name}</div>
-                              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted, #64748b)' }}>{g.count} {g.count === 1 ? 'workstation' : 'workstations'}</div>
+                              <div style={{ fontSize: '0.86rem', fontWeight: 700, color: g.name.toLowerCase() === 'default' ? '#0f172a' : '#7c3aed' }}>{g.name}</div>
+                              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted, #475569)' }}>{g.count} {g.count === 1 ? 'workstation' : 'workstations'}</div>
                             </div>
                             {g.name.toLowerCase() !== 'default' && (
                               <button onClick={() => handleDeleteGroup(g.name)} title="Delete group"
@@ -7504,7 +7504,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       <div style={{ overflowX: 'auto' }}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
                           <thead>
-                            <tr style={{ borderBottom: '1px solid #e2e8f0', color: 'var(--text-muted, #64748b)', fontSize: '0.72rem', textTransform: 'uppercase' }}>
+                            <tr style={{ borderBottom: '1px solid #e2e8f0', color: 'var(--text-muted, #475569)', fontSize: '0.72rem', textTransform: 'uppercase' }}>
                               <th style={{ padding: '0.6rem 0.5rem' }}>Workstation / Host</th>
                               <th style={{ padding: '0.6rem 0.5rem' }}>Platform</th>
                               <th style={{ padding: '0.6rem 0.5rem' }}>Status</th>
@@ -7515,15 +7515,15 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             {machines.map(m => (
                               <tr key={m.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
                                 <td style={{ padding: '0.6rem 0.5rem', color: '#0f172a', fontWeight: 600 }}>{m.computerName || m.hostname}</td>
-                                <td style={{ padding: '0.6rem 0.5rem', color: 'var(--text-secondary, #64748b)', textTransform: 'uppercase', fontSize: '0.72rem' }}>{m.os}</td>
+                                <td style={{ padding: '0.6rem 0.5rem', color: 'var(--text-secondary, #475569)', textTransform: 'uppercase', fontSize: '0.72rem' }}>{m.os}</td>
                                 <td style={{ padding: '0.6rem 0.5rem' }}>
-                                  <span style={{ fontSize: '0.72rem', fontWeight: 600, color: m.status === 'online' ? '#059669' : '#64748b' }}>
+                                  <span style={{ fontSize: '0.72rem', fontWeight: 600, color: m.status === 'online' ? '#059669' : '#475569' }}>
                                     {m.status === 'online' ? 'Online' : 'Offline'}
                                   </span>
                                 </td>
                                 <td style={{ padding: '0.6rem 0.5rem' }}>
                                   <select value={(m.group && m.group !== 'Default') ? m.group : ''} onChange={e => handleSetGroup(m.id, e.target.value)}
-                                    style={{ background: 'rgba(124, 58, 237, 0.072)', color: m.group && m.group !== 'Default' ? '#d8b4fe' : '#64748b', border: '1px solid rgba(124, 58, 237, 0.25)', borderRadius: '5px', fontSize: '0.78rem', fontWeight: 600, padding: '0.25rem 0.4rem', cursor: 'pointer' }}>
+                                    style={{ background: 'rgba(124, 58, 237, 0.072)', color: m.group && m.group !== 'Default' ? '#7c3aed' : '#475569', border: '1px solid rgba(124, 58, 237, 0.25)', borderRadius: '5px', fontSize: '0.78rem', fontWeight: 600, padding: '0.25rem 0.4rem', cursor: 'pointer' }}>
                                     <option value="">Default</option>
                                     {fleetGroups.filter(g => g.name.toLowerCase() !== 'default').map(g => <option key={g.name} value={g.name}>{g.name}</option>)}
                                     {m.group && m.group !== 'Default' && !fleetGroups.some(g => g.name === m.group) && <option value={m.group}>{m.group}</option>}
@@ -7611,7 +7611,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       </span>
                     </div>
                   </div>
-                  <p style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.85rem', margin: '0 0 1.25rem 0' }}>
+                  <p style={{ color: 'var(--text-muted, #475569)', fontSize: '0.85rem', margin: '0 0 1.25rem 0' }}>
                     Authorized cryptographic licenses issued to {client.displayName} for silent fleet scanning and PQC posture ingestion.
                   </p>
 
@@ -7632,7 +7632,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                     <div style={{ overflowX: 'auto' }}>
                       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
                         <thead>
-                          <tr style={{ borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: 'var(--text-muted, #64748b)', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                          <tr style={{ borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: 'var(--text-muted, #475569)', fontSize: '0.74rem', textTransform: 'uppercase' }}>
                             <th style={{ padding: '0.65rem 0.75rem' }}>#</th>
                             <th style={{ padding: '0.65rem 0.75rem' }}>License Key</th>
                             <th style={{ padding: '0.65rem 0.75rem' }}>Assigned Contact</th>
@@ -7651,7 +7651,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
 
                             return (
                               <tr key={lic.id || idx} style={{ borderBottom: '1px solid #e2e8f0', opacity: isRevoked ? 0.6 : 1 }}>
-                                <td style={{ padding: '0.65rem 0.75rem', color: 'var(--text-muted, #64748b)', fontFamily: 'monospace' }}>
+                                <td style={{ padding: '0.65rem 0.75rem', color: 'var(--text-muted, #475569)', fontFamily: 'monospace' }}>
                                   #{idx + 1}
                                 </td>
                                 <td style={{ padding: '0.65rem 0.75rem' }}>
@@ -7661,7 +7661,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                       background: 'rgba(15, 23, 42, 0.036)',
                                       padding: '0.2rem 0.45rem',
                                       borderRadius: '4px',
-                                      color: isRevoked ? 'var(--text-muted, #64748b)' : '#0284c7',
+                                      color: isRevoked ? 'var(--text-muted, #475569)' : '#0284c7',
                                       fontFamily: 'monospace'
                                     }}>
                                       {lic.licenseKey}
@@ -7669,13 +7669,13 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                     <button
                                       onClick={() => copyToClipboard(lic.licenseKey, `lic-${idx}`)}
                                       title="Copy license key"
-                                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: copiedKey === `lic-${idx}` ? '#059669' : 'var(--text-muted, #64748b)', padding: '2px' }}
+                                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: copiedKey === `lic-${idx}` ? '#059669' : 'var(--text-muted, #475569)', padding: '2px' }}
                                     >
                                       {copiedKey === `lic-${idx}` ? <Check size={13} /> : <Copy size={13} />}
                                     </button>
                                   </div>
                                 </td>
-                                <td style={{ padding: '0.65rem 0.75rem', color: 'var(--text-secondary, #64748b)' }}>
+                                <td style={{ padding: '0.65rem 0.75rem', color: 'var(--text-secondary, #475569)' }}>
                                   <div>
                                     <div style={{ color: '#0f172a', fontWeight: 500 }}>{lic.contactName || client.contactName || 'Enterprise Administrator'}</div>
                                     <div style={{ color: '#0284c7', fontSize: '0.72rem' }}>{lic.contactEmail || client.adminEmail || (`admin@${cleanSlug}.com`)}</div>
@@ -7703,10 +7703,10 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                     </div>
                                   )}
                                 </td>
-                                <td style={{ padding: '0.65rem 0.75rem', color: 'var(--text-secondary, #64748b)' }}>
+                                <td style={{ padding: '0.65rem 0.75rem', color: 'var(--text-secondary, #475569)' }}>
                                   <div>{lic.expiresAt ? lic.expiresAt.split('T')[0] : '2027-09-14'}</div>
                                   {!isExpired && !isRevoked && (
-                                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)' }}>
+                                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #475569)' }}>
                                       {daysLeft} days remaining
                                     </div>
                                   )}
@@ -7775,10 +7775,10 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         <span>ENROLLED WORKSTATIONS CONSUMING SEATS ({machines.length} Active Device{machines.length !== 1 ? 's' : ''})</span>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted, #64748b)', display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted, #475569)', display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                           <span>Seat Utilization: <strong style={{ color: '#0284c7' }}>{usedSeats} / {totalCapacity} ({Math.round((usedSeats / Math.max(1, totalCapacity)) * 100)}%)</strong></span>
                           <span style={{ color: '#0284c7' }}>• {machines.filter(m => (m.os||'').toLowerCase().includes('mac') || (m.os||'').toLowerCase().includes('darwin')).length} macOS</span>
-                          <span style={{ color: '#7c3aed' }}>• {machines.filter(m => (m.os||'').toLowerCase().includes('win')).length} Windows</span>
+                          <span style={{ color: '#7c3aed', fontWeight: 600 }}>• {machines.filter(m => (m.os||'').toLowerCase().includes('win')).length} Windows</span>
                         </div>
                         <button
                           onClick={() => {
@@ -7809,7 +7809,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             background: 'rgba(15, 23, 42, 0.024)',
                             border: '1px solid #e2e8f0',
                             borderRadius: '4px',
-                            color: 'var(--text-secondary, #64748b)',
+                            color: 'var(--text-secondary, #475569)',
                             padding: '0.2rem 0.5rem',
                             fontSize: '0.72rem',
                             cursor: 'pointer',
@@ -7834,9 +7834,9 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           border: '1px dashed #e2e8f0',
                           margin: '0.5rem 0'
                         }}>
-                          <Laptop size={32} style={{ color: 'var(--text-muted, #64748b)', opacity: 0.5, marginBottom: '0.75rem' }} />
+                          <Laptop size={32} style={{ color: 'var(--text-muted, #475569)', opacity: 0.5, marginBottom: '0.75rem' }} />
                           <h4 style={{ margin: '0 0 0.35rem 0', color: '#0f172a', fontSize: '0.95rem' }}>No Workstations Enrolled Yet</h4>
-                          <p style={{ margin: '0 0 1rem 0', fontSize: '0.8rem', color: 'var(--text-muted, #64748b)', maxWidth: '420px', marginLeft: 'auto', marginRight: 'auto' }}>
+                          <p style={{ margin: '0 0 1rem 0', fontSize: '0.8rem', color: 'var(--text-muted, #475569)', maxWidth: '420px', marginLeft: 'auto', marginRight: 'auto' }}>
                             Enroll your first macOS, Windows, or Linux workstation to start continuous cryptographic posture auditing and telemetry ingestion.
                           </p>
                           <button
@@ -7866,7 +7866,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       <ScrollableTable minTableWidth={1240}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
                           <thead>
-                            <tr style={{ borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: 'var(--text-muted, #64748b)', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            <tr style={{ borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: 'var(--text-muted, #475569)', fontSize: '0.74rem', textTransform: 'uppercase' }}>
                               <th style={{ padding: '0.5rem' }}>Workstation / Host</th>
                               <th style={{ padding: '0.5rem' }}>Group</th>
                               <th style={{ padding: '0.5rem' }}>Hardware UUID</th>
@@ -7893,7 +7893,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                       {isMac ? (
                                         <Laptop size={14} style={{ color: '#0284c7' }} />
                                       ) : isWin ? (
-                                        <Monitor size={14} style={{ color: '#7c3aed' }} />
+                                        <Monitor size={14} style={{ color: '#7c3aed', fontWeight: 600 }} />
                                       ) : (
                                         <Server size={14} style={{ color: '#059669' }} />
                                       )}
@@ -7902,7 +7902,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                           {displayName}
                                         </span>
                                         {m.computerName && m.computerName !== m.hostname && (
-                                          <div style={{ fontSize: '0.68rem', color: '#64748b', fontFamily: 'monospace' }}>
+                                          <div style={{ fontSize: '0.68rem', color: '#475569', fontFamily: 'monospace' }}>
                                             {m.hostname}
                                           </div>
                                         )}
@@ -7912,7 +7912,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                   <td style={{ padding: '0.6rem 0.5rem' }}>
                                     <select value={(m.group && m.group !== 'Default') ? m.group : ''} onChange={e => handleSetGroup(m.id, e.target.value)}
                                       title="Move this workstation to a group"
-                                      style={{ background: 'rgba(124, 58, 237, 0.072)', color: m.group && m.group !== 'Default' ? '#d8b4fe' : '#64748b', border: '1px solid rgba(124, 58, 237, 0.25)', borderRadius: '5px', fontSize: '0.74rem', fontWeight: 600, padding: '0.2rem 0.3rem', cursor: 'pointer', maxWidth: '130px' }}>
+                                      style={{ background: 'rgba(124, 58, 237, 0.072)', color: m.group && m.group !== 'Default' ? '#7c3aed' : '#475569', border: '1px solid rgba(124, 58, 237, 0.25)', borderRadius: '5px', fontSize: '0.74rem', fontWeight: 600, padding: '0.2rem 0.3rem', cursor: 'pointer', maxWidth: '130px' }}>
                                       <option value="">Default</option>
                                       {fleetGroups.filter(g => g.name.toLowerCase() !== 'default').map(g => <option key={g.name} value={g.name}>{g.name}</option>)}
                                       {m.group && m.group !== 'Default' && !fleetGroups.some(g => g.name === m.group) && <option value={m.group}>{m.group}</option>}
@@ -7947,7 +7947,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                       {isMac ? `macOS (${m.arch || 'arm64'})` : isWin ? `Windows (${m.arch || 'amd64'})` : `Linux (${m.arch || 'amd64'})`}
                                     </span>
                                   </td>
-                                  <td style={{ padding: '0.6rem 0.5rem', color: 'var(--text-secondary, #64748b)', fontFamily: 'monospace', fontSize: '0.78rem' }}>
+                                  <td style={{ padding: '0.6rem 0.5rem', color: 'var(--text-secondary, #475569)', fontFamily: 'monospace', fontSize: '0.78rem' }}>
                                     {m.ip || '127.0.0.1'}
                                   </td>
                                   <td style={{ padding: '0.6rem 0.5rem' }}>
@@ -7985,7 +7985,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                           gap: '0.35rem',
                                           fontSize: '0.74rem',
                                           fontWeight: 600,
-                                          color: isOnline ? '#059669' : '#64748b',
+                                          color: isOnline ? '#059669' : '#475569',
                                           background: isOnline ? 'rgba(5, 150, 105, 0.09)' : '#e2e8f0',
                                           padding: '0.15rem 0.45rem',
                                           borderRadius: '4px',
@@ -7997,7 +7997,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                       );
                                     })()}
                                   </td>
-                                  <td style={{ padding: '0.6rem 0.5rem', color: 'var(--text-muted, #64748b)', fontSize: '0.76rem', fontFamily: 'monospace' }}>
+                                  <td style={{ padding: '0.6rem 0.5rem', color: 'var(--text-muted, #475569)', fontSize: '0.76rem', fontFamily: 'monospace' }}>
                                     {m.lastSeen ? new Date(m.lastSeen).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Unknown'}
                                   </td>
                                   <td style={{ padding: '0.6rem 0.5rem', textAlign: 'right' }}>
@@ -8099,7 +8099,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       background: 'rgba(15, 23, 42, 0.03)',
                       border: '1px solid #e2e8f0',
                       borderRadius: '6px',
-                      color: '#64748b',
+                      color: '#475569',
                       padding: '6px',
                       cursor: 'pointer',
                       display: 'flex',
@@ -8127,7 +8127,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700, color: '#0f172a', letterSpacing: '-0.01em' }}>
                         Enroll New Workstation / Generate Fleet Token
                       </h2>
-                      <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.82rem', color: '#64748b' }}>
+                      <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.82rem', color: '#475569' }}>
                         Generate an enrollment secret or copy 1-line rollout scripts for {client.displayName || displayCustomerName}.
                       </p>
                     </div>
@@ -8147,7 +8147,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                     gap: '0.75rem'
                   }}>
                     <div>
-                      <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>
+                      <div style={{ fontSize: '0.72rem', color: '#475569', fontWeight: 600, textTransform: 'uppercase' }}>
                         Bound Organization License
                       </div>
                       <div style={{ fontFamily: 'monospace', fontSize: '0.82rem', color: '#0284c7', fontWeight: 600, marginTop: '2px' }}>
@@ -8311,7 +8311,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                 style={{
                                   background: enrollTabOs === os.id ? 'rgba(2, 132, 199, 0.16)' : 'transparent',
                                   border: enrollTabOs === os.id ? '1px solid rgba(2, 132, 199, 0.4)' : '1px solid transparent',
-                                  color: enrollTabOs === os.id ? '#0284c7' : '#64748b',
+                                  color: enrollTabOs === os.id ? '#0284c7' : '#475569',
                                   padding: '3px 9px',
                                   borderRadius: '4px',
                                   fontSize: '0.74rem',
@@ -8363,7 +8363,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           </button>
                         </div>
 
-                        <div style={{ marginTop: '0.6rem', fontSize: '0.74rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                        <div style={{ marginTop: '0.6rem', fontSize: '0.74rem', color: '#475569', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                           <CheckCircle2 size={12} color="#059669" />
                           Installs agent as background daemon, binds automatically to this organization, and syncs CBOM within 30 seconds.
                         </div>
@@ -8377,14 +8377,14 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       Active Enrollment Tokens ({tenantTokens.length})
                     </h4>
                     {tenantTokens.length === 0 ? (
-                      <div style={{ padding: '0.85rem', background: 'rgba(15, 23, 42, 0.02)', borderRadius: '6px', textAlign: 'center', color: '#64748b', fontSize: '0.8rem' }}>
+                      <div style={{ padding: '0.85rem', background: 'rgba(15, 23, 42, 0.02)', borderRadius: '6px', textAlign: 'center', color: '#475569', fontSize: '0.8rem' }}>
                         No custom tokens yet. Generate one above or use the organization master license key.
                       </div>
                     ) : (
                       <div style={{ maxHeight: '160px', overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
                           <thead>
-                            <tr style={{ background: 'rgba(15, 23, 42, 0.018)', color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>
+                            <tr style={{ background: 'rgba(15, 23, 42, 0.018)', color: '#475569', borderBottom: '1px solid #e2e8f0' }}>
                               <th style={{ padding: '8px 10px', textAlign: 'left' }}>Group Tag</th>
                               <th style={{ padding: '8px 10px', textAlign: 'left' }}>Token Secret</th>
                               <th style={{ padding: '8px 10px', textAlign: 'left' }}>Devices</th>
@@ -8402,7 +8402,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                 <td style={{ padding: '8px 10px', color: '#059669' }}>
                                   {tok.machineCount || 0} active
                                 </td>
-                                <td style={{ padding: '8px 10px', color: '#64748b' }}>
+                                <td style={{ padding: '8px 10px', color: '#475569' }}>
                                   {new Date(tok.createdAt).toLocaleDateString()}
                                 </td>
                                 <td style={{ padding: '8px 10px', textAlign: 'right' }}>
@@ -8494,11 +8494,11 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           Probe TLS Endpoints
                         </h3>
                       </div>
-                      <button onClick={() => setProbeDialog(null)} style={{ background: 'transparent', border: 'none', color: '#64748b', cursor: 'pointer' }}>
+                      <button onClick={() => setProbeDialog(null)} style={{ background: 'transparent', border: 'none', color: '#475569', cursor: 'pointer' }}>
                         <X size={18} />
                       </button>
                     </div>
-                    <p style={{ fontSize: '0.82rem', color: 'var(--text-muted, #64748b)', margin: '0 0 1rem 0', lineHeight: 1.5 }}>
+                    <p style={{ fontSize: '0.82rem', color: 'var(--text-muted, #475569)', margin: '0 0 1rem 0', lineHeight: 1.5 }}>
                       Each selected agent will open an outbound TLS handshake to every target and report its
                       post-quantum posture. Findings populate the Threat &amp; Risk Graph's connectivity arrows.
                       Enter one <code style={{ color: '#059669' }}>host:port</code> per line
@@ -8517,17 +8517,17 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         padding: '0.7rem', resize: 'vertical'
                       }}
                     />
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted, #64748b)', margin: '0.6rem 0 1.1rem 0' }}>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted, #475569)', margin: '0.6rem 0 1.1rem 0' }}>
                       Will queue <strong style={{ color: '#059669' }}>{parsed.length}</strong> target(s) ×{' '}
                       <strong style={{ color: '#059669' }}>{hostCount}</strong> host(s) &nbsp;→&nbsp; {scopeLabel}
-                      <div style={{ marginTop: '0.4rem', color: '#64748b', fontStyle: 'italic' }}>
+                      <div style={{ marginTop: '0.4rem', color: '#475569', fontStyle: 'italic' }}>
                         You assert you are authorized to probe these targets from your own hosts.
                       </div>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
                       <button
                         onClick={() => setProbeDialog(null)}
-                        style={{ background: 'transparent', border: '1px solid #e2e8f0', color: '#64748b', padding: '0.5rem 1rem', borderRadius: '6px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}
+                        style={{ background: 'transparent', border: '1px solid #e2e8f0', color: '#475569', padding: '0.5rem 1rem', borderRadius: '6px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}
                       >
                         Cancel
                       </button>
@@ -8585,13 +8585,13 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                     </div>
                     <button
                       onClick={() => setScheduleModalOpen(false)}
-                      style={{ background: 'transparent', border: 'none', color: '#64748b', cursor: 'pointer' }}
+                      style={{ background: 'transparent', border: 'none', color: '#475569', cursor: 'pointer' }}
                     >
                       <X size={18} />
                     </button>
                   </div>
 
-                  <p style={{ fontSize: '0.82rem', color: '#64748b', margin: '0 0 1.25rem 0', lineHeight: 1.5 }}>
+                  <p style={{ fontSize: '0.82rem', color: '#475569', margin: '0 0 1.25rem 0', lineHeight: 1.5 }}>
                     Configure tenant-wide automated cryptographic discovery synchronization. Enrolled workstation agents will automatically wake up and sync their latest post-quantum cryptography findings according to this schedule.
                   </p>
 
@@ -8680,7 +8680,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         background: 'linear-gradient(135deg, #7c3aed 0%, #6366f1 100%)',
                         border: 'none',
                         borderRadius: '6px',
-                        color: '#0f172a',
+                        color: '#ffffff',
                         padding: '0.5rem 1.25rem',
                         fontSize: '0.82rem',
                         fontWeight: 600,
@@ -8714,14 +8714,14 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         <h3 style={{ margin: 0, color: '#0f172a', fontSize: '1.15rem', fontWeight: 700 }}>
                           User License & Security Authentication
                         </h3>
-                        <p style={{ margin: '0.15rem 0 0 0', color: 'var(--text-secondary, #64748b)', fontSize: '0.78rem' }}>
+                        <p style={{ margin: '0.15rem 0 0 0', color: 'var(--text-secondary, #475569)', fontSize: '0.78rem' }}>
                           {displayRole} Session Credentials & Cryptographic Multi-Factor Status
                         </p>
                       </div>
                     </div>
                     <button
                       onClick={() => setShowLicense2FAModal(false)}
-                      style={{ background: 'transparent', border: 'none', color: 'var(--text-muted, #64748b)', cursor: 'pointer', padding: '4px' }}
+                      style={{ background: 'transparent', border: 'none', color: 'var(--text-muted, #475569)', cursor: 'pointer', padding: '4px' }}
                     >
                       <X size={18} />
                     </button>
@@ -8734,31 +8734,31 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', fontSize: '0.82rem' }}>
                       <div>
-                        <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.72rem', display: 'block' }}>Email Address</span>
+                        <span style={{ color: 'var(--text-muted, #475569)', fontSize: '0.72rem', display: 'block' }}>Email Address</span>
                         <strong style={{ color: '#0f172a', wordBreak: 'break-all' }}>{emailInput}</strong>
                       </div>
                       <div>
-                        <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.72rem', display: 'block' }}>Role Authority</span>
+                        <span style={{ color: 'var(--text-muted, #475569)', fontSize: '0.72rem', display: 'block' }}>Role Authority</span>
                         <span style={{ color: isPartner ? '#7c3aed' : 'var(--accent-cyan, #0284c7)', fontWeight: 600 }}>{displayRole}</span>
                       </div>
                       <div>
-                        <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.72rem', display: 'block' }}>Customer ID</span>
+                        <span style={{ color: 'var(--text-muted, #475569)', fontSize: '0.72rem', display: 'block' }}>Customer ID</span>
                         <strong style={{ color: '#0284c7', fontFamily: 'monospace' }}>{displayCustomerId}</strong>
                       </div>
                       <div>
-                        <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.72rem', display: 'block' }}>Customer / Workspace</span>
+                        <span style={{ color: 'var(--text-muted, #475569)', fontSize: '0.72rem', display: 'block' }}>Customer / Workspace</span>
                         <strong style={{ color: '#0f172a' }}>{displayCustomerName}</strong>
                       </div>
                       <div>
-                        <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.72rem', display: 'block' }}>Session Guard</span>
+                        <span style={{ color: 'var(--text-muted, #475569)', fontSize: '0.72rem', display: 'block' }}>Session Guard</span>
                         <span style={{ color: 'var(--status-secure, #059669)', display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600 }}>
                           <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#059669' }} />
                           Verified & Active
                         </span>
                       </div>
                       <div>
-                        <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.72rem', display: 'block' }}>Endpoint Security</span>
-                        <span style={{ color: 'var(--text-secondary, #64748b)' }}>FIPS 203 Hybrid Post-Quantum</span>
+                        <span style={{ color: 'var(--text-muted, #475569)', fontSize: '0.72rem', display: 'block' }}>Endpoint Security</span>
+                        <span style={{ color: 'var(--text-secondary, #475569)' }}>FIPS 203 Hybrid Post-Quantum</span>
                       </div>
                     </div>
                   </div>
@@ -8773,7 +8773,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         ACTIVE & ENFORCED
                       </span>
                     </div>
-                    <p style={{ margin: '0 0 0.75rem 0', color: 'var(--text-secondary, #64748b)', fontSize: '0.8rem', lineHeight: 1.4 }}>
+                    <p style={{ margin: '0 0 0.75rem 0', color: 'var(--text-secondary, #475569)', fontSize: '0.8rem', lineHeight: 1.4 }}>
                       Multi-factor authentication is hardware-secured for this administrative account. Time-based One-Time Passwords (RFC 6238 TOTP) and post-quantum token challenges are active.
                     </p>
                     <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -8806,15 +8806,15 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', fontSize: '0.82rem', marginBottom: '0.75rem' }}>
                       <div>
-                        <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.72rem', display: 'block' }}>Total Node Capacity</span>
+                        <span style={{ color: 'var(--text-muted, #475569)', fontSize: '0.72rem', display: 'block' }}>Total Node Capacity</span>
                         <strong style={{ color: '#0f172a' }}>{isPartner ? '50 Partner Nodes' : `${client.mcaLimit || 100} Enterprise Endpoints`}</strong>
                       </div>
                       <div>
-                        <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.72rem', display: 'block' }}>Active Monitored Endpoints</span>
+                        <span style={{ color: 'var(--text-muted, #475569)', fontSize: '0.72rem', display: 'block' }}>Active Monitored Endpoints</span>
                         <strong style={{ color: 'var(--accent-cyan, #0284c7)' }}>{machines.length} Active Devices</strong>
                       </div>
                       <div style={{ gridColumn: '1 / -1' }}>
-                        <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.72rem', display: 'block' }}>Cryptographic License Key</span>
+                        <span style={{ color: 'var(--text-muted, #475569)', fontSize: '0.72rem', display: 'block' }}>Cryptographic License Key</span>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.2rem' }}>
                           <code style={{ background: 'rgba(15, 23, 42, 0.032)', padding: '0.35rem 0.65rem', borderRadius: '4px', fontSize: '0.78rem', color: 'var(--accent-cyan, #0284c7)', border: '1px solid #e2e8f0', flex: 1, overflowX: 'auto' }}>
                             {activeLicKey}
@@ -8836,7 +8836,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                     </div>
 
                     <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                      <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)' }}>
+                      <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #475569)' }}>
                         Manage tenant seat allocations, licenses & team 2FA policies
                       </span>
                       <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -8877,7 +8877,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           onClick={handleOpenStripePortal}
                           disabled={portalLoading}
                           className="btn-secondary"
-                          style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem', display: 'flex', alignItems: 'center', gap: '0.4rem', whiteSpace: 'nowrap', color: '#7c3aed', borderColor: 'rgba(124, 58, 237, 0.4)' }}
+                          style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem', display: 'flex', alignItems: 'center', gap: '0.4rem', whiteSpace: 'nowrap', color: '#7c3aed', fontWeight: 600, borderColor: 'rgba(124, 58, 237, 0.4)' }}
                           title="Manage subscription and billing on Stripe Customer Portal"
                         >
                           <CreditCard size={14} /> {portalLoading ? 'Opening...' : 'Stripe Billing'}
@@ -8922,7 +8922,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         <h3 style={{ margin: 0, color: '#0f172a', fontSize: '1.1rem', fontWeight: 700 }}>
                           Configure Authenticator App
                         </h3>
-                        <p style={{ margin: '0.15rem 0 0 0', color: 'var(--text-secondary, #64748b)', fontSize: '0.76rem' }}>
+                        <p style={{ margin: '0.15rem 0 0 0', color: 'var(--text-secondary, #475569)', fontSize: '0.76rem' }}>
                           RFC 6238 Time-based One-Time Password (TOTP)
                         </p>
                       </div>
@@ -8933,7 +8933,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         setTotpSuccess(false);
                         setTotpVerificationCode('');
                       }}
-                      style={{ background: 'transparent', border: 'none', color: 'var(--text-muted, #64748b)', cursor: 'pointer', padding: '4px' }}
+                      style={{ background: 'transparent', border: 'none', color: 'var(--text-muted, #475569)', cursor: 'pointer', padding: '4px' }}
                     >
                       <X size={18} />
                     </button>
@@ -8947,7 +8947,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       <h4 style={{ color: '#0f172a', fontSize: '1.1rem', margin: '0 0 0.5rem 0' }}>
                         2FA Authenticator Verified & Bound!
                       </h4>
-                      <p style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.84rem', lineHeight: 1.5, margin: '0 0 1.5rem 0' }}>
+                      <p style={{ color: 'var(--text-secondary, #475569)', fontSize: '0.84rem', lineHeight: 1.5, margin: '0 0 1.5rem 0' }}>
                         Your account <strong>{emailInput}</strong> is securely protected with Post-Quantum session verification and hardware-backed TOTP challenge tokens.
                       </p>
                       <button
@@ -8964,7 +8964,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                     </div>
                   ) : (
                     <div>
-                      <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary, #64748b)', lineHeight: 1.45, margin: '0 0 1rem 0' }}>
+                      <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary, #475569)', lineHeight: 1.45, margin: '0 0 1rem 0' }}>
                         1. Scan this QR code with your mobile authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, or YubiKey):
                       </p>
 
@@ -9022,7 +9022,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
 
                       {/* Manual Entry Key */}
                       <div style={{ marginBottom: '1rem' }}>
-                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)', display: 'block', marginBottom: '0.25rem' }}>
+                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted, #475569)', display: 'block', marginBottom: '0.25rem' }}>
                           Manual Secret Key (Base32):
                         </span>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -9123,14 +9123,14 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         <h3 style={{ margin: 0, color: '#0f172a', fontSize: '1.1rem', fontWeight: 700 }}>
                           Emergency 2FA Backup Codes
                         </h3>
-                        <p style={{ margin: '0.15rem 0 0 0', color: 'var(--text-secondary, #64748b)', fontSize: '0.76rem' }}>
+                        <p style={{ margin: '0.15rem 0 0 0', color: 'var(--text-secondary, #475569)', fontSize: '0.76rem' }}>
                           Single-Use Cryptographic Recovery Tokens
                         </p>
                       </div>
                     </div>
                     <button
                       onClick={() => setShowBackupCodesModal(false)}
-                      style={{ background: 'transparent', border: 'none', color: 'var(--text-muted, #64748b)', cursor: 'pointer', padding: '4px' }}
+                      style={{ background: 'transparent', border: 'none', color: 'var(--text-muted, #475569)', cursor: 'pointer', padding: '4px' }}
                     >
                       <X size={18} />
                     </button>

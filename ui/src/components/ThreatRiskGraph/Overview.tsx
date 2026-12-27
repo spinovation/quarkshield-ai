@@ -104,7 +104,7 @@ const STATUS_META: Record<string, { label: string; color: string }> = {
   in_progress: { label: 'In Progress', color: '#b45309' },
   planned: { label: 'Planned', color: '#60a5fa' },
   mitigated: { label: 'Mitigated', color: '#059669' },
-  risk_accepted: { label: 'Risk Accepted', color: '#64748b' },
+  risk_accepted: { label: 'Risk Accepted', color: '#475569' },
 };
 const StatusPill: React.FC<{ status: string }> = ({ status }) => {
   const m = STATUS_META[status] || STATUS_META.needs_attention;

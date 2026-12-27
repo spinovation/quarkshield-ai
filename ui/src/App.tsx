@@ -127,7 +127,7 @@ class PortalErrorBoundary extends React.Component<{ children: React.ReactNode },
             textAlign: 'center'
           }}>
             <h2 style={{ color: '#dc2626', margin: '0 0 1rem 0', fontSize: '1.4rem' }}>Portal Render Notice</h2>
-            <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
+            <p style={{ color: '#475569', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
               The portal encountered an issue rendering this view. Your configuration and data are completely secure.
             </p>
             <div style={{
@@ -153,7 +153,7 @@ class PortalErrorBoundary extends React.Component<{ children: React.ReactNode },
                 background: '#0284c7',
                 border: 'none',
                 borderRadius: '6px',
-                color: '#0f172a',
+                color: '#ffffff',
                 padding: '0.6rem 1.25rem',
                 fontWeight: 700,
                 cursor: 'pointer'
@@ -1779,7 +1779,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                   background: 'rgba(15, 23, 42, 0.03)',
                   flexShrink: 0
                 }}>
-                  <User size={18} color="#64748b" />
+                  <User size={18} color="#475569" />
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                   <div 
@@ -2339,7 +2339,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                               </span>
                             )}
                             {selectedTenantOption?.isMSP && (
-                              <span style={{ fontSize: '0.65rem', background: 'rgba(124, 58, 237, 0.16)', color: '#7c3aed', padding: '0.05rem 0.35rem', borderRadius: '3px' }}>
+                              <span style={{ fontSize: '0.65rem', background: 'rgba(124, 58, 237, 0.16)', color: '#7c3aed', fontWeight: 600, padding: '0.05rem 0.35rem', borderRadius: '3px' }}>
                                 MSP Partner
                               </span>
                             )}
@@ -2546,7 +2546,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                                     </span>
                                   )}
                                   {tenant.isMSP ? (
-                                    <span style={{ marginLeft: '0.45rem', fontSize: '0.65rem', background: 'rgba(124, 58, 237, 0.16)', color: '#7c3aed', padding: '0.05rem 0.35rem', borderRadius: '3px' }}>
+                                    <span style={{ marginLeft: '0.45rem', fontSize: '0.65rem', background: 'rgba(124, 58, 237, 0.16)', color: '#7c3aed', fontWeight: 600, padding: '0.05rem 0.35rem', borderRadius: '3px' }}>
                                       MSP Partner
                                     </span>
                                   ) : (
@@ -2614,7 +2614,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                           </span>
                         )}
                         {selectedTenantOption?.isMSP ? (
-                          <span style={{ fontSize: '0.65rem', background: 'rgba(124, 58, 237, 0.16)', color: '#7c3aed', padding: '0.05rem 0.35rem', borderRadius: '3px' }}>
+                          <span style={{ fontSize: '0.65rem', background: 'rgba(124, 58, 237, 0.16)', color: '#7c3aed', fontWeight: 600, padding: '0.05rem 0.35rem', borderRadius: '3px' }}>
                             MSP Partner
                           </span>
                         ) : (
@@ -2652,7 +2652,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                     <button
                       onClick={() => downloadCBOMJson(true)}
                       className="btn-secondary"
-                      style={{ padding: '0.4rem 0.75rem', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '0.35rem', borderColor: 'rgba(124, 58, 237, 0.4)', color: '#7c3aed', background: 'rgba(124, 58, 237, 0.135)' }}
+                      style={{ padding: '0.4rem 0.75rem', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '0.35rem', borderColor: 'rgba(124, 58, 237, 0.4)', color: '#7c3aed', fontWeight: 600, background: 'rgba(124, 58, 237, 0.135)' }}
                       title="Download CycloneDX 1.6 with CDXA attestation declarations (not digitally signed)"
                     >
                       <ShieldCheck size={14} color="#7c3aed" /> Export Attested (CDXA)
@@ -2952,7 +2952,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                       paddingTop: '0.85rem',
                       borderTop: '1px solid #e2e8f0',
                       fontSize: '0.8rem',
-                      color: 'var(--text-muted, #64748b)',
+                      color: 'var(--text-muted, #475569)',
                       flexWrap: 'wrap',
                       gap: '0.5rem'
                     }}>
@@ -2966,7 +2966,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                           style={{
                             background: cbomPage === 1 ? 'transparent' : 'rgba(15, 23, 42, 0.048)',
                             border: '1px solid #e2e8f0',
-                            color: cbomPage === 1 ? '#64748b' : '#0f172a',
+                            color: cbomPage === 1 ? '#475569' : '#0f172a',
                             padding: '0.35rem 0.75rem',
                             borderRadius: '6px',
                             cursor: cbomPage === 1 ? 'not-allowed' : 'pointer',
@@ -2976,7 +2976,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                         >
                           Previous
                         </button>
-                        <span style={{ padding: '0 0.5rem', color: '#64748b' }}>
+                        <span style={{ padding: '0 0.5rem', color: '#475569' }}>
                           Page <strong style={{ color: '#0f172a' }}>{cbomPage}</strong> of <strong style={{ color: '#0f172a' }}>{totalCbomPages}</strong>
                         </span>
                         <button
@@ -2985,7 +2985,7 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
                           style={{
                             background: cbomPage === totalCbomPages ? 'transparent' : 'rgba(15, 23, 42, 0.048)',
                             border: '1px solid #e2e8f0',
-                            color: cbomPage === totalCbomPages ? '#64748b' : '#0f172a',
+                            color: cbomPage === totalCbomPages ? '#475569' : '#0f172a',
                             padding: '0.35rem 0.75rem',
                             borderRadius: '6px',
                             cursor: cbomPage === totalCbomPages ? 'not-allowed' : 'pointer',

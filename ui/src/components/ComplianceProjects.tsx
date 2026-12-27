@@ -23,7 +23,7 @@ const STATUS_META: Record<string, { label: string; color: string; bg: string }> 
   compliant:      { label: 'Compliant',     color: '#059669', bg: 'rgba(34,197,94,0.12)' },
   in_progress:    { label: 'In Progress',   color: '#b45309', bg: 'rgba(251,191,36,0.12)' },
   non_compliant:  { label: 'Non-Compliant', color: '#dc2626', bg: 'rgba(239,68,68,0.12)' },
-  not_applicable: { label: 'N/A',           color: '#64748b', bg: 'rgba(148,163,184,0.12)' },
+  not_applicable: { label: 'N/A',           color: '#475569', bg: 'rgba(148,163,184,0.12)' },
 };
 
 export const ComplianceProjects: React.FC<{ tenantName?: string }> = ({ tenantName }) => {
@@ -160,7 +160,7 @@ export const ComplianceProjects: React.FC<{ tenantName?: string }> = ({ tenantNa
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h2 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0 }}><ShieldCheck size={22} color="var(--accent-cyan,#38bdf8)" /> Compliance (OSCAL)</h2>
-          <p style={{ color: 'var(--text-secondary,#64748b)', fontSize: '0.86rem', marginTop: '0.35rem', maxWidth: '760px' }}>
+          <p style={{ color: 'var(--text-secondary,#475569)', fontSize: '0.86rem', marginTop: '0.35rem', maxWidth: '760px' }}>
             Create a project against a NIST standard (800‑53 r5 / 800‑171 r2 / r3). QuarkShield seeds the quantum‑relevant
             controls and auto‑assesses each from {tenantName ? `${tenantName}'s` : 'your'} CBOM. Assess, then export OSCAL <strong>SSP</strong> + <strong>POA&amp;M</strong>.
           </p>
@@ -168,7 +168,7 @@ export const ComplianceProjects: React.FC<{ tenantName?: string }> = ({ tenantNa
         <button style={btn(true)} onClick={() => setShowForm(s => !s)}><Plus size={16} /> New Project</button>
       </div>
 
-      {error && <div style={{ ...card, padding: '0.75rem 1rem', borderColor: 'rgba(220, 38, 38, 0.4)', color: '#fca5a5', fontSize: '0.84rem' }}>{error}</div>}
+      {error && <div style={{ ...card, padding: '0.75rem 1rem', borderColor: 'rgba(220, 38, 38, 0.4)', color: '#dc2626', fontSize: '0.84rem' }}>{error}</div>}
 
       {showForm && (
         <div style={{ ...card, padding: '1.1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -213,14 +213,14 @@ export const ComplianceProjects: React.FC<{ tenantName?: string }> = ({ tenantNa
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
                 {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                 <span style={{ fontWeight: 600, color: '#0f172a' }}>{p.name}</span>
-                <span style={{ fontSize: '0.68rem', padding: '0.1rem 0.45rem', borderRadius: '4px', background: 'rgba(124, 58, 237, 0.135)', color: '#7c3aed', border: '1px solid rgba(124, 58, 237, 0.3)' }}>{fwLabel(p.framework)}</span>
+                <span style={{ fontSize: '0.68rem', padding: '0.1rem 0.45rem', borderRadius: '4px', background: 'rgba(124, 58, 237, 0.135)', color: '#7c3aed', fontWeight: 600, border: '1px solid rgba(124, 58, 237, 0.3)' }}>{fwLabel(p.framework)}</span>
                 <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{p.compliantCount ?? 0}/{p.controlCount ?? 0} compliant</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }} onClick={e => e.stopPropagation()}>
                 <button style={btn()} onClick={() => download(p.id, 'ssp', p.name)} disabled={downloading === `${p.id}-ssp`}>{downloading === `${p.id}-ssp` ? <Loader2 size={14} className="spin" /> : <FileDown size={14} />} SSP</button>
                 <button style={btn()} onClick={() => download(p.id, 'poam', p.name)} disabled={downloading === `${p.id}-poam`}>{downloading === `${p.id}-poam` ? <Loader2 size={14} className="spin" /> : <FileDown size={14} />} POA&amp;M</button>
                 <button style={btn()} onClick={() => downloadExcel(p.id, p.name)} disabled={downloading === `${p.id}-xlsx`} title="POA&M as FedRAMP/eMASS-style Excel">{downloading === `${p.id}-xlsx` ? <Loader2 size={14} className="spin" /> : <FileDown size={14} />} POA&amp;M (xlsx)</button>
-                <button style={{ ...btn(), background: 'rgba(220, 38, 38, 0.09)', border: '1px solid rgba(220, 38, 38, 0.3)', color: '#fca5a5' }} onClick={() => remove(p.id, p.name)}><Trash2 size={14} /></button>
+                <button style={{ ...btn(), background: 'rgba(220, 38, 38, 0.09)', border: '1px solid rgba(220, 38, 38, 0.3)', color: '#dc2626' }} onClick={() => remove(p.id, p.name)}><Trash2 size={14} /></button>
               </div>
             </div>
 

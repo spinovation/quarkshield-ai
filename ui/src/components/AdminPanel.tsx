@@ -2482,7 +2482,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem', flexWrap: 'wrap' }}>
                   <CreditCard size={18} color="var(--accent-cyan)" />
                   <span style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0f172a' }}>Credit Card Payment Link (Stripe)</span>
-                  <span style={{ fontSize: '0.7rem', background: '#e2e8f0', color: '#64748b', padding: '0.1rem 0.45rem', borderRadius: '4px', fontWeight: 700 }}>
+                  <span style={{ fontSize: '0.7rem', background: '#e2e8f0', color: '#475569', padding: '0.1rem 0.45rem', borderRadius: '4px', fontWeight: 700 }}>
                     OPTIONAL • ACH / CHECK / INVOICE ACCEPTED
                   </span>
                 </div>
@@ -2633,7 +2633,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                             💳 Card Link Sent
                           </span>
                         ) : (
-                          <span style={{ fontSize: '0.72rem', color: '#64748b', background: '#e2e8f0', padding: '0.15rem 0.45rem', borderRadius: '4px', border: '1px solid #e2e8f0', whiteSpace: 'nowrap' }}>
+                          <span style={{ fontSize: '0.72rem', color: '#475569', background: '#e2e8f0', padding: '0.15rem 0.45rem', borderRadius: '4px', border: '1px solid #e2e8f0', whiteSpace: 'nowrap' }}>
                             🏦 ACH / Check / Invoice
                           </span>
                         )}
@@ -2709,7 +2709,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                 <div style={{ fontSize: '0.74rem', color: 'var(--accent-cyan)', fontWeight: 600, marginTop: '0.35rem', display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
                   <span>{corporateClients.length} Corporate</span>
                   <span style={{ color: 'var(--text-muted)' }}>•</span>
-                  <span style={{ color: '#7c3aed' }}>{partnerClients.length} Partners</span>
+                  <span style={{ color: '#7c3aed', fontWeight: 600 }}>{partnerClients.length} Partners</span>
                 </div>
               </div>
               <div className="metric-icon" style={{ color: 'var(--accent-cyan)' }}>
@@ -2720,14 +2720,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
             <div className="glass-panel metric-card">
               <div className="metric-info">
                 <h3>ACTIVE SERVER PORTS</h3>
-                <div className="metric-value" style={{ color: '#7c3aed' }}>
+                <div className="metric-value" style={{ color: '#7c3aed', fontWeight: 600 }}>
                   {clients.length > 0 ? `${Math.min(...clients.map(c => c.appPort))}-${Math.max(...clients.map(c => c.appPort))}` : 'None'}
                 </div>
                 <div className="metric-trend" style={{ color: 'var(--text-secondary)' }}>
                   Allocated Network Channels
                 </div>
               </div>
-              <div className="metric-icon" style={{ color: '#7c3aed' }}>
+              <div className="metric-icon" style={{ color: '#7c3aed', fontWeight: 600 }}>
                 <Globe size={24} />
               </div>
             </div>
@@ -2852,7 +2852,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                 }}
                 style={{
                   background: mirrorSelectedSlug ? 'linear-gradient(135deg, #b45309 0%, #b45309 100%)' : 'rgba(15, 23, 42, 0.03)',
-                  color: mirrorSelectedSlug ? '#0f172a' : '#64748b',
+                  color: mirrorSelectedSlug ? '#0f172a' : '#475569',
                   border: mirrorSelectedSlug ? '1px solid rgba(217, 119, 6, 0.4)' : '1px solid #e2e8f0',
                   borderRadius: '6px',
                   padding: '0.5rem 1rem',
@@ -3371,7 +3371,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                                   padding: '0.35rem 0.75rem',
                                   fontSize: '0.78rem',
                                   background: 'rgba(15, 23, 42, 0.018)',
-                                  color: '#64748b',
+                                  color: '#475569',
                                   border: '1px solid #e2e8f0',
                                   borderRadius: '4px',
                                   cursor: 'not-allowed',
@@ -3397,7 +3397,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                                   padding: '0.35rem 0.75rem',
                                   fontSize: '0.78rem',
                                   background: 'rgba(15, 23, 42, 0.018)',
-                                  color: '#64748b',
+                                  color: '#475569',
                                   border: '1px solid #e2e8f0',
                                   borderRadius: '4px',
                                   cursor: 'not-allowed',
@@ -3427,7 +3427,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                                   padding: '0.35rem 0.75rem',
                                   fontSize: '0.78rem',
                                   background: 'rgba(15, 23, 42, 0.018)',
-                                  color: '#64748b',
+                                  color: '#475569',
                                   border: '1px solid #e2e8f0',
                                   borderRadius: '4px',
                                   cursor: 'not-allowed',
@@ -3454,7 +3454,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                                   padding: '0.35rem 0.75rem',
                                   fontSize: '0.78rem',
                                   background: 'rgba(15, 23, 42, 0.018)',
-                                  color: '#64748b',
+                                  color: '#475569',
                                   border: '1px solid #e2e8f0',
                                   borderRadius: '4px',
                                   cursor: 'not-allowed',
@@ -3483,7 +3483,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                                 padding: '0.35rem 0.75rem',
                                 fontSize: '0.78rem',
                                 background: 'rgba(15, 23, 42, 0.018)',
-                                color: '#64748b',
+                                color: '#475569',
                                 border: '1px solid #e2e8f0',
                                 borderRadius: '4px',
                                 cursor: 'not-allowed',
@@ -3511,7 +3511,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                                 padding: '0.35rem 0.75rem',
                                 fontSize: '0.78rem',
                                 background: 'rgba(15, 23, 42, 0.018)',
-                                color: '#64748b',
+                                color: '#475569',
                                 border: '1px solid #e2e8f0',
                                 borderRadius: '4px',
                                 cursor: 'not-allowed',
@@ -3653,7 +3653,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
             <div className="glass-panel metric-card">
               <div className="metric-info">
                 <h3>AI Citations & Referrals</h3>
-                <div className="metric-value" style={{ color: '#7c3aed' }}>
+                <div className="metric-value" style={{ color: '#7c3aed', fontWeight: 600 }}>
                   {analyticsData ? analyticsData.referrerStats
                     .filter(r => ['Perplexity AI', 'OpenAI Search', 'Claude'].includes(r.source))
                     .reduce((sum, r) => sum + r.hits, 0) : 0}
@@ -3662,7 +3662,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                   Ref traffic from LLM searches
                 </div>
               </div>
-              <div className="metric-icon" style={{ color: '#7c3aed' }}>
+              <div className="metric-icon" style={{ color: '#7c3aed', fontWeight: 600 }}>
                 <Activity size={24} />
               </div>
             </div>
@@ -3734,8 +3734,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                   return (
                     <div key={index} style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem' }}>
-                        <span style={{ fontWeight: 500, color: isAiEngine ? '#d8b4fe' : 'var(--text-primary)' }}>
-                          {ref.source} {isAiEngine && <span style={{ fontSize: '0.75rem', background: 'rgba(124, 58, 237, 0.16)', color: '#7c3aed', padding: '0.1rem 0.3rem', borderRadius: '4px', marginLeft: '0.3rem' }}>AI CITATION</span>}
+                        <span style={{ fontWeight: 500, color: isAiEngine ? '#7c3aed' : 'var(--text-primary)' }}>
+                          {ref.source} {isAiEngine && <span style={{ fontSize: '0.75rem', background: 'rgba(124, 58, 237, 0.16)', color: '#7c3aed', fontWeight: 600, padding: '0.1rem 0.3rem', borderRadius: '4px', marginLeft: '0.3rem' }}>AI CITATION</span>}
                         </span>
                         <strong style={{ color: 'var(--text-secondary)' }}>{ref.hits} visits</strong>
                       </div>
@@ -4093,7 +4093,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                 border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '0.75rem'
               }}>
                 <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                  The PQC Copilot answers Post-Quantum Cryptography questions using <strong style={{ color: '#7c3aed' }}>Google Gemini</strong>. Paste a Gemini API key (from <strong>aistudio.google.com</strong>). It is validated, then stored in the database and <code>.env</code> so it persists across restarts and deploys.
+                  The PQC Copilot answers Post-Quantum Cryptography questions using <strong style={{ color: '#7c3aed', fontWeight: 600 }}>Google Gemini</strong>. Paste a Gemini API key (from <strong>aistudio.google.com</strong>). It is validated, then stored in the database and <code>.env</code> so it persists across restarts and deploys.
                 </div>
                 <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
                   <div style={{ position: 'relative', flex: 1, minWidth: '280px', display: 'flex', alignItems: 'center' }}>
@@ -4183,14 +4183,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
             <div className="glass-panel metric-card">
               <div className="metric-info">
                 <h3>Corporate Fleet Deployments</h3>
-                <div className="metric-value" style={{ color: '#7c3aed' }}>
+                <div className="metric-value" style={{ color: '#7c3aed', fontWeight: 600 }}>
                   {licenses.filter(l => (l.tier === 'corporate' || l.tier === 'corp') && l.status === 'active').length}
                 </div>
                 <div className="metric-trend" style={{ color: 'var(--text-secondary)' }}>
                   Production Enterprise Fleets
                 </div>
               </div>
-              <div className="metric-icon" style={{ color: '#7c3aed' }}>
+              <div className="metric-icon" style={{ color: '#7c3aed', fontWeight: 600 }}>
                 <Building size={24} />
               </div>
             </div>
@@ -4274,7 +4274,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                         </td>
                         <td style={{ padding: '0.75rem 0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>
                           {c.displayName || c.name}
-                          <div style={{ fontSize: '0.75rem', color: '#64748b', fontFamily: 'monospace' }}>{c.name}</div>
+                          <div style={{ fontSize: '0.75rem', color: '#475569', fontFamily: 'monospace' }}>{c.name}</div>
                         </td>
                         <td style={{ padding: '0.75rem 0.8rem' }}>
                           <span style={{
@@ -4294,7 +4294,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                           <div style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{c.contactName || 'Primary Admin'}</div>
                           <div>{c.adminEmail || 'No email'} {c.phone ? `• ${c.phone}` : ''}</div>
                           {[c.city, c.state, c.country].filter(Boolean).length > 0 && (
-                            <div style={{ color: '#64748b', fontSize: '0.78rem' }}>
+                            <div style={{ color: '#475569', fontSize: '0.78rem' }}>
                               📍 {[c.city, c.state, c.country].filter(Boolean).join(', ')}
                             </div>
                           )}
@@ -4336,7 +4336,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                               padding: '0.2rem 0.5rem',
                               borderRadius: '4px',
                               background: '#e2e8f0',
-                              color: '#64748b',
+                              color: '#475569',
                               border: '1px solid #e2e8f0',
                               whiteSpace: 'nowrap'
                             }}>
@@ -4351,7 +4351,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                             style={{
                               padding: '0.45rem 0.9rem',
                               background: 'linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%)',
-                              color: '#0f172a',
+                              color: '#ffffff',
                               border: 'none',
                               borderRadius: '6px',
                               fontWeight: 600,
@@ -4849,7 +4849,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.4rem',
-                    color: '#7c3aed',
+                    color: '#7c3aed', fontWeight: 600,
                     border: '1px solid rgba(124, 58, 237, 0.4)'
                   }}
                 >
@@ -5205,7 +5205,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                                       padding: '0.1rem 0.35rem',
                                       borderRadius: '3px',
                                       background: 'rgba(124, 58, 237, 0.108)',
-                                      color: '#7c3aed',
+                                      color: '#7c3aed', fontWeight: 600,
                                       border: '1px solid rgba(124, 58, 237, 0.25)',
                                       display: 'inline-flex',
                                       alignItems: 'center',
@@ -5243,7 +5243,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                                 Active
                               </span>
                             ) : group.overallStatus === 'expired' ? (
-                              <span style={{ fontSize: '0.75rem', padding: '0.2rem 0.5rem', borderRadius: '4px', background: 'rgba(217, 119, 6, 0.135)', color: '#b45309', border: '1px solid rgba(217, 119, 6, 0.3)', fontWeight: 500 }}>
+                              <span style={{ fontSize: '0.75rem', padding: '0.2rem 0.5rem', borderRadius: '4px', background: 'rgba(217, 119, 6, 0.135)', color: '#b45309', border: '1px solid rgba(217, 119, 6, 0.3)', fontWeight: 600 }}>
                                 Expired
                               </span>
                             ) : (
@@ -5542,7 +5542,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                                                   Revoked
                                                 </span>
                                               ) : isExpired ? (
-                                                <span style={{ fontSize: '0.72rem', padding: '0.15rem 0.4rem', borderRadius: '4px', background: 'rgba(217, 119, 6, 0.135)', color: '#b45309', border: '1px solid rgba(217, 119, 6, 0.3)' }}>
+                                                <span style={{ fontSize: '0.72rem', padding: '0.15rem 0.4rem', borderRadius: '4px', background: 'rgba(217, 119, 6, 0.135)', color: '#b45309', fontWeight: 600, border: '1px solid rgba(217, 119, 6, 0.3)' }}>
                                                   Expired
                                                 </span>
                                               ) : (
@@ -5667,7 +5667,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                                           <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                                             <span>Seat Utilization: <strong style={{ color: group.usedSeats > 0 ? '#0284c7' : 'var(--text-secondary)' }}>{group.usedSeats} / {group.totalSeats > 0 ? group.totalSeats : '—'} {group.totalSeats > 0 ? `(${Math.round((group.usedSeats / group.totalSeats) * 100)}%)` : '(no active capacity)'}</strong></span>
                                             {group.macCount > 0 && <span style={{ color: '#0284c7' }}>• {group.macCount} macOS</span>}
-                                            {group.winCount > 0 && <span style={{ color: '#7c3aed' }}>• {group.winCount} Windows</span>}
+                                            {group.winCount > 0 && <span style={{ color: '#7c3aed', fontWeight: 600 }}>• {group.winCount} Windows</span>}
                                             {group.linuxCount > 0 && <span style={{ color: '#059669' }}>• {group.linuxCount} Linux</span>}
                                           </div>
                                           <button
@@ -5718,7 +5718,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                                                           {isMac ? (
                                                             <Laptop size={14} style={{ color: '#0284c7' }} />
                                                           ) : isWin ? (
-                                                            <Monitor size={14} style={{ color: '#7c3aed' }} />
+                                                            <Monitor size={14} style={{ color: '#7c3aed', fontWeight: 600 }} />
                                                           ) : (
                                                             <Server size={14} style={{ color: '#059669' }} />
                                                           )}
@@ -5853,7 +5853,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
               top: '24px',
               right: '24px',
               background: 'linear-gradient(135deg, #059669 0%, #059669 100%)',
-              color: '#0f172a',
+              color: '#ffffff',
               padding: '0.75rem 1.25rem',
               borderRadius: '8px',
               boxShadow: '0 10px 25px rgba(15, 23, 42, 0.12)',
@@ -6039,7 +6039,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                 onClick={() => setShowAddOperatorModal(true)}
                 style={{
                   background: 'linear-gradient(135deg, #0284c7 0%, #0284c7 100%)',
-                  color: '#0f172a',
+                  color: '#ffffff',
                   border: 'none',
                   borderRadius: '6px',
                   padding: '0.5rem 1.15rem',
@@ -6118,7 +6118,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                                 <strong style={{ color: 'var(--text-primary)', fontSize: '0.88rem' }}>{op.name}</strong>
                                 {op.isRootOwner && (
-                                  <span style={{ fontSize: '0.65rem', padding: '0.1rem 0.35rem', borderRadius: '3px', background: 'rgba(220, 38, 38, 0.16)', color: '#fca5a5', fontWeight: 700, border: '1px solid rgba(220, 38, 38, 0.4)' }}>
+                                  <span style={{ fontSize: '0.65rem', padding: '0.1rem 0.35rem', borderRadius: '3px', background: 'rgba(220, 38, 38, 0.16)', color: '#dc2626', fontWeight: 700, border: '1px solid rgba(220, 38, 38, 0.4)' }}>
                                     PRIMARY ROOT
                                   </span>
                                 )}
@@ -6539,7 +6539,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                   style={{
                     background: 'linear-gradient(135deg, #0284c7 0%, #0284c7 100%)',
                     border: 'none',
-                    color: '#0f172a',
+                    color: '#ffffff',
                     borderRadius: '6px',
                     padding: '0.5rem 1.25rem',
                     fontSize: '0.85rem',
@@ -6614,7 +6614,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
               flexDirection: 'column',
               gap: '0.5rem'
             }}>
-              <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: '#64748b', letterSpacing: '0.05em', fontWeight: 600 }}>
+              <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: '#475569', letterSpacing: '0.05em', fontWeight: 600 }}>
                 Generated Temporary Password
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
@@ -6654,7 +6654,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
               borderRadius: '6px',
               padding: '0.65rem 0.85rem',
               fontSize: '0.8rem',
-              color: '#fca5a5',
+              color: '#dc2626',
               display: 'flex',
               alignItems: 'flex-start',
               gap: '0.5rem'
@@ -6675,7 +6675,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                 style={{
                   background: 'linear-gradient(135deg, #0284c7 0%, #0284c7 100%)',
                   border: 'none',
-                  color: '#0f172a',
+                  color: '#ffffff',
                   borderRadius: '6px',
                   padding: '0.5rem 1.25rem',
                   fontSize: '0.85rem',
@@ -6743,7 +6743,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                 style={{
                   background: 'linear-gradient(135deg, #b45309 0%, #b45309 100%)',
                   border: 'none',
-                  color: '#0f172a',
+                  color: '#ffffff',
                   borderRadius: '6px',
                   padding: '0.5rem 1.15rem',
                   fontSize: '0.85rem',
@@ -6782,7 +6782,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
             border: '1px solid rgba(220, 38, 38, 0.4)',
             borderRadius: '12px'
           }}>
-            <h3 style={{ margin: '0 0 0.75rem 0', color: '#fca5a5', fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <h3 style={{ margin: '0 0 0.75rem 0', color: '#dc2626', fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <Trash2 size={18} color="#dc2626" /> Revoke Platform Operator Access
             </h3>
             <p style={{ margin: '0 0 1rem 0', fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
@@ -6811,7 +6811,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                 style={{
                   background: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)',
                   border: 'none',
-                  color: '#0f172a',
+                  color: '#ffffff',
                   borderRadius: '6px',
                   padding: '0.5rem 1.15rem',
                   fontSize: '0.85rem',
@@ -6897,7 +6897,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                   padding: '0.5rem 1.2rem',
                   fontSize: '0.88rem',
                   background: 'linear-gradient(to right, #dc2626, #dc2626)',
-                  color: '#0f172a',
+                  color: '#ffffff',
                   fontWeight: 600
                 }}
               >
@@ -7492,7 +7492,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                       fontWeight: 700,
                       background: 'linear-gradient(135deg, #7c3aed 0%, #7e22ce 100%)',
                       border: 'none',
-                      color: '#0f172a',
+                      color: '#ffffff',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '0.5rem'
@@ -7544,7 +7544,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
             <h3 style={{ margin: '0 0 0.5rem', color: 'var(--text-primary)', fontSize: '1.05rem' }}>
               QSG posture token for {qsgTokenModal.tenant}
             </h3>
-            <p style={{ margin: '0 0 0.75rem', color: '#b45309', fontSize: '0.8rem' }}>
+            <p style={{ margin: '0 0 0.75rem', color: '#b45309', fontWeight: 600, fontSize: '0.8rem' }}>
               Copy this now — it will not be shown again. Set it as the QSG_PLATFORM_TOKEN
               environment variable for qsg-control (not in the config file).
             </p>

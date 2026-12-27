@@ -530,7 +530,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                       transition: 'all 0.2s ease'
                     }}
                   >
-                    <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: '#0052cc', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0f172a' }}>
+                    <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: '#0052cc', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff' }}>
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M2.667 3h18.666L18.4 18.533a2.667 2.667 0 01-2.64 2.134H8.24a2.667 2.667 0 01-2.64-2.134L2.667 3zm11.386 11.2h-4.1l-.853-4.8h5.806l-.853 4.8z" />
                       </svg>
@@ -562,7 +562,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                       transition: 'all 0.2s ease'
                     }}
                   >
-                    <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: '#e24329', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0f172a' }}>
+                    <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: '#e24329', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff' }}>
                       <GitFork size={18} />
                     </div>
                     <div>
@@ -1270,7 +1270,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
                                         padding: '0.75rem 1rem',
                                         fontFamily: 'monospace',
                                         fontSize: '0.85rem',
-                                        color: '#fca5a5',
+                                        color: '#dc2626',
                                         overflowX: 'auto',
                                         display: 'flex',
                                         justifyContent: 'space-between',
@@ -1485,7 +1485,7 @@ export const GitRepoAuditor: React.FC<{ onAssetsChanged?: () => void }> = ({ onA
               <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#dc2626', marginTop: '0.35rem' }}>
                 {ciGates.filter(g => g.status === 'BLOCKED').length}
               </div>
-              <div style={{ fontSize: '0.76rem', color: '#fca5a5', marginTop: '0.3rem' }}>
+              <div style={{ fontSize: '0.76rem', color: '#dc2626', marginTop: '0.3rem' }}>
                 Vulnerable RSA/ECC algorithms stopped
               </div>
             </div>

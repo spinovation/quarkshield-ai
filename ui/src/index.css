@@ -2002,8 +2002,8 @@ cal-modal-box { z-index: 2147483647 !important; }
   --safe: #059669;
   --text-primary: #0f172a;
   --text-secondary: #334155;
-  --text-muted: #64748b;
-  --text-dim: #94a3b8;
+  --text-muted: #475569;
+  --text-dim: #64748b;
   --fg: #0f172a;
   --text-glow: none;
   --shadow-glow: 0 0 0 rgba(0,0,0,0);
@@ -2016,8 +2016,8 @@ cal-modal-box { z-index: 2147483647 !important; }
   --line: #e2e8f0;
   --line-soft: #eef2f7;
   --text: #0f172a;
-  --muted: #475569;
-  --faint: #64748b;
+  --muted: #334155;
+  --faint: #475569;
   --purple: #7c3aed;
   --purple-soft: rgba(124, 58, 237, 0.08);
   --purple-line: rgba(124, 58, 237, 0.3);
