@@ -266,7 +266,7 @@ func reportInstalled(dir string, s *state, client *clm.Client, sent map[string]s
 
 func main() {
 	if len(os.Args) < 2 {
-		die("a command is required: keygen, enroll, status, sync-grants, next-job, run, adopt")
+		die("a command is required: keygen, enroll, status, sync-grants, next-job, run, adopt, acme-thumbprint")
 	}
 	fs := flag.NewFlagSet(os.Args[1], flag.ExitOnError)
 	dir := fs.String("dir", "/etc/quarkshield-clm", "directory for the device key and state")
@@ -278,6 +278,7 @@ func main() {
 	bindingID := fs.String("binding", "", "adopt: the binding the certificate belongs to")
 	certFile := fs.String("cert", "", "adopt: the certificate chain the service uses today, PEM, the service's certificate first")
 	keyFile := fs.String("key", "", "adopt: that certificate's private key, PEM")
+	connector := fs.String("connector", "", "acme-thumbprint: the connector's name in runner.json")
 	interval := fs.Duration("interval", time.Minute, "run: how long to wait when no job is waiting")
 	_ = fs.Parse(os.Args[2:])
 
@@ -340,6 +341,15 @@ func main() {
 		saveState(*dir, &state{Server: srv, Tenant: e.Tenant, Role: e.Role, Host: e.Host, DeviceID: out.DeviceID,
 			ApproverPublicKey: *approverKey, Grants: map[string]storedGrant{}})
 		fmt.Printf("Enrolled as %s (%s, %s) for %s.\nApprover key pinned: %s\n", out.DeviceID, e.Role, e.Host, e.Tenant, clm.KeyID(approver))
+
+	case "acme-thumbprint":
+		// For the stateless HTTP-01 mode: the web server answers every challenge with
+		// "<token>.<thumbprint>". The thumbprint is public; the account key stays here.
+		tp, err := clm.AccountThumbprint(*dir, *connector)
+		if err != nil {
+			die("%v", err)
+		}
+		fmt.Println(tp)
 
 	case "status":
 		s := loadState(*dir)

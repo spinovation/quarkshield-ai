@@ -2,9 +2,9 @@ package clm
 
 // What a device does for each step of a renewal job.
 //
-// This build carries out the first two steps: the helper creates the key and the
-// signing request, and the runner orders the certificate. Installing, verifying and
-// cleaning up are not built yet.
+// This file holds the first two steps: the helper creates the key and the signing
+// request, and the runner orders the certificate. Installing, verifying and cleaning up
+// are in install.go.
 
 import (
 	"context"
@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -193,15 +194,30 @@ func Order(ctx context.Context, dir string, j *Job, g *Grant, csrPEM string, opt
 	return issued, nil
 }
 
-// orderACME orders from an ACME CA and proves control of the names through DNS.
+// orderACME orders from an ACME CA and proves control of the names through DNS or HTTP.
 func orderACME(ctx context.Context, dir string, g *Grant, conn *ConnectorConfig, httpClient *http.Client, csr *x509.CertificateRequest, opt OrderOptions) (string, error) {
 	if !conn.TermsAgreed {
 		return "", stepFail("terms_not_accepted", "connector %q has terms_agreed set to false in the runner's configuration", g.CA.Connector)
 	}
-	// A private gateway (dns.api_base) is reached with the connector's roots.
-	solver, err := conn.Solver(httpClient)
-	if err != nil {
+	var solver DNSSolver
+	var httpSolver HTTPSolver
+	var err error
+	if conn.Challenge == "http-01" {
+		for _, n := range csr.DNSNames {
+			if strings.HasPrefix(n, "*.") {
+				return "", stepFail("wildcard_needs_dns", "%s is a wildcard, and connector %q proves names over HTTP; a wildcard can be proven only through DNS", n, g.CA.Connector)
+			}
+		}
+		if httpSolver, err = conn.HTTPSolverFor(); err != nil {
+			return "", stepFail("runner_not_configured", "%v", err)
+		}
+	} else if solver, err = conn.Solver(httpClient); err != nil {
+		// A private gateway (dns.api_base) is reached with the connector's roots.
 		return "", stepFail("dns_credential", "the DNS credential could not be used: %v", err)
+	}
+	eab, err := conn.eabKey()
+	if err != nil {
+		return "", stepFail("eab_credential", "the external account binding key could not be used: %v", err)
 	}
 	account, err := loadAccountKey(dir, g.CA.Connector)
 	if err != nil {
@@ -214,6 +230,7 @@ func orderACME(ctx context.Context, dir string, g *Grant, conn *ConnectorConfig,
 	client := &ACMEClient{
 		DirectoryURL: conn.DirectoryURL, AccountKey: account, HTTP: httpClient, Contact: conn.ContactEmail,
 		TermsAgreed: conn.TermsAgreed, Solver: solver, Resolver: resolver,
+		Challenge: conn.Challenge, HTTPSolver: httpSolver, EAB: eab,
 		CheckDNS: conn.DNSCheck != "wait", Wait: time.Duration(conn.DNSWaitSeconds) * time.Second,
 		FollowCNAME: !conn.NoFollowCNAME, Progress: opt.Progress, PollInterval: opt.PollInterval,
 	}
@@ -222,6 +239,10 @@ func orderACME(ctx context.Context, dir string, g *Grant, conn *ConnectorConfig,
 		var ae *ACMEError
 		if errors.As(err, &ae) {
 			return "", &StepError{Code: ae.Code(), Message: ae.Error(), Retry: ae.Temporary(), RetryAfter: ae.RetryAfter}
+		}
+		var se *StepError
+		if errors.As(err, &se) {
+			return "", &StepError{Code: se.Code, Message: err.Error(), Retry: se.Retry}
 		}
 		return "", stepFail("order_failed", "%v", err)
 	}

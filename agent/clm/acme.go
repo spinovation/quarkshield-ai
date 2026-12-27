@@ -1,10 +1,12 @@
 package clm
 
-// A small ACME client (RFC 8555) for the runner: one account key, one order, DNS-01
-// validation, one certificate chain back. It uses only the standard library.
+// A small ACME client (RFC 8555) for the runner: one account key, one order, DNS-01 or
+// HTTP-01 validation, one certificate chain back. It can tie a new account to an account
+// the customer already has with the CA (external account binding). It uses only the
+// standard library.
 //
-// What it does not do: HTTP-01 or TLS-ALPN-01, external account binding, renewal
-// information (ARI), revocation, or picking up an order after the program stops.
+// What it does not do: TLS-ALPN-01, renewal information (ARI), revocation, or picking
+// up an order after the program stops.
 
 import (
 	"bytes"
@@ -12,13 +14,16 @@ import (
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/sha512"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"net/http"
 	"net/url"
@@ -87,6 +92,25 @@ type DNSSolver interface {
 	CleanUp(ctx context.Context, fqdn, value string) error
 }
 
+// HTTPSolver puts the answer to an HTTP-01 challenge where the CA will fetch it:
+// http://<name>/.well-known/acme-challenge/<token>, on port 80.
+type HTTPSolver interface {
+	// Present makes that address answer with keyAuth.
+	Present(ctx context.Context, name, token, keyAuth string) error
+	// CleanUp takes the answer away. It is called even when Present failed part way.
+	CleanUp(ctx context.Context, name, token string) error
+}
+
+// EABKey is the key a CA hands out to tie a new ACME account to an account the customer
+// already has with it (RFC 8555 section 7.3.4).
+type EABKey struct {
+	KeyID     string
+	MACKey    []byte
+	Algorithm string // HS256 (default), HS384 or HS512
+}
+
+var eabHashes = map[string]func() hash.Hash{"HS256": sha256.New, "HS384": sha512.New384, "HS512": sha512.New}
+
 // Resolver is the part of DNS the client reads. net.Resolver satisfies it.
 type Resolver interface {
 	LookupTXT(ctx context.Context, name string) ([]string, error)
@@ -101,6 +125,14 @@ type ACMEClient struct {
 	Contact      string // an email address, optional
 	// TermsAgreed must be true: the customer, not QuarkShield, accepts the CA's terms.
 	TermsAgreed bool
+
+	// Challenge is dns-01 (default) or http-01. dns-01 needs Solver and Resolver, http-01
+	// needs HTTPSolver.
+	Challenge  string
+	HTTPSolver HTTPSolver
+	// EAB is used once, when the account is created. An account that already exists for
+	// AccountKey is found first, so a one-time key is not sent again.
+	EAB *EABKey
 
 	Solver   DNSSolver
 	Resolver Resolver
@@ -129,6 +161,9 @@ type acmeDirectory struct {
 	NewNonce   string `json:"newNonce"`
 	NewAccount string `json:"newAccount"`
 	NewOrder   string `json:"newOrder"`
+	Meta       struct {
+		ExternalAccountRequired bool `json:"externalAccountRequired"`
+	} `json:"meta"`
 }
 
 type acmeOrder struct {
@@ -208,6 +243,42 @@ func JWKThumbprint(pub *ecdsa.PublicKey) string {
 func DNS01Value(token string, account *ecdsa.PublicKey) string {
 	sum := sha256.Sum256([]byte(token + "." + JWKThumbprint(account)))
 	return b64url.EncodeToString(sum[:])
+}
+
+// KeyAuthorization is the body an HTTP-01 challenge address answers with.
+func KeyAuthorization(token string, account *ecdsa.PublicKey) string {
+	return token + "." + JWKThumbprint(account)
+}
+
+func (c *ACMEClient) challenge() string {
+	if c.Challenge == "" {
+		return "dns-01"
+	}
+	return c.Challenge
+}
+
+// externalBinding signs the account key with the CA's key for the customer's account.
+func (c *ACMEClient) externalBinding() (map[string]string, error) {
+	alg := c.EAB.Algorithm
+	if alg == "" {
+		alg = "HS256"
+	}
+	newHash, ok := eabHashes[alg]
+	if !ok || c.EAB.KeyID == "" || len(c.EAB.MACKey) == 0 {
+		return nil, errors.New("the external account binding key cannot be used")
+	}
+	jwk, err := json.Marshal(jwkOf(&c.AccountKey.PublicKey))
+	if err != nil {
+		return nil, err
+	}
+	ph, err := json.Marshal(map[string]string{"alg": alg, "kid": c.EAB.KeyID, "url": c.dir.NewAccount})
+	if err != nil {
+		return nil, err
+	}
+	p64, b := b64url.EncodeToString(ph), b64url.EncodeToString(jwk)
+	mac := hmac.New(newHash, c.EAB.MACKey)
+	mac.Write([]byte(p64 + "." + b))
+	return map[string]string{"protected": p64, "payload": b, "signature": b64url.EncodeToString(mac.Sum(nil))}, nil
 }
 
 // ChallengeName is the record name for a DNS name. A wildcard is proven at its base name.
@@ -373,9 +444,33 @@ func (c *ACMEClient) start(ctx context.Context) error {
 	if c.Contact != "" {
 		acct["contact"] = []string{"mailto:" + c.Contact}
 	}
-	ar, _, err := c.post(ctx, c.dir.NewAccount, acct, true, "")
-	if err != nil {
-		return err
+	var ar *http.Response
+	if c.EAB != nil || c.dir.Meta.ExternalAccountRequired {
+		// The account may be there from an earlier order. A binding key is often good
+		// once, so it is sent only when the account has to be created.
+		ar, _, err = c.post(ctx, c.dir.NewAccount, map[string]any{"onlyReturnExisting": true}, true, "")
+		var ae *ACMEError
+		switch {
+		case err == nil:
+		case errors.As(err, &ae) && strings.HasSuffix(ae.Type, ":accountDoesNotExist"):
+			if c.EAB == nil {
+				return &ACMEError{Status: 403, Type: "urn:ietf:params:acme:error:externalAccountRequired",
+					Detail: "this certificate authority needs an external account binding, and the connector has no eab settings"}
+			}
+			binding, berr := c.externalBinding()
+			if berr != nil {
+				return berr
+			}
+			acct["externalAccountBinding"] = binding
+			ar = nil
+		default:
+			return err
+		}
+	}
+	if ar == nil {
+		if ar, _, err = c.post(ctx, c.dir.NewAccount, acct, true, ""); err != nil {
+			return err
+		}
 	}
 	if c.kid = ar.Header.Get("Location"); c.kid == "" {
 		return &ACMEError{Status: ar.StatusCode, Detail: "the account has no address"}
@@ -467,17 +562,33 @@ func (c *ACMEClient) solve(ctx context.Context, authzURL string, names map[strin
 	if az.Status != "pending" {
 		return &ACMEError{Status: 403, Type: "urn:ietf:params:acme:error:unauthorized", Detail: fmt.Sprintf("the authorization for %s is %s", name, az.Status)}
 	}
+	kind := c.challenge()
+	if kind == "http-01" && az.Wildcard {
+		return fmt.Errorf("%s is a wildcard, which can be proven only through DNS", name)
+	}
 	var chURL, token string
 	for _, ch := range az.Challenges {
-		if ch.Type == "dns-01" {
+		if ch.Type == kind {
 			chURL, token = ch.URL, ch.Token
 		}
 	}
 	if chURL == "" {
-		return fmt.Errorf("the certificate authority offers no DNS validation for %s", name)
+		return fmt.Errorf("the certificate authority offers no %s validation for %s", kind, name)
 	}
 	if !tokenRe(token) {
 		return errors.New("the certificate authority sent a challenge token with characters that are not allowed")
+	}
+	if kind == "http-01" {
+		// The answer is taken away whatever happens next, with its own time limit.
+		defer func() {
+			cctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			_ = c.HTTPSolver.CleanUp(cctx, name, token)
+		}()
+		if err := c.HTTPSolver.Present(ctx, name, token, KeyAuthorization(token, &c.AccountKey.PublicKey)); err != nil {
+			return fmt.Errorf("the HTTP proof for %s could not be put in place: %w", name, err)
+		}
+		return c.answer(ctx, authzURL, chURL, name, kind)
 	}
 	fqdn := ChallengeName(name)
 	if c.FollowCNAME {
@@ -500,6 +611,11 @@ func (c *ACMEClient) solve(ctx context.Context, authzURL string, names map[strin
 	if err := c.waitVisible(ctx, fqdn, value); err != nil {
 		return err
 	}
+	return c.answer(ctx, authzURL, chURL, name, kind)
+}
+
+// answer tells the CA the proof is in place and waits for its verdict.
+func (c *ACMEClient) answer(ctx context.Context, authzURL, chURL, name, kind string) error {
 	if _, _, err := c.post(ctx, chURL, map[string]any{}, false, ""); err != nil {
 		return err
 	}
@@ -508,7 +624,7 @@ func (c *ACMEClient) solve(ctx context.Context, authzURL string, names map[strin
 		if err != nil {
 			return err
 		}
-		az = acmeAuthz{}
+		az := acmeAuthz{}
 		if err := json.Unmarshal(data, &az); err != nil {
 			return &ACMEError{Status: 200, Detail: "an authorization could not be read"}
 		}
@@ -518,7 +634,7 @@ func (c *ACMEClient) solve(ctx context.Context, authzURL string, names map[strin
 		case "pending", "processing":
 		default:
 			for _, ch := range az.Challenges {
-				if ch.Type == "dns-01" && len(ch.Error) > 0 {
+				if ch.Type == kind && len(ch.Error) > 0 {
 					return rawProblem(ch.Error)
 				}
 			}
@@ -550,8 +666,17 @@ func tokenRe(s string) bool {
 // Obtain orders one certificate for the signing request and returns the chain in PEM,
 // leaf first. The caller has already checked the request against the grant.
 func (c *ACMEClient) Obtain(ctx context.Context, csr *x509.CertificateRequest) (string, error) {
-	if c.Solver == nil || c.Resolver == nil {
-		return "", errors.New("the runner has no DNS provider configured")
+	switch c.challenge() {
+	case "http-01":
+		if c.HTTPSolver == nil {
+			return "", errors.New("the runner has no HTTP proof configured")
+		}
+	case "dns-01":
+		if c.Solver == nil || c.Resolver == nil {
+			return "", errors.New("the runner has no DNS provider configured")
+		}
+	default:
+		return "", fmt.Errorf("the challenge type %q is not supported", c.Challenge)
 	}
 	if _, ok := csr.PublicKey.(crypto.PublicKey); !ok || len(csr.DNSNames) == 0 {
 		return "", errors.New("the signing request names nothing")

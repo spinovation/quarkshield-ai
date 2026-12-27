@@ -321,6 +321,7 @@ The runner reads `runner.json` in its directory. The customer writes it. Nothing
 - The token file holds a Cloudflare API token that can edit DNS in that one zone. Set its mode to `0600`; the runner refuses a file other users can read.
 - The DNS provider is Cloudflare (above), Amazon Route 53 (Step 12-R53), Azure DNS (Step 12-AZ), Google Cloud DNS (Step 12-GCP) or your own name server (Step 12-DDNS). A field that belongs to another provider is refused.
 - A private certificate authority that does not speak ACME (Vault, AWS Private CA, Microsoft AD CS) uses a different kind of connector with no `dns` part: see Step 12-PCA.
+- To prove a name over HTTP in place of DNS, see Step 12-HTTP. A commercial certificate authority that gives you a key ID and key for your account needs Step 12-EAB.
 - DNS hosted somewhere else: create a CNAME from `_acme-challenge.<name>` to a name in a zone at one of these providers. The runner follows it and proves control there, so the main DNS credential never goes on the runner.
 - Optional: `ca_bundle_file` (roots for a private certificate authority), `dns_check` (`resolve`, the default, waits until the runner can see the record; `wait` sleeps for `dns_wait_seconds`), `no_follow_cname`.
 
@@ -550,6 +551,73 @@ The connector has a `type`, no `dns` part, and no `terms_agreed`. `directory_url
 - `template` is the template's name (`WebServer`), not its display name. The template must take the names from the request and must issue without a CA manager's approval. A request that is held for approval fails the job, because the runner cannot collect it later.
 
 For all three, the runner sends the certificate and the issuing authorities to the helper and leaves the root out.
+
+### Step 12-HTTP. Runner: prove a name over HTTP (HTTP-01)
+
+Use this when you cannot give the runner a DNS credential. The certificate authority fetches `http://<name>/.well-known/acme-challenge/<token>` on port 80 and expects a fixed answer. Set `challenge` to `http-01` and replace the `dns` part with an `http` part:
+
+```json
+{
+  "connectors": {
+    "letsencrypt-staging": {
+      "directory_url": "https://acme-staging-v02.api.letsencrypt.org/directory",
+      "terms_agreed": true,
+      "challenge": "http-01",
+      "http": { "mode": "webroot", "webroot": "/var/www/html" }
+    }
+  }
+}
+```
+
+Pick the mode by where the runner is:
+
+| Mode | The `http` part | Use it when |
+|---|---|---|
+| `webroot` | `{"mode": "webroot", "webroot": "/var/www/html"}` | The runner can write into the directory the web server serves for the name (it runs on the web server, or the directory is shared). It writes one small file under `.well-known/acme-challenge/` and removes it afterwards. |
+| `listen` | `{"mode": "listen", "listen": ":80"}` | The name points at the runner, or the web server or load balancer passes `/.well-known/acme-challenge/` on to the runner. The runner listens only during the proof and answers only that one address. `listen` defaults to `:80`. |
+| `stateless` | `{"mode": "stateless"}` | The runner is on another machine and the web server can be changed once. The web server answers every token by itself, and the runner does nothing per order. |
+
+For `stateless`, print the thumbprint of the runner's account key once:
+
+```bash
+quarkshield-clm acme-thumbprint -dir /etc/quarkshield-clm -connector letsencrypt-staging
+```
+
+Then make the web server answer `<token>.<thumbprint>`. On Nginx, in the port 80 server block:
+
+```nginx
+location ~ ^/\.well-known/acme-challenge/([-_a-zA-Z0-9]+)$ {
+    default_type text/plain;
+    return 200 "$1.<thumbprint>";
+}
+```
+
+The thumbprint is not a secret. It changes only if the file `acme/<connector>.account.key` in the runner's directory is replaced.
+
+- **No wildcards.** A name such as `*.apps.example.com` can be proven only through DNS. The runner refuses the job before it orders anything (`wildcard_needs_dns`).
+- **Port 80 from the internet.** The certificate authority must reach port 80 of every name in the certificate. A redirect to HTTPS is followed by Let's Encrypt, but the answer must still be there.
+- **Several servers behind one name.** With `webroot` and `listen`, every server that can receive the request must give the answer. `stateless` on each server avoids this.
+- **`listen` on port 80** needs the runner to run as root or to hold the right to bind low ports, and the port must be free.
+- **File access with `webroot`.** The runner makes the file and any directory it creates readable by everyone, so the web server's user can read them.
+- With `http-01`, the settings `dns`, `dns_check`, `dns_wait_seconds` and `no_follow_cname` are refused.
+
+### Step 12-EAB. Runner: tie the account to your account at the certificate authority (EAB)
+
+Some certificate authorities (for example ZeroSSL, Google Trust Services, Sectigo and DigiCert's ACME service) issue only to an ACME account that is tied to a customer account. They give you a key ID and a key. Add an `eab` part to the connector:
+
+```json
+"eab": {
+  "key_id": "<key ID from the certificate authority>",
+  "hmac_key_file": "/etc/quarkshield-clm/eab.key"
+}
+```
+
+- The key file holds the key exactly as the certificate authority shows it (base64), on one line, mode `0600`.
+- The runner sends the key once, when it creates its account. On later orders it finds the account by its own account key and does not send the binding again, so a key that is good for one use is enough.
+- Keep `acme/<connector>.account.key` in the runner's directory. If it is lost, the runner needs a new key ID and key from the certificate authority.
+- `algorithm` is `HS256` unless the certificate authority says `HS384` or `HS512`.
+- `eab` works with both `dns-01` and `http-01`.
+- If the certificate authority demands a binding and the connector has no `eab` part, the job fails with `ca_external_account_required`.
 
 ### Public and private zones
 
@@ -781,6 +849,8 @@ Updates to your own name server (RFC 2136) were tested against a pretend name se
 
 The three private certificate authority connectors were tested against pretend Vault, AWS Private CA and AD CS services on the test machine: a full order through each, AppRole and token sign-in, a namespace, the AWS request signature and its wait for a certificate, the AD CS certificate chain format, and the refusals (wrong credential, sealed Vault, denied, held for approval, a certificate with an extra name or another key). The AWS and Vault request fields were checked against their published API references. They were **not** tested against a real Vault server, a real AWS account or a real AD CS server; the AD CS pages in particular are written from how web enrollment is known to behave, not from a run.
 
+HTTP validation was tested against the pretend certificate authority, which fetches the answer over real HTTP on the test machine the way a certificate authority does: a full order in each of the three modes (a file server over the web root, the runner's own listener, and a web server that answers by itself), with the runner started under a tight umask, and the refusals (a wildcard, a missing web root, a port already in use, a web server that answers something else, nothing listening). Account binding was tested against the same pretend authority, which checks the binding's signature, key ID, address and account key and accepts each key once: a first order that binds, a second order that finds the account without sending the key again, the three signature strengths, and the refusals (wrong key, unknown key ID, used key, unreadable or malformed key file, no `eab` part when one is demanded). Both sides of these two checks are QuarkShield code. They were **not** tested against Let's Encrypt, ZeroSSL or any other real certificate authority, against another ACME implementation, on port 80, or with a real Nginx or Apache serving the answer; the Nginx lines in Step 12-HTTP were not run.
+
 Installing was tested with real Nginx 1.31.11 and real Apache 2.4.66 on macOS, run as an ordinary user on high ports, with the commands named in `helper.json`. It was **not** tested on Linux, as root, on port 443, or with the built-in `systemctl` commands.
 
 Automatic renewal was tested on the same local server with the real tools and a 30-second check: two certificates past their renewal point were renewed without anyone starting a job, one of them waited in `ISSUED` for a window three days away, a new certificate was left alone, and a cancelled renewal was not started again. The window arithmetic is checked with the same cases on the server and in the helper. It was **not** tested over days of real time, on a real server's five-minute timer, or with the helper refusing an install that the server offered outside a window (the two would have to disagree about the time).
@@ -806,7 +876,8 @@ Not tested:
 | Revoking the old certificate at a private authority after a renewal | The old certificate runs until it ends. |
 | Route 53 through an assumed role in another AWS account, AWS SSO profiles, Azure certificate credentials, Azure and Google workload identity federation | The runner uses a credentials file or the machine's own identity only. |
 | Azure China, and clouds other than Azure public and Azure Government | Not supported. |
-| HTTP validation, account binding (EAB) for commercial certificate authorities, ML-DSA certificates from a private certificate authority | Only DNS validation with an ACME certificate authority that needs no account binding. ML-DSA profiles fail with a clear reason. |
+| HTTP validation through the helper on the web server, TLS-ALPN validation | With HTTP validation the runner itself must write into the web root or answer on port 80, or the web server must be set to answer by itself (Step 12-HTTP). The helper takes no part in the proof. |
+| ML-DSA certificates from a private certificate authority | ML-DSA profiles fail with a clear reason. |
 | Renewal timing from the certificate authority (ARI) | `use_ari` in the grant is read but not used. Renewals are timed by the lifetime fraction only. |
 | Starting the first certificate of a binding by itself | A binding with nothing installed and nothing adopted needs its first renewal started by hand. |
 | A warning when the next window is after the certificate's end date | The schedule shows both dates; nobody is told. |
