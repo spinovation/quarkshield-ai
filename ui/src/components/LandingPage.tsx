@@ -1181,7 +1181,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
       <header className="qs-header">
         <div className="qs-wrap qs-header-inner">
           <a className="qs-logo" href="/" aria-label="Quarkshield home">
-            <img src="/quarkshield-logo-full.png" alt="Quarkshield — From cryptographic blindspots to a quantum-safe roadmap" style={{ width: '248px', height: 'auto', maxWidth: '100%', objectFit: 'contain', display: 'block' }} />
+            <img src="/quarkshield-logo-full.png" alt="Quarkshield — From cryptographic blindspots to a quantum-safe roadmap" width="906" height="163" />
           </a>
 
           <nav className="qs-nav" aria-label="Main" ref={navRef}>
@@ -2385,7 +2385,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
         <div className="qs-wrap qs-footer-inner">
           <div className="qs-footer-brand">
             <a className="qs-logo" href="/" aria-label="Quarkshield home">
-              <img src="/quarkshield-logo-full.png" alt="Quarkshield — From cryptographic blindspots to a quantum-safe roadmap" style={{ width: '236px', height: 'auto', maxWidth: '100%', objectFit: 'contain', display: 'block' }} />
+              <img src="/quarkshield-logo-full.png" alt="Quarkshield — From cryptographic blindspots to a quantum-safe roadmap" width="906" height="163" />
             </a>
             <p>Post-quantum cryptography discovery and migration planning.</p>
             <a className="qs-footer-tsm" href="https://www.tradewindai.com" target="_blank" rel="noopener">
