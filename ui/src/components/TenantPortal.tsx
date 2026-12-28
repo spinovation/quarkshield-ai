@@ -80,6 +80,7 @@ import CertificatesHub from './CertificatesHub';
 import SupportAccessCard from './SupportAccessCard';
 import { SupportAccessRequired } from './SupportAccessGate';
 import ComplianceProjects from './ComplianceProjects';
+import { HoverNote } from './HoverNote';
 
 // Threat & Risk Graph pulls in React Flow; load it only when the tab is opened.
 const ThreatRiskGraph = React.lazy(() => import('./ThreatRiskGraph/ThreatRiskGraph'));
@@ -4352,9 +4353,9 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                   {isMac ? 'macOS (arm64)' : isWin ? 'Windows (x64)' : m.os}
                                 </span>
                                 {(m.cryptoModules || []).map((c, i) => (
-                                  <div key={i} title={cmvpChipTitle(c)} style={{ fontSize: '0.66rem', color: '#475569', marginTop: '0.25rem', cursor: 'help', maxWidth: '22rem' }}>
+                                  <HoverNote key={i} block note={cmvpChipTitle(c)} style={{ fontSize: '0.66rem', color: '#475569', marginTop: '0.25rem', maxWidth: '22rem' }}>
                                     {cmvpChipLabel(c)}
-                                  </div>
+                                  </HoverNote>
                                 ))}
                               </td>
                               <td style={{ padding: '0.85rem 0.5rem', color: 'var(--text-secondary, #475569)' }}>
@@ -5473,24 +5474,24 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                   )}
                                   {a.cmvp && (
                                     <div style={{ marginTop: '0.3rem' }}>
-                                      <span title={cmvpChipTitle(a.cmvp)} style={{
+                                      <HoverNote note={cmvpChipTitle(a.cmvp)} style={{
                                         fontSize: '0.66rem', fontWeight: 700, whiteSpace: 'nowrap',
                                         color: CMVP_CHIP[a.cmvp.status].color, background: CMVP_CHIP[a.cmvp.status].bg,
                                         padding: '0.1rem 0.4rem', borderRadius: '3px',
                                       }}>
                                         {cmvpChipLabel(a.cmvp)}
-                                      </span>
+                                      </HoverNote>
                                     </div>
                                   )}
                                   {a.cmvp && a.complianceVerdict && VERDICT_CHIP[a.complianceVerdict] && (
                                     <div style={{ marginTop: '0.3rem' }}>
-                                      <span title={verdictChipTitle(a)} style={{
+                                      <HoverNote note={verdictChipTitle(a)} style={{
                                         fontSize: '0.66rem', fontWeight: 700, whiteSpace: 'nowrap',
                                         color: VERDICT_CHIP[a.complianceVerdict].color, background: VERDICT_CHIP[a.complianceVerdict].bg,
                                         padding: '0.1rem 0.4rem', borderRadius: '3px',
                                       }}>
                                         {VERDICT_CHIP[a.complianceVerdict].label}
-                                      </span>
+                                      </HoverNote>
                                     </div>
                                   )}
                                 </td>

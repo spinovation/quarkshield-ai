@@ -302,7 +302,11 @@ test('gate: any missing or failing fact keeps the module unverified', () => {
     ['crypto policy DEFAULT', { hostModeFacts: [FIPS_ON[0], { name: 'linux.crypto_policy.current', value: 'DEFAULT' }] }, 'off'],
     ['crypto policy not reported', { hostModeFacts: [FIPS_ON[0]] }, 'not-determined'],
     ['fips provider not active', { modeFacts: providers('default') }, 'off'],
-    ['default provider active beside fips', { modeFacts: providers('default,fips') }, 'not-determined'],
+    ['legacy provider active beside fips', { modeFacts: providers('base,default,fips,legacy') }, 'not-determined'],
+    ['third-party provider active beside fips', { modeFacts: providers('base,fips,pkcs11') }, 'not-determined'],
+    ['default provider alone, kernel flag on', { modeFacts: providers('base,default') }, 'off'],
+    ['FIPS policy with the NO-ENFORCE-EMS subpolicy', { hostModeFacts: [FIPS_ON[0], { name: 'linux.crypto_policy.current', value: 'FIPS:NO-ENFORCE-EMS' }] }, 'not-determined'],
+    ['a policy that only starts with the letters FIPS', { hostModeFacts: [FIPS_ON[0], { name: 'linux.crypto_policy.current', value: 'FIPSISH' }] }, 'off'],
     ['providers not reported', { modeFacts: undefined }, 'not-determined'],
     ['odd flag value', { hostModeFacts: [{ name: 'linux.kernel.fips_enabled', value: '1 ' + 'x' }, FIPS_ON[1]] }, 'off'],
   ];
@@ -313,6 +317,49 @@ test('gate: any missing or failing fact keeps the module unverified', () => {
     assert.equal(r.fipsMode.state, state, label);
     assert.equal(r.candidate?.certId, '5573', `${label}: the candidate is still shown`);
   }
+});
+
+test('gate: RHEL 9 in FIPS mode lists the default provider beside fips, and that is confirmed', () => {
+  // What a real RHEL 9.8 host in FIPS mode reports: Red Hat's openssl.cnf always activates
+  // `default`; with the kernel flag on, the library adds fips and base and restricts fetches
+  // to fips=yes.
+  const r = resolveHostModule(rhel({ modeFacts: providers('base,default,fips') }, env('rhel', '9.8')));
+  assert.equal(r.fipsMode.state, 'confirmed');
+  assert.equal(r.status, 'active');
+  assert.deepEqual(r.certIds, ['5573']);
+  assert.match(r.fipsMode.evidence, /fips_enabled = 1/);
+  assert.match(r.fipsMode.evidence, /state\/current = FIPS/);
+  assert.match(r.fipsMode.evidence, /default provider is listed too/);
+  assert.match(r.fipsMode.evidence, /list -providers = base,default,fips/);
+  // A stricter FIPS subpolicy is still FIPS.
+  const ospp = resolveHostModule(rhel({ modeFacts: providers('base,default,fips'), hostModeFacts: [FIPS_ON[0], { name: 'linux.crypto_policy.current', value: 'FIPS:OSPP' }] }));
+  assert.equal(ospp.fipsMode.state, 'confirmed');
+});
+
+test('gate: the default provider beside fips is never accepted without the kernel flag and FIPS policy', () => {
+  const p = providers('base,default,fips');
+  const cases: [string, any[] | undefined, 'off' | 'not-determined'][] = [
+    ['kernel flag 0', [{ name: 'linux.kernel.fips_enabled', value: '0' }, FIPS_ON[1]], 'off'],
+    ['kernel flag not reported', [FIPS_ON[1]], 'not-determined'],
+    ['policy DEFAULT', [FIPS_ON[0], { name: 'linux.crypto_policy.current', value: 'DEFAULT' }], 'off'],
+    ['no host facts', undefined, 'not-determined'],
+  ];
+  for (const [label, hostModeFacts, state] of cases) {
+    const r = resolveHostModule(rhel({ modeFacts: p, hostModeFacts }, env('rhel', '9.8')));
+    assert.equal(r.fipsMode.state, state, label);
+    assert.deepEqual(r.certIds, [], label);
+  }
+});
+
+test('gate: default beside fips is accepted for Red Hat only; other vendors stay undetermined', () => {
+  const p = providers('base,default,fips');
+  const ol = resolveHostModule({ ...openssl('3.0.7', { present: 'yes', name: 'Oracle Linux 9 OpenSSL FIPS Provider', version: '3.0.7-b27cdeb3ba51be46' }, env('ol', '9.4')), hostModeFacts: FIPS_ON, modeFacts: p });
+  assert.equal(ol.candidate?.certId, '5294');
+  assert.equal(ol.fipsMode.state, 'not-determined');
+  assert.match(ol.fipsMode.evidence, /has not been verified/);
+  const ub = resolveHostModule({ ...openssl('3.0.2', { present: 'yes', name: 'Ubuntu 22.04 OpenSSL Cryptographic Module', version: '3.0.5-0ubuntu0.1+Fips2.1' }, env('ubuntu', '22.04')), hostModeFacts: [FIPS_ON[0]], modeFacts: p });
+  assert.equal(ub.fipsMode.state, 'not-determined');
+  assert.deepEqual(ub.certIds, []);
 });
 
 test('gate: FIPS mode on does not promote a match that is not exact', () => {
