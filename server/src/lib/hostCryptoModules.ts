@@ -228,8 +228,11 @@ const FAMILIES: Record<string, { label: string; vendor?: string; noMatch: string
 //                      Linux 2023 #5438/#5021: the system must be in FIPS mode (verified with
 //                      `fips-mode-setup --check`, which reads the kernel flag and the applied
 //                      crypto policy) and `openssl list -providers` must show the fips provider
-//                      active. For Oracle and Amazon the two files behind `--check` are taken
-//                      from Red Hat's script, not their own documentation.
+//                      active. The SPs do not ask for the default provider to be absent, and on
+//                      RHEL 9 it never is (see opensslProviders). For Oracle and Amazon the two
+//                      files behind `--check` are taken from Red Hat's script, not their own
+//                      documentation, and `default` beside `fips` is not accepted for them:
+//                      whether their builds carry Red Hat's restriction was not verified.
 //  ubuntu-system-fips  Ubuntu 22.04 #4794 / 24.04 #5115 SP §11.1: /proc/sys/crypto/fips_enabled
 //                      must be 1 and the fips provider must be listed active.
 //  windows-default     Windows #5410 SP §2.4 / §11: approved mode is the module's normal
@@ -247,16 +250,38 @@ export interface FipsModeResult { state: FipsModeState; evidence: string }
 const fact = (facts: ModeFact[] | undefined, name: string): ModeFact | undefined => (facts || []).find(f => f.name === name);
 const cite = (f: ModeFact): string => `${f.source || f.name} = ${f.value}`;
 
-/** Providers the default OpenSSL context has active. The SPs say that when any other
- *  provider is invoked the validated module is not the one in use, so only `fips` (and
- *  `base`, which has no algorithms) may be active. */
-const opensslProviders = (d: HostModuleDetail): FipsModeResult => {
+/** Providers the default OpenSSL context has active.
+ *
+ *  The SPs say that when any other provider is invoked the validated module is not the one in
+ *  use. `base` has no algorithms, so it never counts against the module.
+ *
+ *  `default` is different per vendor. On Red Hat Enterprise Linux 9 it is ALWAYS listed, in
+ *  FIPS mode too: the stock /etc/pki/tls/openssl.cnf activates it, and Red Hat's OpenSSL build,
+ *  when /proc/sys/crypto/fips_enabled is 1, loads `fips` and `base` on top and sets the default
+ *  property query to `fips=yes` (EVP_default_properties_enable_fips), so an ordinary fetch is
+ *  answered by the FIPS provider only. Sources: RHEL openssl patch "FIPS: Force fips provider
+ *  on" (centos-stream/rpms/openssl, 0032-Force-fips.patch), RHEL 9.0 release notes BZ#2010291,
+ *  Red Hat QE output in RHEL-105009. The property query itself is not readable from the host
+ *  with agent 2.3.4; it is inferred from the kernel flag, which is what the library keys on.
+ *  So `tolerateDefault` is passed only for RHEL, and only matters once the kernel flag is 1
+ *  (allOf reports a failing kernel flag first). Any provider other than base/default/fips
+ *  (legacy, a PKCS#11 or third-party provider) still leaves the mode undetermined: what such a
+ *  provider answers to is its own choice. */
+const opensslProviders = (d: HostModuleDetail, tolerateDefault = false): FipsModeResult => {
   const f = fact(d.modeFacts, 'openssl.default_providers');
   if (!f) return { state: 'not-determined', evidence: 'The providers active in the default OpenSSL configuration were not reported.' };
   const active = f.value.split(',').map(x => x.trim()).filter(Boolean);
   if (!active.includes('fips')) return { state: 'off', evidence: `The FIPS provider is not active in the default OpenSSL configuration (${cite(f)}).` };
-  const others = active.filter(x => x !== 'fips' && x !== 'base');
-  if (others.length) return { state: 'not-determined', evidence: `The FIPS provider is active, but so is ${others.join(', ')}, so an application may be served by a module that is not validated (${cite(f)}).` };
+  const others = active.filter(x => x !== 'fips' && x !== 'base' && !(tolerateDefault && x === 'default'));
+  if (others.length) {
+    const why = others.length === 1 && others[0] === 'default'
+      ? 'Whether this vendor\'s OpenSSL keeps the default provider from serving applications in FIPS mode has not been verified'
+      : 'A provider other than the FIPS provider may serve an application';
+    return { state: 'not-determined', evidence: `The FIPS provider is active, but so is ${others.join(', ')}. ${why}, so the module in use may not be the validated one (${cite(f)}).` };
+  }
+  if (active.includes('default')) {
+    return { state: 'confirmed', evidence: `FIPS provider active in the default OpenSSL configuration; the default provider is listed too, as it always is on Red Hat Enterprise Linux 9, where OpenSSL with the kernel FIPS flag on selects only FIPS provider algorithms unless an application asks for another provider (${cite(f)})` };
+  }
   return { state: 'confirmed', evidence: `FIPS provider active in the default OpenSSL configuration (${cite(f)})` };
 };
 
@@ -277,10 +302,14 @@ export const MODE_RULES: Record<ModeRuleId, (d: HostModuleDetail) => FipsModeRes
     const p = fact(d.hostModeFacts, 'linux.crypto_policy.current');
     const policy: FipsModeResult = !p
       ? { state: 'not-determined', evidence: 'The applied system crypto policy (/etc/crypto-policies/state/current) was not reported.' }
-      : /^FIPS/.test(p.value)
-        ? { state: 'confirmed', evidence: `system crypto policy FIPS (${cite(p)})` }
-        : { state: 'off', evidence: `The applied system crypto policy is not FIPS (${cite(p)}).` };
-    return allOf(kernelFlag(d), policy, opensslProviders(d));
+      : !/^FIPS(:|$)/.test(p.value)
+        ? { state: 'off', evidence: `The applied system crypto policy is not FIPS (${cite(p)}).` }
+        // Red Hat's own text for this subpolicy: "Doing so violates FIPS requirements".
+        : /(^|:)NO-ENFORCE-EMS(:|$)/.test(p.value)
+          ? { state: 'not-determined', evidence: `The system crypto policy is FIPS with the NO-ENFORCE-EMS subpolicy, which Red Hat states does not meet FIPS requirements (${cite(p)}).` }
+          : { state: 'confirmed', evidence: `system crypto policy FIPS (${cite(p)})` };
+    // Only Red Hat's build is documented to restrict the default provider in FIPS mode.
+    return allOf(kernelFlag(d), policy, opensslProviders(d, d.environment?.id === 'rhel'));
   },
   'ubuntu-system-fips': d => allOf(kernelFlag(d), opensslProviders(d)),
   'windows-default': () => ({ state: 'confirmed', evidence: 'Per the Security Policy, approved mode is the normal operation of this module on its validated build; there is no setting to check.' }),
