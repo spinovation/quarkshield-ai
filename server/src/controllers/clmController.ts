@@ -4,7 +4,7 @@ import { canAccessTenant, isSuperRole } from '../middleware/auth';
 import { getEffectiveTenant } from './fleetController';
 import { auditSupportEvent } from '../lib/supportAccess';
 import { ClmError, parseSigned, verifyApproverKey } from '../lib/clmAuthority';
-import { appendClmEvent, exportClmEvents } from '../lib/clmEvents';
+import { appendClmEvent, exportClmEvents, recentClmEvents } from '../lib/clmEvents';
 
 /**
  * Certificate lifecycle automation: approver keys and the audit log.
@@ -167,5 +167,19 @@ export const exportClmAudit = async (req: Request, res: Response) => {
   } catch (err) {
     console.error('Error exporting CLM audit log:', err);
     res.status(500).json({ error: 'Could not export the audit log.' });
+  }
+};
+
+// GET /api/clm/activity — the latest events, newest first, for the console's activity list.
+// Any tenant user who may read certificate automation may read this; the full hash-chained
+// log stays behind the export, which needs an administrator or auditor.
+export const listClmActivity = async (req: Request, res: Response) => {
+  try {
+    const tenant = tenantOf(req, res);
+    if (!tenant) return;
+    res.json({ tenant, events: await recentClmEvents(tenant, Number(req.query.limit) || 100) });
+  } catch (err) {
+    console.error('Error listing CLM activity:', err);
+    res.status(500).json({ error: 'Could not load the activity.' });
   }
 };

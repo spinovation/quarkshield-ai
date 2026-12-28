@@ -5,7 +5,7 @@
  * A certificate is reported once per stage (warning, critical, expired) and per channel,
  * so a tenant hears about it up to three times, each time because it got worse. The
  * stages are the dashboard's own (certInventory.expiryStatus), so an alert and the
- * Certificates tab never disagree.
+ * Certificate Inventory never disagree.
  */
 import crypto from 'crypto';
 import { InventoryCert } from './certInventory';
@@ -131,13 +131,13 @@ export function buildEmail(tenant: string, items: AlertItem[], consoleUrl: strin
     html.push('</ul>');
   }
   if (more > 0) {
-    text.push(`And ${more} more. The Certificates tab lists all of them.`, '');
-    html.push(`<p>And ${more} more. The Certificates tab lists all of them.</p>`);
+    text.push(`And ${more} more. The Certificate Inventory lists all of them.`, '');
+    html.push(`<p>And ${more} more. The Certificate Inventory lists all of them.</p>`);
   }
   const footer = 'Each certificate is reported once per stage: expiring soon, expiring very soon, and expired. ' +
-    'Change or turn off these alerts in the Certificates tab.';
-  text.push(`Open the Certificates tab: ${consoleUrl}`, '', footer);
-  html.push(`<p><a href="${esc(consoleUrl)}">Open the Certificates tab</a></p><p style="color:#666;font-size:12px">${footer}</p>`);
+    'Change or turn off these alerts in the Certificate Inventory.';
+  text.push(`Open the Certificate Inventory: ${consoleUrl}`, '', footer);
+  html.push(`<p><a href="${esc(consoleUrl)}">Open the Certificate Inventory</a></p><p style="color:#666;font-size:12px">${footer}</p>`);
   return { subject, text: text.join('\n'), html: html.join('\n') };
 }
 

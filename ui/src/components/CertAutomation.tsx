@@ -43,7 +43,7 @@ interface Data { license: License; bindings: Binding[]; jobs: Job[]; devices: De
 
 type Section = 'certs' | 'jobs' | 'devices' | 'keys';
 
-const GREEN = '#4ade80', AMBER = '#fbbf24', ORANGE = '#fb923c', RED = '#f87171', CYAN = '#67e8f9', GREY = '#94a3b8';
+const GREEN = '#15803d', AMBER = '#b45309', ORANGE = '#c2410c', RED = '#b91c1c', CYAN = '#0369a1', GREY = '#64748b';
 
 const RENEWAL: Record<RenewalStatus, { label: string; color: string }> = {
   scheduled: { label: 'Scheduled', color: GREEN }, due: { label: 'Due now', color: AMBER },
@@ -62,11 +62,11 @@ const LICENSE: Record<LicenseState, { label: string; color: string }> = {
   revoked: { label: 'License withdrawn', color: RED }, none: { label: 'Not licensed', color: GREY },
 };
 
-const card = (bg = 'rgba(0,0,0,0.22)'): React.CSSProperties => ({ background: bg, border: '1px solid rgba(255,255,255,0.1)', borderRadius: 10, padding: '0.9rem 1rem' });
-const button: React.CSSProperties = { background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 6, color: '#e2e8f0', padding: '0.45rem 0.8rem', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, font: 'inherit' };
-const primary: React.CSSProperties = { ...button, background: 'rgba(56,189,248,0.18)', borderColor: 'rgba(56,189,248,0.5)', color: '#e0f2fe' };
-const danger: React.CSSProperties = { ...button, background: 'rgba(239,68,68,0.14)', borderColor: 'rgba(239,68,68,0.45)', color: '#fecaca' };
-const field: React.CSSProperties = { width: '100%', boxSizing: 'border-box', background: '#0b1120', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 6, color: '#e2e8f0', padding: '0.5rem 0.65rem', fontSize: '0.82rem', font: 'inherit' };
+const card = (bg = '#ffffff'): React.CSSProperties => ({ background: bg, border: '1px solid #e2e8f0', borderRadius: 10, padding: '0.9rem 1rem' });
+const button: React.CSSProperties = { background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: 6, color: '#0f172a', padding: '0.45rem 0.8rem', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, font: 'inherit' };
+const primary: React.CSSProperties = { ...button, background: '#0284c7', borderColor: '#0284c7', color: '#ffffff' };
+const danger: React.CSSProperties = { ...button, background: '#fef2f2', borderColor: '#fca5a5', color: '#b91c1c' };
+const field: React.CSSProperties = { width: '100%', boxSizing: 'border-box', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 6, color: '#0f172a', padding: '0.5rem 0.65rem', fontSize: '0.82rem', font: 'inherit' };
 const mono: React.CSSProperties = { fontFamily: 'monospace', fontSize: '0.74rem', overflowWrap: 'anywhere' };
 const muted: React.CSSProperties = { color: GREY };
 
@@ -126,12 +126,12 @@ const readJsonFile = (file: File | undefined, into: (text: string) => void) => {
   r.readAsText(file);
 };
 
-export const CertAutomation: React.FC<{ tenant: string; canManage: boolean }> = ({ tenant, canManage }) => {
+export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; initialSection?: Section; initialOpen?: string }> = ({ tenant, canManage, initialSection = 'certs', initialOpen }) => {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [section, setSection] = useState<Section>('certs');
-  const [open, setOpen] = useState<string | null>(null);
+  const [section, setSection] = useState<Section>(initialSection);
+  const [open, setOpen] = useState<string | null>(initialOpen || null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [form, setForm] = useState<null | 'binding' | 'grant' | 'code' | 'key'>(null);
@@ -230,7 +230,7 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean }> = 
 
   if (loading && !data) return <div role="status" style={{ color: GREY, padding: '1.5rem', textAlign: 'center' }}><RefreshCw size={16} className="spin" style={{ verticalAlign: '-3px', marginRight: 8 }} />Loading certificate automation…</div>;
   if (error && !data) return (
-    <div role="alert" style={{ ...card('rgba(239,68,68,0.08)'), color: '#fca5a5', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+    <div role="alert" style={{ ...card('#fef2f2'), color: '#b91c1c', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
       {error}<button style={button} onClick={() => load()}><RefreshCw size={13} /> Try again</button>
     </div>
   );
@@ -248,40 +248,24 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean }> = 
   const header = (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.8rem' }}>
       <div>
-        <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.05rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+        <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
           <RotateCw size={18} color={CYAN} /> Certificate automation <Chip {...lic} />
         </h3>
         <div style={{ ...muted, fontSize: '0.78rem' }}>
-          {license.state === 'none' ? 'Renews and installs certificates on your web servers, under rules your own approver signs.' : (
-            <>
-              {license.plan ? `${license.plan.charAt(0).toUpperCase()}${license.plan.slice(1)} license` : 'License'}
-              {license.usage && ` · ${license.usage.bindings} of ${plural(license.maxBindings, 'certificate')} · ${license.usage.devices} of ${plural(license.maxDevices, 'device')}`}
-              {license.expiresAt && ` · ${active ? 'ends' : 'ended'} ${day(license.expiresAt)}`}
-            </>
-          )}
+          {license.plan ? `${license.plan.charAt(0).toUpperCase()}${license.plan.slice(1)} license` : 'License'}
+          {license.usage && ` · ${license.usage.bindings} of ${plural(license.maxBindings, 'certificate')} · ${license.usage.devices} of ${plural(license.maxDevices, 'device')}`}
+          {license.expiresAt && ` · ${new Date(license.expiresAt).getTime() > Date.now() ? 'ends' : 'ended'} ${day(license.expiresAt)}`}
         </div>
       </div>
-      {license.state !== 'none' && (
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button style={button} onClick={() => load()} disabled={loading}><RefreshCw size={13} className={loading ? 'spin' : undefined} /> Refresh</button>
-          <button style={button} onClick={exportAudit} disabled={busy}><Download size={13} /> Export audit log</button>
-        </div>
-      )}
+      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <button style={button} onClick={() => load()} disabled={loading}><RefreshCw size={13} className={loading ? 'spin' : undefined} /> Refresh</button>
+        <button style={button} onClick={exportAudit} disabled={busy}><Download size={13} /> Export audit log</button>
+      </div>
     </div>
   );
 
-  if (license.state === 'none') return (
-    <div style={{ marginTop: '0.5rem', color: '#cbd5e1', fontSize: '0.85rem', lineHeight: 1.55 }}>
-      {header}
-      <div style={card()}>
-        <p style={{ margin: '0 0 0.5rem' }}>{license.message}</p>
-        <p style={{ margin: 0, ...muted }}>
-          Certificate automation is licensed separately from the scanner. The Certificates tab still lists every certificate found and when it ends.
-          To try automation, ask your QuarkShield contact for a pilot license.
-        </p>
-      </div>
-    </div>
-  );
+  // The console shows this screen only to a tenant with a license on record.
+  if (license.state === 'none') return null;
 
   const sections: [Section, string, number][] = [
     ['certs', 'Managed certificates', bindings.length], ['jobs', 'Renewals', jobs.length],
@@ -289,14 +273,14 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean }> = 
   ];
 
   return (
-    <div style={{ marginTop: '0.5rem', color: '#cbd5e1', fontSize: '0.85rem', lineHeight: 1.55 }}>
+    <div style={{ marginTop: '0.5rem', color: '#334155', fontSize: '0.85rem', lineHeight: 1.55 }}>
       {header}
 
-      {!active && <div role="status" style={{ ...card('rgba(251,146,60,0.08)'), color: '#fed7aa', marginBottom: '0.8rem' }}>{license.message} You can still read everything here, pause a certificate, cancel a renewal, revoke a device and export the audit log. Nothing new can be added or started.</div>}
+      {!active && <div role="status" style={{ ...card('#fff7ed'), color: '#9a3412', marginBottom: '0.8rem' }}>{license.message} You can still read everything here, pause a certificate, cancel a renewal, revoke a device and export the audit log. Nothing new can be added or started.</div>}
       {!canManage && <div style={{ ...card(), ...muted, marginBottom: '0.8rem' }}>Only a tenant administrator can change certificate automation. You can read everything here.</div>}
-      {error && <div role="alert" style={{ ...card('rgba(239,68,68,0.08)'), color: '#fca5a5', marginBottom: '0.8rem' }}>Could not refresh: {error}</div>}
+      {error && <div role="alert" style={{ ...card('#fef2f2'), color: '#b91c1c', marginBottom: '0.8rem' }}>Could not refresh: {error}</div>}
       {notice && (
-        <div ref={noticeRef} role={notice.ok ? 'status' : 'alert'} style={{ ...card(notice.ok ? 'rgba(74,222,128,0.08)' : 'rgba(239,68,68,0.08)'), color: notice.ok ? '#bbf7d0' : '#fca5a5', marginBottom: '0.8rem', display: 'flex', justifyContent: 'space-between', gap: '0.75rem', alignItems: 'flex-start' }}>
+        <div ref={noticeRef} role={notice.ok ? 'status' : 'alert'} style={{ ...card(notice.ok ? '#f0fdf4' : '#fef2f2'), color: notice.ok ? '#166534' : '#b91c1c', marginBottom: '0.8rem', display: 'flex', justifyContent: 'space-between', gap: '0.75rem', alignItems: 'flex-start' }}>
           <span>{notice.text}</span>
           <button type="button" aria-label="Dismiss" onClick={() => setNotice(null)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0 }}><X size={14} /></button>
         </div>
@@ -305,7 +289,7 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean }> = 
       <div role="tablist" aria-label="Certificate automation" style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
         {sections.map(([id, label, count]) => (
           <button key={id} role="tab" aria-selected={section === id} onClick={() => { setSection(id); setForm(null); setOpen(null); }}
-            style={{ ...button, background: section === id ? 'rgba(56,189,248,0.14)' : 'transparent', borderColor: section === id ? '#38bdf8' : 'rgba(255,255,255,0.1)', color: section === id ? '#38bdf8' : GREY }}>
+            style={{ ...button, background: section === id ? 'rgba(2,132,199,0.1)' : 'transparent', borderColor: section === id ? '#0284c7' : '#e2e8f0', color: section === id ? '#0284c7' : GREY }}>
             {label} <span style={{ fontWeight: 800 }}>{count}</span>
           </button>
         ))}
@@ -328,7 +312,7 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean }> = 
                 () => call('POST', '/bindings', { deviceId: bindingDevice, label: bindingLabel.trim() }),
                 r => { setForGrant({ label: r.binding.label, json: JSON.stringify(r.forGrant, null, 2) }); setForm(null); setBindingLabel(''); });
             }}>
-              <div style={{ fontWeight: 700, color: '#e2e8f0', marginBottom: '0.5rem' }}>Add a certificate to automation</div>
+              <div style={{ fontWeight: 700, color: '#0f172a', marginBottom: '0.5rem' }}>Add a certificate to automation</div>
               {helpers.length === 0 ? (
                 <div style={muted}>Enroll a helper device first. A helper is the web server that holds the certificate. Open the Devices section to create an enrollment code.</div>
               ) : (
@@ -354,7 +338,7 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean }> = 
               const grant = parseSigned();
               if (grant) act('The grant was accepted. Each device picks it up the next time it fetches its grants.', () => call('POST', '/grants', { grant }), () => { setForm(null); setSignedText(''); });
             }}>
-              <div style={{ fontWeight: 700, color: '#e2e8f0' }}>Upload a signed grant</div>
+              <div style={{ fontWeight: 700, color: '#0f172a' }}>Upload a signed grant</div>
               <div style={{ ...muted, marginBottom: '0.5rem' }}>The approver writes this file with <span style={mono}>quarkshield-approver sign-grant</span>. The console checks the signature and stores it. It cannot change it.</div>
               <input type="file" accept=".json,application/json" aria-label="Signed grant file" onChange={e => readJsonFile(e.target.files?.[0], setSignedText)} style={{ marginBottom: '0.5rem', color: GREY }} />
               <textarea required rows={5} value={signedText} onChange={e => setSignedText(e.target.value)} aria-label="Signed grant" placeholder="Or paste the contents of grant.signed.json" style={{ ...field, ...mono }} />
@@ -363,16 +347,16 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean }> = 
           )}
 
           {forGrant && (
-            <div style={{ ...card('rgba(56,189,248,0.07)'), marginBottom: '0.8rem' }}>
+            <div style={{ ...card('#f0f9ff'), marginBottom: '0.8rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                <span style={{ fontWeight: 700, color: '#e2e8f0' }}>Send this to your approver for "{forGrant.label}"</span>
+                <span style={{ fontWeight: 700, color: '#0f172a' }}>Send this to your approver for "{forGrant.label}"</span>
                 <span style={{ display: 'inline-flex', gap: 6 }}>
                   <Copyable text={forGrant.json} label="Copy the details for the approver" />
                   <button type="button" style={{ ...button, padding: '0.25rem 0.55rem', fontSize: '0.74rem' }} onClick={() => setForGrant(null)}>Close</button>
                 </span>
               </div>
               <div style={muted}>The approver puts these three values in the grant, signs it, and gives you the signed file to upload here. They stay available under the certificate below.</div>
-              <pre style={{ ...mono, margin: '0.5rem 0 0', color: '#e2e8f0', whiteSpace: 'pre-wrap' }}>{forGrant.json}</pre>
+              <pre style={{ ...mono, margin: '0.5rem 0 0', color: '#0f172a', whiteSpace: 'pre-wrap' }}>{forGrant.json}</pre>
             </div>
           )}
 
@@ -393,7 +377,7 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean }> = 
                   style={{ width: '100%', background: 'none', border: 'none', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer', padding: '0.6rem 0.8rem', display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap' }}>
                   {isOpen ? <ChevronDown size={14} color="#64748b" /> : <ChevronRight size={14} color="#64748b" />}
                   <span style={{ flex: '1 1 220px', minWidth: 0 }}>
-                    <span style={{ fontWeight: 700, color: '#e2e8f0', overflowWrap: 'anywhere' }}>{b.label}</span>
+                    <span style={{ fontWeight: 700, color: '#0f172a', overflowWrap: 'anywhere' }}>{b.label}</span>
                     <span style={{ display: 'block', fontSize: '0.74rem', ...muted, overflowWrap: 'anywhere' }}>
                       {b.grant?.names.length ? b.grant.names.slice(0, 3).join(', ') + (b.grant.names.length > 3 ? ` and ${b.grant.names.length - 3} more` : '') : 'No names yet'} · on {b.host}
                     </span>
@@ -401,7 +385,7 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean }> = 
                   <span style={{ flex: '1 1 200px', minWidth: 0, fontSize: '0.78rem' }}>
                     {r?.installed ? (
                       <>
-                        <span style={{ color: left! < 0 ? RED : '#e2e8f0', fontWeight: 700 }}>{left! < 0 ? `Expired ${day(r.installed.notAfter)}` : `Ends ${day(r.installed.notAfter)}`}</span>
+                        <span style={{ color: left! < 0 ? RED : '#0f172a', fontWeight: 700 }}>{left! < 0 ? `Expired ${day(r.installed.notAfter)}` : `Ends ${day(r.installed.notAfter)}`}</span>
                         <span style={{ display: 'block', ...muted }}>{r.dueAt ? `Renewal ${new Date(r.dueAt).getTime() <= Date.now() ? 'was due' : 'due'} ${day(r.dueAt)}` : 'No renewal date'}</span>
                       </>
                     ) : <span style={muted}>No installed certificate reported</span>}
@@ -412,8 +396,8 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean }> = 
                   </span>
                 </button>
                 {isOpen && (
-                  <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', padding: '0.7rem 0.9rem 0.8rem', fontSize: '0.78rem' }}>
-                    <div style={{ color: '#e2e8f0', marginBottom: '0.5rem' }}>
+                  <div style={{ borderTop: '1px solid #e2e8f0', padding: '0.7rem 0.9rem 0.8rem', fontSize: '0.78rem' }}>
+                    <div style={{ color: '#0f172a', marginBottom: '0.5rem' }}>
                       {!b.grant ? 'Waiting for a signed grant. Send the details below to your approver, then upload the signed file.' : r ? sentence(r.reason) : 'The renewal status could not be worked out.'}
                       {r?.status === 'held' && r.heldUntil && ` The next automatic try is after ${when(r.heldUntil)}.`}
                     </div>
@@ -435,7 +419,7 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean }> = 
                       ].filter(Boolean) as [string, React.ReactNode][]).map(([k, v]) => (
                         <React.Fragment key={k}>
                           <dt style={muted}>{k}</dt>
-                          <dd style={{ margin: 0, color: '#e2e8f0', overflowWrap: 'anywhere' }}>{v}</dd>
+                          <dd style={{ margin: 0, color: '#0f172a', overflowWrap: 'anywhere' }}>{v}</dd>
                         </React.Fragment>
                       ))}
                     </dl>
@@ -480,7 +464,7 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean }> = 
             return (
               <div key={j.id} style={{ ...card(), marginBottom: '0.45rem', borderLeft: `3px solid ${s.color}`, display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap', padding: '0.6rem 0.8rem' }}>
                 <span style={{ flex: '1 1 220px', minWidth: 0 }}>
-                  <span style={{ fontWeight: 700, color: '#e2e8f0', overflowWrap: 'anywhere' }}>{b?.label || j.bindingId}</span>
+                  <span style={{ fontWeight: 700, color: '#0f172a', overflowWrap: 'anywhere' }}>{b?.label || j.bindingId}</span>
                   <span style={{ display: 'block', fontSize: '0.74rem', ...muted }}>
                     {j.trigger === 'expiry' || j.trigger === 'ari' ? 'Started automatically' : `Started by ${j.createdBy}`} · {when(j.createdAt)}
                   </span>
@@ -491,7 +475,7 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean }> = 
                     : j.state === 'NEEDS_ATTENTION' ? 'The helper could not finish or undo the switch. Check the web server, then cancel this renewal to close it.'
                     : j.state === 'CLOSED' && j.certificate ? `New certificate installed. It ends ${day(j.certificate.notAfter)}.`
                     : j.inProgress ? 'In progress.' : j.closedAt ? `Ended ${when(j.closedAt)}.` : ''}
-                  {j.errorMessage && <span style={{ display: 'block', color: j.inProgress && j.state !== 'NEEDS_ATTENTION' ? AMBER : '#fca5a5' }}>{sentence(j.errorMessage)}</span>}
+                  {j.errorMessage && <span style={{ display: 'block', color: j.inProgress && j.state !== 'NEEDS_ATTENTION' ? AMBER : '#b91c1c' }}>{sentence(j.errorMessage)}</span>}
                   <span style={{ display: 'block', ...mono, ...muted }}>{j.id}</span>
                 </span>
                 <span style={{ flex: '0 0 auto', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -534,15 +518,15 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean }> = 
             </form>
           )}
           {code && (
-            <div style={{ ...card('rgba(56,189,248,0.07)'), marginBottom: '0.8rem' }}>
+            <div style={{ ...card('#f0f9ff'), marginBottom: '0.8rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                <span style={{ fontWeight: 700, color: '#e2e8f0' }}>Enrollment code for {code.role} "{code.host}"</span>
+                <span style={{ fontWeight: 700, color: '#0f172a' }}>Enrollment code for {code.role} "{code.host}"</span>
                 <span style={{ display: 'inline-flex', gap: 6 }}>
                   <Copyable text={code.code} label="Copy the enrollment code" />
                   <button type="button" style={{ ...button, padding: '0.25rem 0.55rem', fontSize: '0.74rem' }} onClick={() => setCode(null)}>Close</button>
                 </span>
               </div>
-              <div style={{ ...mono, color: '#e2e8f0', margin: '0.4rem 0' }}>{code.code}</div>
+              <div style={{ ...mono, color: '#0f172a', margin: '0.4rem 0' }}>{code.code}</div>
               <div style={muted}>Copy it now: it is shown once. It works once, until {when(code.expiresAt)}, and only together with an enrollment your approver signs for this host and role.</div>
             </div>
           )}
@@ -550,14 +534,14 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean }> = 
             <div key={d.id} style={{ ...card(), marginBottom: '0.45rem', borderLeft: `3px solid ${d.status === 'active' ? GREEN : GREY}`, display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap', padding: '0.6rem 0.8rem' }}>
               <Server size={15} color="#64748b" />
               <span style={{ flex: '1 1 200px', minWidth: 0 }}>
-                <span style={{ fontWeight: 700, color: '#e2e8f0', overflowWrap: 'anywhere' }}>{d.host}</span>
+                <span style={{ fontWeight: 700, color: '#0f172a', overflowWrap: 'anywhere' }}>{d.host}</span>
                 <span style={{ display: 'block', fontSize: '0.74rem', ...muted }}>
                   {d.role === 'helper' ? 'Helper' : 'Runner'} · {d.status === 'active' ? `last seen ${ago(d.lastSeenAt)}` : `revoked ${day(d.revokedAt)}${d.revokedBy ? ` by ${d.revokedBy}` : ''}`}
                   {d.role === 'helper' && ` · ${plural(bindings.filter(b => b.deviceId === d.id).length, 'certificate')}`}
                 </span>
               </span>
               <span style={{ flex: '2 1 240px', minWidth: 0, fontSize: '0.74rem', ...muted }}>
-                Key thumbprint <span style={{ ...mono, display: 'block', color: '#cbd5e1' }}>{d.keySha256}</span>
+                Key thumbprint <span style={{ ...mono, display: 'block', color: '#334155' }}>{d.keySha256}</span>
               </span>
               <span style={{ flex: '0 0 auto', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <Chip label={d.status === 'active' ? 'Active' : 'Revoked'} color={d.status === 'active' ? GREEN : GREY} />
@@ -584,7 +568,7 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean }> = 
               const statement = parseSigned();
               if (statement) act('The approver key is registered.', () => call('POST', '/approver-keys', { statement }), () => { setForm(null); setSignedText(''); });
             }}>
-              <div style={{ fontWeight: 700, color: '#e2e8f0' }}>Register an approver key</div>
+              <div style={{ fontWeight: 700, color: '#0f172a' }}>Register an approver key</div>
               <div style={{ ...muted, marginBottom: '0.5rem' }}>The approver writes this statement with <span style={mono}>quarkshield-approver register --tenant {tenant}</span>. It holds the public key only, and must be less than 7 days old.</div>
               <input type="file" accept=".json,application/json" aria-label="Approver key statement file" onChange={e => readJsonFile(e.target.files?.[0], setSignedText)} style={{ marginBottom: '0.5rem', color: GREY }} />
               <textarea required rows={5} value={signedText} onChange={e => setSignedText(e.target.value)} aria-label="Approver key statement" placeholder="Or paste the statement" style={{ ...field, ...mono }} />
@@ -595,13 +579,13 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean }> = 
             <div key={k.keyId} style={{ ...card(), marginBottom: '0.45rem', borderLeft: `3px solid ${k.status === 'active' ? GREEN : GREY}`, display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap', padding: '0.6rem 0.8rem' }}>
               <KeyRound size={15} color="#64748b" />
               <span style={{ flex: '1 1 200px', minWidth: 0 }}>
-                <span style={{ fontWeight: 700, color: '#e2e8f0', overflowWrap: 'anywhere' }}>{k.label || 'Approver key'}</span>
+                <span style={{ fontWeight: 700, color: '#0f172a', overflowWrap: 'anywhere' }}>{k.label || 'Approver key'}</span>
                 <span style={{ display: 'block', fontSize: '0.74rem', ...muted }}>
                   Registered {day(k.createdAt)} by {k.registeredBy}{k.status === 'revoked' ? ` · revoked ${day(k.revokedAt)}${k.revokedBy ? ` by ${k.revokedBy}` : ''}` : ''}
                 </span>
               </span>
               <span style={{ flex: '2 1 240px', minWidth: 0, fontSize: '0.74rem', ...muted }}>
-                Key ID <span style={{ ...mono, display: 'block', color: '#cbd5e1' }}>{k.keyId}</span>
+                Key ID <span style={{ ...mono, display: 'block', color: '#334155' }}>{k.keyId}</span>
               </span>
               <span style={{ flex: '0 0 auto', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <Chip label={k.status === 'active' ? 'Active' : 'Revoked'} color={k.status === 'active' ? GREEN : GREY} />

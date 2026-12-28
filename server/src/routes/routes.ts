@@ -12,7 +12,7 @@ import { exportExecutiveReport, getReportStakeholders, saveReportStakeholders, s
 import { getSigningInventory } from '../controllers/signingController';
 import { getCertInventory } from '../controllers/certInventoryController';
 import { getCertAlertSettings, saveCertAlertSettings, testCertAlert } from '../controllers/certAlertController';
-import { listApproverKeys, registerApproverKey, revokeApproverKey, exportClmAudit } from '../controllers/clmController';
+import { listApproverKeys, registerApproverKey, revokeApproverKey, exportClmAudit, listClmActivity } from '../controllers/clmController';
 import { requireClmDevice, listClmDevices, createEnrollCode, enrollClmDevice, revokeClmDevice, getClmDeviceSelf } from '../controllers/clmDeviceController';
 import { listClmJobs, createClmJob, cancelClmJob, leaseClmJob, reportClmJobResult, reportClmInstalled, getClmRenewalChecks, reportClmRenewalInfo } from '../controllers/clmJobController';
 import { getOwnClmLicense, listClmLicenses, putClmLicense, changeClmLicenseStatus } from '../controllers/clmLicenseController';
@@ -215,6 +215,7 @@ router.get('/clm/approver-keys', ...clmKept, listApproverKeys);
 router.post('/clm/approver-keys', ...clm, requireTenantAdmin, registerApproverKey);
 router.delete('/clm/approver-keys/:keyId', ...clmKept, requireTenantAdmin, revokeApproverKey);
 router.get('/clm/audit/export', ...clmKept, exportClmAudit);
+router.get('/clm/activity', ...clmKept, listClmActivity);
 router.get('/clm/devices', ...clmKept, listClmDevices);
 router.post('/clm/enroll-codes', ...clm, requireTenantAdmin, createEnrollCode);
 router.post('/clm/devices/:id/revoke', ...clmKept, requireTenantAdmin, revokeClmDevice);
