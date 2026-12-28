@@ -113,7 +113,19 @@ curl -sS https://quarkshield.ai/api/clm/license -H "Authorization: Bearer $TOKEN
 
 This answers for every signed-in user of the customer, also when there is no license. It returns the state, plan, limits, end date and current use.
 
-In the console the customer opens **Cryptographic BOM (CBOM)** and then the **Cert Automation** tab. Without a license the tab says so and shows nothing else. With one it shows the license, its limits and its use, and four sections: Managed certificates, Renewals, Devices and Approver keys.
+In the console a customer with a license on record sees a **Certificates** tab in the left menu. A customer who has never had a license does not see the tab at all. A customer whose license has ended, or was suspended or withdrawn, still sees it and can read everything, but cannot add or start anything.
+
+The tab has three pages:
+
+| Page | What it shows |
+|---|---|
+| **Overview** | Counts (certificates under automation, ending within 7, 30 and 90 days, renewals due or running, devices), a **Needs attention** list, the next 90 days of renewals against maintenance windows, renewals in progress by step, the key types of the certificates the scanner found in use, and the devices with their last contact. Until an approver key, a helper, a runner, a certificate and a grant all exist, it opens with a **Getting started** list. |
+| **Automation** | The license, its limits and its use, and four sections: Managed certificates, Renewals, Devices and Approver keys. |
+| **Activity** | The latest 100 events, newest first. The complete log with its hashes is still the audit export on the Automation page. |
+
+**Needs attention** lists a renewal that failed, was rolled back, is waiting to retry or needs someone; a certificate that has expired or ends within 7 days; a certificate with no grant, or a grant that has run out or runs out within 30 days; automatic renewal on hold; a maintenance window that opens after the certificate ends; a device with no contact for a day; no runner enrolled; and certificates the scanner found that end within 30 days and are not under automation.
+
+The list of every certificate the scanner found is part of the base product. It is under **Cryptographic BOM (CBOM)**, on the **Certificate Inventory** tab, for every customer.
 
 ---
 
@@ -154,7 +166,7 @@ Treat the token as a password. It stops working when the session ends.
 
 Each step says who does it and what a correct result looks like.
 
-The tenant administrator's steps can be done in the console instead of with `curl`, on the **Cert Automation** tab:
+The tenant administrator's steps can be done in the console instead of with `curl`, on the **Automation** page of the **Certificates** tab:
 
 | Step | In the console |
 |---|---|
@@ -875,6 +887,8 @@ Installing was tested with real Nginx 1.31.11 and real Apache 2.4.66 on macOS, r
 Automatic renewal was tested on the same local server with the real tools and a 30-second check: two certificates past their renewal point were renewed without anyone starting a job, one of them waited in `ISSUED` for a window three days away, a new certificate was left alone, and a cancelled renewal was not started again. The window arithmetic is checked with the same cases on the server and in the helper. It was **not** tested over days of real time, on a real server's five-minute timer, or with the helper refusing an install that the server offered outside a window (the two would have to disagree about the time).
 
 The customer's Cert Automation tab was clicked through in a browser on the same local server, with the test data left by the runs above: the four sections, pause and resume, an enrollment code, Renew now and Cancel, the refusal of a file that is not a signed grant, the read-only view of a user who is not an administrator, a suspended license and a tenant with no license. Registering an approver key, adding a certificate and uploading a valid grant were **not** clicked through in the browser; the same server calls are covered by the runs above.
+
+The Certificates tab was checked in a browser on a local server with a throwaway database and the test data of the earlier runs: the Overview, Automation and Activity pages for a licensed customer, a link from the Overview to one certificate, the notice for a suspended license, an old link to the former Cert Automation tab, and a customer with no license, who gets no tab and is sent to Fleet Overview by a link to it. The Getting started list, a renewal in progress, the key types panel with certificates in it and the layout on a phone were **not** seen: the test data has none of the first three, and the console's left menu does not fold away at phone width.
 
 Not tested:
 

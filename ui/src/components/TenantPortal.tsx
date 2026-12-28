@@ -66,8 +66,7 @@ import {
   CreditCard,
   MapPin,
   ArrowUpCircle,
-  FileBadge,
-  RotateCw
+  FileBadge
 } from 'lucide-react';
 import { TenantUserManagement } from './TenantUserManagement';
 import { EnterprisePkiVaults } from './EnterprisePkiVaults';
@@ -77,7 +76,7 @@ import SbomInventory from './SbomInventory';
 import SigningKeysInventory from './SigningKeysInventory';
 import PkiHierarchyView from './PkiHierarchyView';
 import CertificateInventory from './CertificateInventory';
-import CertAutomation from './CertAutomation';
+import CertificatesHub from './CertificatesHub';
 import SupportAccessCard from './SupportAccessCard';
 import { SupportAccessRequired } from './SupportAccessGate';
 import ComplianceProjects from './ComplianceProjects';
@@ -781,12 +780,12 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
   // Support mirror without the tenant's support-access grant: the server returns
   // aggregates only (no machines / assets / tokens).
   const [supportLocked, setSupportLocked] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'cbom' | 'assets' | 'sbom' | 'integrations' | 'repositories' | 'git' | 'pki' | 'proxy' | 'copilot' | 'compliance' | 'threat' | 'planner' | 'license' | 'deployment' | 'users' | 'settings' | 'profile'>(() => {
+  const [activeTab, setActiveTab] = useState<'overview' | 'cbom' | 'assets' | 'sbom' | 'integrations' | 'repositories' | 'git' | 'pki' | 'proxy' | 'copilot' | 'compliance' | 'threat' | 'certificates' | 'planner' | 'license' | 'deployment' | 'users' | 'settings' | 'profile'>(() => {
     try {
       const p = new URLSearchParams(window.location.search);
       const t = p.get('tab');
-      if (t === 'sbom' || t === 'cbom') return 'cbom';
-      if (t && ['overview', 'git', 'pki', 'proxy', 'copilot', 'settings'].includes(t)) {
+      if (t === 'sbom' || t === 'cbom') return p.get('subtab') === 'automation' ? 'certificates' : 'cbom';
+      if (t && ['overview', 'git', 'pki', 'proxy', 'copilot', 'settings', 'certificates'].includes(t)) {
         return t as any;
       }
     } catch (e) {}
@@ -997,12 +996,12 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
   });
 
   // 2. CBOM Inventory State
-  const [cbomSubTab, setCbomSubTab] = useState<'assets' | 'cyclonedx' | 'json' | 'drift' | 'sbom' | 'signing' | 'certs' | 'automation' | 'pki'>(() => {
+  const [cbomSubTab, setCbomSubTab] = useState<'assets' | 'cyclonedx' | 'json' | 'drift' | 'sbom' | 'signing' | 'certs' | 'pki'>(() => {
     try {
       const p = new URLSearchParams(window.location.search);
       const s = p.get('subtab');
       if (s === 'sbom' || p.get('tab') === 'sbom') return 'sbom';
-      if (s && ['assets', 'cyclonedx', 'json', 'drift', 'signing', 'certs', 'automation', 'pki'].includes(s)) return s as any;
+      if (s && ['assets', 'cyclonedx', 'json', 'drift', 'signing', 'certs', 'pki'].includes(s)) return s as any;
     } catch (e) {}
     return 'assets';
   });
@@ -1713,6 +1712,25 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
       .then(ent => setHasRiskAssurance(!!ent?.riskAssurance))
       .catch(() => setHasRiskAssurance(false));
   }, [isAuthenticated, isSupportMirror]);
+
+  // Certificate automation (CLM) is licensed separately: the Certificates tab is shown only
+  // to a tenant with a CLM license on record. null = not known yet (the tab stays hidden).
+  const [clmLicenseState, setClmLicenseState] = useState<string | null>(null);
+  const clmTenant = client?.name || cleanSlug;
+  useEffect(() => {
+    if ((!isAuthenticated && !isSupportMirror) || !clmTenant) return;
+    let stale = false;
+    fetch(`/api/clm/license?tenant=${encodeURIComponent(clmTenant)}`, { credentials: 'include' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(l => { if (!stale) setClmLicenseState(typeof l?.state === 'string' ? l.state : 'none'); })
+      .catch(() => { if (!stale) setClmLicenseState('none'); });
+    return () => { stale = true; };
+  }, [isAuthenticated, isSupportMirror, clmTenant]);
+  const hasClm = !!clmLicenseState && clmLicenseState !== 'none';
+  // A saved or linked 'certificates' tab must not leave an unlicensed tenant on a blank pane.
+  useEffect(() => {
+    if (clmLicenseState !== null && !hasClm && activeTab === 'certificates') setActiveTab('overview');
+  }, [clmLicenseState, hasClm, activeTab]);
 
   // If the Risk Assurance add-on is off (or gets disabled), the Threat & Risk Graph tab
   // disappears from the nav; make sure a persisted/deep-linked 'threat' tab doesn't leave
@@ -3312,6 +3330,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
             { id: 'cbom', label: 'Cryptographic BOM (CBOM)', icon: FileCode },
             { id: 'compliance', label: 'Compliance (OSCAL)', icon: ShieldCheck },
             ...(hasRiskAssurance ? [{ id: 'threat', label: 'Threat & Risk Graph', icon: Radar }] : []),
+            ...(hasClm ? [{ id: 'certificates', label: 'Certificates', icon: FileBadge }] : []),
             { id: 'integrations_gw', label: 'Integrations & Gateways', icon: Network },
             { id: 'copilot', label: 'PQC Copilot', icon: Sparkles, badge: 'AI' },
             { id: 'settings', label: 'Settings', icon: Settings }
@@ -4742,26 +4761,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                             transition: 'all 0.15s ease'
                           }}
                         >
-                          <FileBadge size={13} /> Certificates
-                        </button>
-                        <button
-                          onClick={() => setCbomSubTab('automation')}
-                          style={{
-                            padding: '0.4rem 0.8rem',
-                            borderRadius: '4px',
-                            border: 'none',
-                            fontSize: '0.78rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.4rem',
-                            background: cbomSubTab === 'automation' ? 'rgba(2, 132, 199, 0.16)' : 'transparent',
-                            color: cbomSubTab === 'automation' ? '#0284c7' : 'var(--text-muted, #475569)',
-                            transition: 'all 0.15s ease'
-                          }}
-                        >
-                          <RotateCw size={13} /> Cert Automation
+                          <FileBadge size={13} /> Certificate Inventory
                         </button>
                         <button
                           onClick={() => setCbomSubTab('pki')}
@@ -5857,14 +5857,6 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                     <CertificateInventory tenant={client?.name || cleanSlug} />
                   </div>
                 )}
-                {cbomSubTab === 'automation' && (
-                  <div style={{ marginTop: '0.5rem' }}>
-                    <CertAutomation
-                      tenant={client?.name || cleanSlug}
-                      canManage={!isSupportMirror && /admin|owner/i.test(currentUserRole || '')}
-                    />
-                  </div>
-                )}
                 {cbomSubTab === 'pki' && (
                   <div style={{ marginTop: '0.5rem' }}>
                     <PkiHierarchyView tenant={client?.name || cleanSlug} />
@@ -5926,6 +5918,15 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
             )}
 
             {/* Threat & Risk Graph (Risk Assurance plan) — tenant is pinned server-side */}
+            {/* Certificates (CLM) — only with a CLM license on record */}
+            {activeTab === 'certificates' && hasClm && (
+              <CertificatesHub
+                tenant={clmTenant}
+                canManage={!isSupportMirror && /admin|owner/i.test(currentUserRole || '')}
+                onInventory={() => { setCbomSubTab('certs'); setActiveTab('cbom'); }}
+              />
+            )}
+
             {activeTab === 'threat' && hasRiskAssurance && (
               <React.Suspense fallback={<div style={{ padding: '1rem', color: 'var(--text-muted)' }}>Loading Threat &amp; Risk Graph…</div>}>
                 <ThreatRiskGraph />

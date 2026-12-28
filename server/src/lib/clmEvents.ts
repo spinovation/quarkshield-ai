@@ -92,3 +92,33 @@ export const exportClmEvents = async (tenant: string, now = new Date()): Promise
     head_hash: events.length ? events[events.length - 1].hash : GENESIS_HASH, events,
   };
 };
+
+/** Details of an event that the console's activity list may show. Everything else stays in the export. */
+const ACTIVITY_DETAILS = ['binding_id', 'device_id', 'label', 'host', 'role', 'key_id', 'error_code', 'trigger', 'state', 'plan', 'grant_version'] as const;
+
+export interface ClmActivityItem { seq: number; eventType: string; jobId: string | null; actor: string; createdAt: string; details: Record<string, string | number> }
+
+/** Picks the short, displayable details out of an event body. Pure, so it can be tested without a database. */
+export const activityDetails = (body: string): Record<string, string | number> => {
+  let parsed: unknown;
+  try { parsed = JSON.parse(body); } catch { return {}; }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+  const out: Record<string, string | number> = {};
+  for (const k of ACTIVITY_DETAILS) {
+    const v = (parsed as Record<string, unknown>)[k];
+    if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+    else if (typeof v === 'string' && v) out[k] = v.length > 200 ? `${v.slice(0, 200)}…` : v;
+  }
+  return out;
+};
+
+/** The tenant's latest events, newest first, for the console. Not a substitute for the export: no hashes, short details. */
+export const recentClmEvents = async (tenant: string, limit = 100): Promise<ClmActivityItem[]> => {
+  const n = Math.max(1, Math.min(200, Math.floor(limit) || 100));
+  const r = await pool.query(
+    `SELECT seq, event_type, job_id, actor, body, created_at FROM clm_job_events WHERE tenant_name = $1 ORDER BY seq DESC LIMIT $2`, [tenant, n]);
+  return r.rows.map(row => ({
+    seq: Number(row.seq), eventType: row.event_type, jobId: row.job_id || null, actor: row.actor,
+    createdAt: new Date(row.created_at).toISOString(), details: activityDetails(row.body),
+  }));
+};

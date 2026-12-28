@@ -17,7 +17,7 @@ import {
   canonical, parseCanonical, parseSigned, parsePublicKey, verifyGrant, verifyEnrollment, verifyApproverKey,
   checkGrantTime, checkGrantDevice, checkGrantSuccession, parseJob, checkJob, nameCovers, ClmError, Grant, Signed,
 } from '../src/lib/clmAuthority';
-import { verifyChain, eventHash, GENESIS_HASH, ClmAuditExport } from '../src/lib/clmEvents';
+import { verifyChain, eventHash, GENESIS_HASH, ClmAuditExport, activityDetails } from '../src/lib/clmEvents';
 import { verifyRequest, requestKeyId } from '../src/lib/clmDeviceAuth';
 import { JOB_STEPS, stepRole } from '../src/lib/clmAuthority';
 import { licenseState, parseLicenseInput, LicenseInputError, PLAN_DEFAULTS, NO_LICENSE, MAX_BINDINGS_CEILING } from '../src/lib/clmLicense';
@@ -708,4 +708,19 @@ test('scheduler: starts a renewal when one is due, and the install step waits fo
   verifyChain(await exportClmEvents(T));
   assert.ok(types.some(e => e.event_type === 'JOB_SCHEDULED' && e.actor === 'system' && e.body.includes('"trigger":"expiry"')));
   await wipe();
+});
+
+test('activity: only short, named details of an event reach the console', () => {
+  const body = JSON.stringify({
+    binding_id: 'bnd_web_1a2b3c', label: 'Web shop', grant_version: 3, error_code: 'dns_timeout',
+    csr_pem: '-----BEGIN CERTIFICATE REQUEST-----', certificate_pem: 'x', nested: { label: 'no' }, state: '',
+    host: 'h'.repeat(400),
+  });
+  const d = activityDetails(body);
+  assert.deepEqual(Object.keys(d).sort(), ['binding_id', 'error_code', 'grant_version', 'host', 'label']);
+  assert.equal(d.grant_version, 3);
+  assert.equal(String(d.host).length, 201);
+  assert.deepEqual(activityDetails('not json'), {});
+  assert.deepEqual(activityDetails('[1,2]'), {});
+  assert.deepEqual(activityDetails('null'), {});
 });
