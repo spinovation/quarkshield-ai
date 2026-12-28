@@ -1499,7 +1499,7 @@ ACTIVATION INSTRUCTIONS (DESKTOP APPLICATION):
 ENTERPRISE SILENT DEPLOYMENT (GPO / Intune / MDM / CLI):
 Windows: quarkshield-scanner-windows-amd64.exe --token "${licenseKey}"
 macOS:   ./quarkshield-scanner --token "${licenseKey}"
-Linux:   curl -sSL https://quarkshield.ai/api/scan/agent/install.sh | sudo bash
+Linux:   curl -fsSL https://quarkshield.ai/api/scan/agent/install.sh | sudo bash
 
 OFFICIAL PORTAL & DOWNLOADS:
 https://quarkshield.ai
@@ -1758,7 +1758,7 @@ Option B — Silent Enterprise CLI / MDM Deployment:
   ./quarkshield-scanner --token "${targetLicense}"
 
 • Linux Workstations & Servers (1-Click Auto-Deploy):
-  curl -sSL https://quarkshield.ai/api/scan/agent/install.sh | sudo bash
+  curl -fsSL https://quarkshield.ai/api/scan/agent/install.sh | sudo bash
 
 Scan results stream automatically to your central dashboard in real time.
 

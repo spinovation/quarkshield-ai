@@ -244,13 +244,19 @@ func probeHandler(probe func(string) ([]AuditResult, error)) http.HandlerFunc {
 		remediation := ""
 		explainer := ""
 
+		// The verdict is about the session key: an endpoint is secure only when its
+		// key exchange is post-quantum. A post-quantum certificate on a classical
+		// key exchange still leaves recorded traffic open to later decryption.
+		sawKeyExchange, probeFindings, vulnerableFindings := false, 0, 0
 		for _, f := range findings {
 			if f.Type == "network_probe" {
-				if !f.IsVulnerable {
-					isPQSecure = true
-					threatLevel = "SECURE"
+				probeFindings++
+				if f.IsVulnerable {
+					vulnerableFindings++
 				}
 				if strings.Contains(f.Name, "Key Exchange") {
+					sawKeyExchange = true
+					isPQSecure = !f.IsVulnerable
 					suiteStr = f.Algorithm
 					keySizeStr = fmt.Sprintf("%d-bit", f.KeySize)
 					detailedAudit = f.Description
@@ -258,6 +264,14 @@ func probeHandler(probe func(string) ([]AuditResult, error)) http.HandlerFunc {
 					explainer = f.Explainer
 				}
 			}
+		}
+
+		// No key exchange finding at all: secure only if nothing probed is vulnerable.
+		if !sawKeyExchange {
+			isPQSecure = probeFindings > 0 && vulnerableFindings == 0
+		}
+		if isPQSecure {
+			threatLevel = "SECURE"
 		}
 
 		if suiteStr == "" && len(findings) > 0 {

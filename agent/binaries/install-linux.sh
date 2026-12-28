@@ -101,13 +101,23 @@ else
   chmod +x "$INSTALL_DIR/quarkshield-scanner"
 fi
 
-# Install Desktop Entry if GUI environment exists
-if [ -n "$XDG_CURRENT_DESKTOP" ] || [ -d "$HOME/.local/share/applications" ]; then
+# Install Desktop Entry if GUI environment exists. Under sudo the launcher belongs
+# to the person who ran the installer, not to root, and is written as that user so
+# nothing in their home directory ends up owned by root.
+DESKTOP_HOME="$HOME"
+AS_USER=""
+if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ] && command -v sudo >/dev/null 2>&1; then
+  USER_HOME="$(getent passwd "$SUDO_USER" | cut -d: -f6)"
+  if [ -n "$USER_HOME" ] && [ -d "$USER_HOME" ]; then
+    DESKTOP_HOME="$USER_HOME"
+    AS_USER="sudo -u $SUDO_USER"
+  fi
+fi
+if [ -n "$XDG_CURRENT_DESKTOP" ] || [ -d "$DESKTOP_HOME/.local/share/applications" ]; then
   # Own variable: APP_DIR is the binary's install directory and is written into
   # the systemd unit (ReadWritePaths) further down.
-  DESKTOP_DIR="$HOME/.local/share/applications"
-  mkdir -p "$DESKTOP_DIR"
-  cat << 'EOF' > "$DESKTOP_DIR/quarkshield.desktop"
+  DESKTOP_DIR="$DESKTOP_HOME/.local/share/applications"
+  if $AS_USER mkdir -p "$DESKTOP_DIR" && $AS_USER tee "$DESKTOP_DIR/quarkshield.desktop" >/dev/null << 'EOF'
 [Desktop Entry]
 Type=Application
 Name=QuarkShield Post-Quantum Guard
@@ -117,8 +127,10 @@ Icon=security-high
 Terminal=false
 Categories=Security;System;
 EOF
-  chmod +x "$DESKTOP_DIR/quarkshield.desktop" 2>/dev/null || true
-  echo "✓ Desktop application launcher registered."
+  then
+    $AS_USER chmod +x "$DESKTOP_DIR/quarkshield.desktop" 2>/dev/null || true
+    echo "✓ Desktop application launcher registered."
+  fi
 fi
 
 # ---------------------------------------------------------------------------
@@ -205,7 +217,9 @@ EOF
     fi
   fi
 
-  if [ "$HAS_ENV_TOKEN" -eq 1 ] || [ "$HAS_ENROLLMENT" -eq 1 ]; then
+  # A token the server just rejected must not start the service: it would run
+  # with a credential that cannot upload anything. An earlier enrollment still counts.
+  if { [ "$HAS_ENV_TOKEN" -eq 1 ] && [ "$ENROLL_FAILED" -eq 0 ]; } || [ "$HAS_ENROLLMENT" -eq 1 ]; then
     # restart (not "enable --now") so a re-install applies the new token and binary.
     $SUDO systemctl enable quarkshield.service >/dev/null 2>&1 || true
     $SUDO systemctl restart quarkshield.service || true
@@ -222,6 +236,7 @@ EOF
     # Also stops a service left restart-looping by an earlier install.
     $SUDO systemctl disable --now quarkshield.service >/dev/null 2>&1 || true
     DAEMON_STATE="no-token"
+    if [ "$ENROLL_FAILED" -eq 1 ]; then DAEMON_STATE="not-enrolled"; fi
   fi
 else
   echo "ℹ️  systemd not available or not root — skipping persistent-daemon install."
@@ -234,6 +249,9 @@ if [ "$ENROLL_FAILED" -eq 1 ] || [ "$DAEMON_STATE" = "failed" ]; then
   echo "⚠️ QuarkShield was installed, but setup did NOT complete."
   if [ "$ENROLL_FAILED" -eq 1 ]; then
     echo "   • This host was not enrolled. Check the token and network access."
+    if [ "$DAEMON_STATE" = "not-enrolled" ]; then
+      echo "   • The background service was not started."
+    fi
   fi
   if [ "$DAEMON_STATE" = "failed" ]; then
     echo "   • The background service is not running."

@@ -43,13 +43,13 @@ const CVE_ADVISORY_CATALOG: Record<string, {
     affectedRange: '<9.0.0',
     vulnerabilities: [
       {
-        cveId: 'CVE-2022-23529',
-        title: 'Insecure Key Retrieval Remote Code Execution',
-        cvssScore: 9.8,
-        severity: 'critical',
+        cveId: 'CVE-2022-23540',
+        title: 'Insecure Default Algorithm in jwt.verify() (Signature Validation Bypass)',
+        cvssScore: 7.6,
+        severity: 'high',
         fixedVersion: '^9.0.2',
         remediationCmd: 'npm install jsonwebtoken@^9.0.2',
-        description: 'jsonwebtoken library allows remote code execution when verifying untrusted tokens with malicious secret key objects.'
+        description: 'jsonwebtoken before 9.0.0 can accept tokens signed with an unintended algorithm when jwt.verify() is called without an algorithms list.'
       }
     ]
   },
@@ -634,16 +634,16 @@ export const ENTERPRISE_TENANT_SBOM_TEMPLATE = [
     license: 'MIT',
     has_vulnerabilities: true,
     vuln_count: 1,
-    max_severity: 'critical',
+    max_severity: 'high',
     vulnerabilities: [
       {
-        cveId: 'CVE-2022-23529',
-        title: 'Insecure Key Retrieval Remote Code Execution',
-        cvssScore: 9.8,
-        severity: 'critical',
+        cveId: 'CVE-2022-23540',
+        title: 'Insecure Default Algorithm in jwt.verify() (Signature Validation Bypass)',
+        cvssScore: 7.6,
+        severity: 'high',
         fixedVersion: '^9.0.2',
         remediationCmd: 'npm install jsonwebtoken@^9.0.2',
-        description: 'jsonwebtoken library allows remote code execution when verifying untrusted tokens with malicious secret key objects.'
+        description: 'jsonwebtoken before 9.0.0 can accept tokens signed with an unintended algorithm when jwt.verify() is called without an algorithms list.'
       }
     ]
   },
