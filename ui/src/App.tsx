@@ -850,6 +850,21 @@ export default function App() {
   const totalDiscoveredAssets = summaryTenants.reduce((sum, t) => sum + t.assetCount, 0);
   const totalVulnerableAssets = summaryTenants.reduce((sum, t) => sum + t.vulnerableCount, 0);
 
+  // Composition of the fleet-wide asset total by discovery source, so the card is honest about
+  // what it counts (endpoints + repos + connector/proxy) rather than implying endpoint "secrets".
+  const SOURCE_LABELS: Record<string, string> = {
+    endpoint: 'endpoints', git_repo: 'git repos', pqc_proxy: 'proxy',
+    pki_connector: 'connector keys', connector: 'connector keys', pki: 'connector keys',
+  };
+  const assetSourceTotals = summaryTenants.reduce((acc, t) => {
+    for (const [s, n] of Object.entries(t.assetSources || {})) acc[s] = (acc[s] || 0) + (Number(n) || 0);
+    return acc;
+  }, {} as Record<string, number>);
+  const assetComposition = Object.entries(assetSourceTotals)
+    .sort((a, b) => b[1] - a[1])
+    .map(([s, n]) => `${n.toLocaleString()} ${SOURCE_LABELS[s] || s.replace(/_/g, ' ')}`)
+    .join(' · ');
+
   // Filter Machines Table by Search (hostname, IP, group, tenant, or license)
   const filteredMachines = machines.filter(m => {
     const q = searchQuery.toLowerCase().trim();
@@ -1920,12 +1935,15 @@ docker run --rm -v /etc/ssl:/etc/ssl:ro -v /etc/ssh:/etc/ssh:ro \\
 
               <div className="glass-panel" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--text-muted)', fontSize: '0.82rem', fontWeight: 600 }}>
-                  <span>DISCOVERED CRYPTO SECRETS</span>
+                  <span>DISCOVERED CRYPTOGRAPHIC ASSETS</span>
                   <Lock size={18} color="var(--accent-cyan)" />
                 </div>
-                <div style={{ fontSize: '2rem', fontWeight: 800, color: '#0f172a' }}>{totalDiscoveredAssets}</div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                  Keys, X.509 certs, JKS, and tunnel configs
+                <div style={{ fontSize: '2rem', fontWeight: 800, color: '#0f172a' }}>{totalDiscoveredAssets.toLocaleString()}</div>
+                <div
+                  style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', cursor: 'help' }}
+                  title={'Every cryptographic asset discovered across all tenants \u2014 endpoint keys & certs, git-repository secrets and connector/proxy-synced material. Public-CA trust-store certs are de-duplicated. This fleet roll-up is a true superset of each tenant\u2019s own portal count.'}
+                >
+                  {assetComposition || 'Endpoints, repositories & connector-synced keys/certs'}
                 </div>
               </div>
 

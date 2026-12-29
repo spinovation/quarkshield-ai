@@ -9,8 +9,12 @@ export interface TenantAggregate {
   tenantName: string;
   machineCount: number;
   onlineCount: number;
-  assetCount: number;
+  assetCount: number;          // true total across the central `assets` table (all sources)
   vulnerableCount: number;
+  /** Composition of assetCount by discovery source (endpoint / git_repo / connector / proxy …). */
+  assetSources?: Record<string, number>;
+  /** Per-endpoint roll-up only (post trust-store collapse); subset of assetCount. */
+  endpointAssetCount?: number;
   avgRiskScore: number;
   lastSeen: string | null;
   agentVersions: Record<string, number>;
