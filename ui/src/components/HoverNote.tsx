@@ -9,6 +9,9 @@ import { createPortal } from 'react-dom';
  * pointer leaves and returns, and it never shows on a touch screen or for keyboard users.
  * This shows the explanation at once on hover or keyboard focus. A click or tap keeps it open
  * so the text can be read and copied; Escape or a click elsewhere closes it.
+ *
+ * A small circled "i" after the label tells people there is more to read and gives them
+ * something to click or tap. Pass `mark={false}` to leave it out.
  */
 export const HoverNote: React.FC<{
   note: string;
@@ -16,7 +19,9 @@ export const HoverNote: React.FC<{
   style?: React.CSSProperties;
   /** Render the trigger as a block (own line) instead of inline. */
   block?: boolean;
-}> = ({ note, children, style, block }) => {
+  /** Show the circled "i" after the label. Default true. */
+  mark?: boolean;
+}> = ({ note, children, style, block, mark = true }) => {
   const id = useId();
   const trigger = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -83,6 +88,21 @@ export const HoverNote: React.FC<{
         style={{ display: block ? 'block' : 'inline-block', cursor: 'pointer', ...style }}
       >
         {children}
+        {mark && (
+          <span
+            aria-hidden="true"
+            style={{
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              width: '1.15em', height: '1.15em', marginLeft: '0.4em', verticalAlign: '-0.12em',
+              borderRadius: '50%', border: '1px solid currentColor', boxSizing: 'border-box',
+              fontFamily: 'Georgia, "Times New Roman", serif', fontStyle: 'italic', fontWeight: 700,
+              fontSize: '0.85em', lineHeight: 1, textTransform: 'none',
+              background: open ? 'currentColor' : 'transparent',
+            }}
+          >
+            <span style={{ color: open ? '#ffffff' : 'inherit' }}>i</span>
+          </span>
+        )}
       </span>
       {open && createPortal(
         <div
