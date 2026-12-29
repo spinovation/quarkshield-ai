@@ -4309,8 +4309,8 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                           updating…
                                         </span>
                                       ) : (m.upgradeState === 'pushable' || m.upgradeState === 'manual' || m.upgradeState === 'unsupported') && (
-                                        <span
-                                          title={
+                                        <HoverNote
+                                          note={
                                             m.upgradeState === 'pushable'
                                               ? `Agent v${m.latestVersion} is available`
                                               : m.upgradeState === 'manual'
@@ -4320,7 +4320,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                           style={{ color: m.upgradeState === 'pushable' ? '#059669' : '#475569' }}
                                         >
                                           {m.upgradeState === 'pushable' ? `v${m.latestVersion} available` : m.upgradeState === 'manual' ? `v${m.latestVersion} available — reinstall needed` : `v${m.latestVersion} available — no build`}
-                                        </span>
+                                        </HoverNote>
                                       )}
                                     </div>
                                   </div>
@@ -4377,15 +4377,15 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                               <td style={{ padding: '0.85rem 0.5rem', color: '#0f172a', fontWeight: 600 }}>
                                 {m.assetCount} assets ({m.vulnerableCount} vulnerable)
                                 {(m.dedupedCertCount ?? 0) > 0 && (
-                                  <div
+                                  <HoverNote block
                                     style={{ fontSize: '0.68rem', fontWeight: 500, color: '#475569', marginTop: '0.25rem', lineHeight: 1.35 }}
-                                    title={`The agent reported ${(m.rawAssetCount ?? (m.assetCount + (m.dedupedCertCount || 0))).toLocaleString()} raw artifacts. ${Number(m.dedupedCertCount).toLocaleString()} of them are public CA certificates from OS / app trust stores (ca-bundle, ca-certificates, cacert.pem …). These are public trust anchors — not this tenant's keys and not migratable to PQC by you — so the console de-duplicates them into trust-anchor rows to keep the count meaningful.`}
+                                    note={`The agent reported ${(m.rawAssetCount ?? (m.assetCount + (m.dedupedCertCount || 0))).toLocaleString()} raw artifacts. ${Number(m.dedupedCertCount).toLocaleString()} of them are public CA certificates from OS / app trust stores (ca-bundle, ca-certificates, cacert.pem …). These are public trust anchors — not this tenant's keys and not migratable to PQC by you — so the console de-duplicates them into trust-anchor rows to keep the count meaningful.`}
                                   >
                                     ↳ {Number(m.dedupedCertCount).toLocaleString()} public-CA trust-store certs de-duplicated
                                     {typeof m.rawAssetCount === 'number' && m.rawAssetCount > 0 && (
                                       <span style={{ color: '#475569' }}> · agent raw: {m.rawAssetCount.toLocaleString()}</span>
                                     )}
-                                  </div>
+                                  </HoverNote>
                                 )}
                               </td>
                               <td style={{ padding: '0.85rem 0.5rem' }}>
@@ -5457,19 +5457,19 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                                     <span style={{ color: '#dc2626' }}>{a.complianceViolations.join(', ')}</span>
                                   ) : (
                                     // No recorded violations is NOT a compliance attestation — say only what we know.
-                                    <span title="The scanner recorded no standards violations for this asset. This is not an attestation of compliance; see the FIPS status below.">
+                                    <HoverNote note="The scanner recorded no standards violations for this asset. This is not an attestation of compliance; see the FIPS status below.">
                                       No violations recorded
-                                    </span>
+                                    </HoverNote>
                                   )}
                                   {a.fipsStatus && FIPS_CHIP[a.fipsStatus] && (
                                     <div style={{ marginTop: '0.3rem' }}>
-                                      <span title={fipsChipTitle(a)} style={{
+                                      <HoverNote note={fipsChipTitle(a)} style={{
                                         fontSize: '0.66rem', fontWeight: 700, whiteSpace: 'nowrap',
                                         color: FIPS_CHIP[a.fipsStatus].color, background: FIPS_CHIP[a.fipsStatus].bg,
                                         padding: '0.1rem 0.4rem', borderRadius: '3px',
                                       }}>
                                         {FIPS_CHIP[a.fipsStatus].label}{a.fipsTransitionDate ? ` · until ${a.fipsTransitionDate.slice(0, 4)}` : ''}
-                                      </span>
+                                      </HoverNote>
                                     </div>
                                   )}
                                   {a.cmvp && (
