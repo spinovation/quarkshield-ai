@@ -53,6 +53,10 @@ COPY --from=server-builder /app/server/src/models/schema.sql ./server/dist/model
 
 # Copy compiled frontend UI bundle
 COPY --from=ui-builder /app/ui/dist ./ui/dist
+# The UI build copies ui/public/downloads into dist. Downloads are served only from
+# agent/binaries, so drop that copy: the UI's static handler then has nothing under
+# /downloads to serve, whatever path it is asked for.
+RUN rm -rf ./ui/dist/downloads
 
 # Copy pre-compiled cross-platform scanner agent binaries
 COPY agent/binaries ./agent/binaries
