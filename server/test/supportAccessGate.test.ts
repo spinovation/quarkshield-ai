@@ -113,7 +113,9 @@ const gate = async (req: any) => {
   return { res, nextCalled };
 };
 const hostQueried = () => statements.some(s => /FROM fleet_machines m/.test(s) && !/GROUP BY/.test(s));
-const assetQueried = () => statements.some(s => /FROM assets a/.test(s));
+// A GROUP BY roll-up over `assets` returns only per-tenant COUNTs (an aggregate metric the
+// console already shows) — never asset rows (names/paths). Only a detail SELECT is gated.
+const assetQueried = () => statements.some(s => /FROM assets a/.test(s) && !/GROUP BY/.test(s));
 const leaks = (body: any) => {
   const j = JSON.stringify(body);
   return [SECRET_HOST, SECRET_IP, SECRET_UUID, SECRET_ASSET, 'qs_enroll_SECRET'].filter(x => j.includes(x));
@@ -436,5 +438,10 @@ test('aggregates fold: one row per tenant, case-insensitive, with grant status',
   assert.equal(acme.lastSeen, '2026-11-15T00:00:00.000Z');
   assert.deepEqual(acme.supportAccess, { active: true, expiresAt: '2026-11-16T00:00:00.000Z' });
   assert.deepEqual(out[1].supportAccess, { active: false, expiresAt: null });
-  assert.deepEqual(Object.keys(acme).sort(), ['agentVersions', 'assetCount', 'avgRiskScore', 'lastSeen', 'machineCount', 'onlineCount', 'osCounts', 'seatsByLicense', 'supportAccess', 'tenantName', 'vulnerableCount']);
+  // fold reports the endpoint roll-up (assetCount == endpointAssetCount) and empty sources;
+  // mergeAssetTableCounts() later overlays the true `assets`-table totals.
+  assert.equal(acme.assetCount, 15);
+  assert.equal(acme.endpointAssetCount, 15);
+  assert.deepEqual(acme.assetSources, {});
+  assert.deepEqual(Object.keys(acme).sort(), ['agentVersions', 'assetCount', 'assetSources', 'avgRiskScore', 'endpointAssetCount', 'lastSeen', 'machineCount', 'onlineCount', 'osCounts', 'seatsByLicense', 'supportAccess', 'tenantName', 'vulnerableCount']);
 });
