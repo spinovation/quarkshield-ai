@@ -25,7 +25,7 @@ import { moduleForConsole, hostModulesForConsole } from '../lib/hostCryptoModule
 import { complianceVerdict as computeVerdict } from '../lib/complianceVerdict';
 import { cavpCoverage, cavpValidationsOf } from '../lib/cavpCoverage';
 import { withUpgradeState } from '../lib/agentUpgradeState';
-import { verifyTotp, decryptSecret, consumeRecoveryCode } from '../utils/twofactor';
+import { verifyTotp, decryptSecret, encryptSecret, secretNeedsReseal, consumeRecoveryCode } from '../utils/twofactor';
 
 /**
  * Enforce TOTP 2FA at login when the account has it enabled. Accepts a TOTP code
@@ -41,7 +41,16 @@ const check2fa = async (
     return { ok: false, status: 200, body: { success: false, twoFactorRequired: true, message: 'Enter your authenticator code.' } };
   }
   const secret = row.two_factor_secret ? decryptSecret(row.two_factor_secret) : null;
-  if (secret && verifyTotp(totpCode, secret)) return { ok: true };
+  if (secret && verifyTotp(totpCode, secret)) {
+    // Opportunistic upgrade: a secret still stored in the old at-rest form is written
+    // again in the current one. Failure here must not fail the login.
+    if (secretNeedsReseal(row.two_factor_secret)) {
+      try {
+        await pool.query(`UPDATE ${table} SET two_factor_secret = $1 WHERE id = $2`, [encryptSecret(secret), row.id]);
+      } catch { /* keep the old record; it still opens */ }
+    }
+    return { ok: true };
+  }
   const codes = row.two_factor_recovery_codes ? JSON.parse(row.two_factor_recovery_codes) : [];
   const remaining = consumeRecoveryCode(totpCode, codes);
   if (remaining) {
@@ -627,7 +636,7 @@ export const resetUserPassword = async (req: Request, res: Response) => {
       ? password.trim()
       : ('QS-' + crypto.randomBytes(4).toString('hex').toUpperCase());
 
-    // bcrypt (cost 12); salt column is NULL for bcrypt rows.
+    // PBKDF2-HMAC-SHA-256 (utils/password); the salt column is NULL for these rows.
     const salt: string | null = null;
     const passwordHash = await hashPassword(targetPassword);
 
@@ -769,7 +778,7 @@ export const inviteOperator = async (req: Request, res: Response) => {
     const cleanEmail = email.toLowerCase().trim();
     const id = 'op-' + crypto.randomUUID().substring(0, 8);
     const tempPassword = 'QS-' + crypto.randomBytes(4).toString('hex').toUpperCase();
-    // bcrypt (cost 12); salt column is NULL for bcrypt rows.
+    // PBKDF2-HMAC-SHA-256 (utils/password); the salt column is NULL for these rows.
     const salt: string | null = null;
     const passwordHash = await hashPassword(tempPassword);
 
@@ -2254,7 +2263,7 @@ export const createTenantUser = async (req: Request, res: Response) => {
     const cleanEmail = email.toLowerCase().trim();
     const id = 'tu-' + crypto.randomUUID().substring(0, 8);
     const tempPassword = 'QS-' + crypto.randomBytes(4).toString('hex').toUpperCase();
-    // bcrypt (cost 12); salt column is NULL for bcrypt rows.
+    // PBKDF2-HMAC-SHA-256 (utils/password); the salt column is NULL for these rows.
     const salt: string | null = null;
     const passwordHash = await hashPassword(tempPassword);
 
@@ -2413,7 +2422,7 @@ export const resetTenantUserPassword = async (req: Request, res: Response) => {
 
     const user = userRes.rows[0];
     const tempPassword = 'QS-' + crypto.randomBytes(4).toString('hex').toUpperCase();
-    // bcrypt (cost 12); salt column is NULL for bcrypt rows.
+    // PBKDF2-HMAC-SHA-256 (utils/password); the salt column is NULL for these rows.
     const salt: string | null = null;
     const passwordHash = await hashPassword(tempPassword);
 
@@ -2680,7 +2689,7 @@ export const onboardUser = async (req: Request, res: Response) => {
 
     // Generate initial secure temporary password
     const initialTempPassword = `QS-${crypto.randomBytes(9).toString('base64url')}!`;
-    // bcrypt (cost 12); salt column is NULL for bcrypt rows.
+    // PBKDF2-HMAC-SHA-256 (utils/password); the salt column is NULL for these rows.
     const salt: string | null = null;
     const passwordHash = await hashPassword(initialTempPassword);
 
@@ -3431,7 +3440,7 @@ export const forgotPassword = async (req: Request, res: Response) => {
 
 /**
  * Complete a password reset with a token from the emailed link. Single-use,
- * time-limited; sets a bcrypt password on every account (admin/tenant) for the
+ * time-limited; sets a PBKDF2 password on every account (admin/tenant) for the
  * token's email.
  */
 export const resetPassword = async (req: Request, res: Response) => {

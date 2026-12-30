@@ -190,7 +190,7 @@ export const requireTenantAdmin = (req: Request, res: Response, next: NextFuncti
 };
 
 export const signSession = (user: SessionUser): string =>
-  jwt.sign(user, getSecret(), { expiresIn: DEFAULT_TTL });
+  jwt.sign(user, getSecret(), { algorithm: 'HS256', expiresIn: DEFAULT_TTL });
 
 export const setSessionCookie = (res: Response, token: string): void => {
   const domain = process.env.COOKIE_DOMAIN || undefined; // undefined = host-only (localhost)
@@ -246,7 +246,7 @@ export const attachUser = async (req: Request, _res: Response, next: NextFunctio
   const token = extractToken(req);
   if (token) {
     try {
-      const decoded = jwt.verify(token, getSecret()) as SessionUser & { iat?: number };
+      const decoded = jwt.verify(token, getSecret(), { algorithms: ['HS256'] }) as SessionUser & { iat?: number };
       // Server-side liveness check: user must still exist, not be locked/disabled,
       // and the token must post-date any revocation.
       const state = await loadUserState(decoded.accountType, decoded.sub);
