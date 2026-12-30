@@ -664,8 +664,12 @@
       --border-color: rgba(15, 23, 42, 0.10);
       --border-bright: rgba(37, 99, 235, 0.45);
       --text-main: #0f172a;
-      --text-muted: #475569;
-      --text-dim: #64748b;
+      --text-muted: #334155;   /* darker so secondary labels read on white */
+      --text-dim: #475569;     /* darker so sub-labels / captions read on white */
+      /* Neon cyan is unreadable as text on white; remap it to a deep, legible
+         teal in light mode. All var(--accent-cyan) text/links/borders inherit
+         this; gradients just become a slightly deeper teal-to-blue. */
+      --accent-cyan: #0e7490;
       background-color: #ffffff;
       background-image:
         radial-gradient(at 0% 0%, rgba(37, 99, 235, 0.05) 0px, transparent 50%),
@@ -688,8 +692,10 @@
     body.light-theme .brand-sub { color: #2563eb; }
     body.light-theme .brand-divider { background: rgba(15, 23, 42, 0.15) !important; }
     body.light-theme .host-badge {
-      background: rgba(15, 23, 42, 0.04);
-      border: 1px solid rgba(15, 23, 42, 0.10);
+      /* inline style sets a dark bg + white border on this pill; override both
+         (!important) so it becomes a light pill that matches dark text */
+      background: rgba(15, 23, 42, 0.05) !important;
+      border: 1px solid rgba(15, 23, 42, 0.12) !important;
     }
     body.light-theme .btn-secondary {
       background: rgba(15, 23, 42, 0.04);
@@ -755,6 +761,22 @@
       border-top: 1px solid rgba(15, 23, 42, 0.08);
     }
     body.light-theme .ver-chip { color: #475569; }
+    /* Catch inline hardcoded colors on the white dashboard (JS-rendered table
+       rows, probe results, metric labels): force the pale dark-theme greys and
+       neon cyan to legible values. Stylesheet !important beats a non-important
+       inline style. Scoped to main so the dark modals and the full-screen
+       exit/uninstall pages (light text on a dark bg) are left untouched. */
+    body.light-theme main [style*="#94a3b8"],
+    body.light-theme main [style*="#cbd5e1"],
+    body.light-theme main [style*="#e2e8f0"] { color: #334155 !important; }
+    body.light-theme main [style*="#38bdf8"],
+    body.light-theme main [style*="#00f2fe"] { color: #0e7490 !important; }
+    /* The modals and help dropdown stay dark in light mode; restore a bright
+       cyan for links inside them (the global light-mode cyan is too dark on a
+       dark surface). */
+    body.light-theme #about-modal,
+    body.light-theme #help-menu,
+    body.light-theme .modal-card { --accent-cyan: #38bdf8; }
     /* Logo keeps its own glow; drop the cyan shadow on the navy light-mode logo */
     body.light-theme #brand-logo-img { filter: none !important; }
     #theme-toggle-btn { padding: 0.4rem 0.7rem; font-size: 0.95rem; line-height: 1; }
