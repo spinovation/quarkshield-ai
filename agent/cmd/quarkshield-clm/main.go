@@ -725,7 +725,8 @@ func main() {
 				die("%v", err)
 			}
 			fmt.Printf("The file for this binding is ready:\n  %s\n\n", file)
-			fmt.Printf("Add this line once, inside the server block of %s, then test and reload Nginx yourself:\n  %s\n\n", g.Target.VerifySNI, include)
+			fmt.Printf("Add this line once, inside the default server block of the address and port that serves %s\n(the first server block listed for it, or the one marked default_server), then test and\nreload Nginx yourself:\n  %s\n\n", g.Target.VerifySNI, include)
+			fmt.Printf("Nginx takes the key exchange groups from that block only, and they then hold for every\nname served on that address and port.\n\n")
 			fmt.Printf("The file sets nothing yet. When a key exchange job runs, the helper writes\n  ssl_ecdh_curve %s;\ninto it. Remove any other ssl_ecdh_curve line from the configuration first: the helper\nrefuses to change a listener whose groups are also set somewhere else.\n", groups)
 			return
 		}

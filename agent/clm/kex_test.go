@@ -379,7 +379,7 @@ func TestKexVerifyPutsThePreviousSettingBack(t *testing.T) {
 	wantKexOutcome(t, "apply", ApplyKex(ctx, h.dir, h.job("job_1", "DEPLOY"), h.g, h.opt), "done", "")
 	o := VerifyKex(ctx, h.dir, h.job("job_1", "VERIFY"), h.g, h.opt)
 	wantKexOutcome(t, "verify", o, "rolled_back", "kex_not_as_granted")
-	if !strings.Contains(o.Message, "declined a handshake that offered only X25519MLKEM768") {
+	if !strings.Contains(o.Message, "declined a handshake that offered only X25519MLKEM768") || !strings.Contains(o.Message, "default server of an address and port") {
 		t.Fatalf("message: %s", o.Message)
 	}
 	if h.content() != before || h.reloads() != 2 || h.hasRecord() {
@@ -518,6 +518,8 @@ func TestOpenSSLTooOld(t *testing.T) {
 		{"nginx version: nginx/1.18.0\nbuilt with OpenSSL 1.1.1f  31 Mar 2020", "1.1.1", true},
 		{"nginx version: nginx/1.29.1\nbuilt with OpenSSL 3.5.0 8 Apr 2025", "3.5.0", false},
 		{"nginx version: nginx/1.31.11\nbuilt with OpenSSL 3.6.4 1 Oct 2026", "3.6.4", false},
+		// As printed by Homebrew's Nginx 1.31.11.
+		{"nginx version: nginx/1.31.11\nbuilt by clang 21.0.0 (clang-2100.4.1.1)\nbuilt with OpenSSL 4.1.1 1 Dec 2026\nTLS SNI support enabled", "4.1.1", false},
 		{"built with OpenSSL 3.0.2 15 Mar 2022 (running with OpenSSL 3.0.13 30 Jan 2024)", "3.0.2", true},
 		{"built with OpenSSL 3.0.13 30 Jan 2024\nrunning with OpenSSL 3.5.2 5 Aug 2025", "3.5.2", false},
 		{"built with OpenSSL 3.5.2 5 Aug 2025\nrunning with OpenSSL 3.0.13 30 Jan 2024", "3.0.13", true},

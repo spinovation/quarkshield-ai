@@ -976,7 +976,7 @@ sudo quarkshield-clm kex-setup --dir /etc/quarkshield-clm --binding <binding id>
 include /etc/quarkshield-clm/kex/<binding id>/nginx.conf;
 ```
 
-Add that line once, inside the `server` block of the listener. Remove any `ssl_ecdh_curve` line, and any `ssl_conf_command Groups` or `Curves` line, from your own configuration. Then run `nginx -t` and reload Nginx yourself. This is the only time you edit your configuration: the helper never does.
+Add that line once, inside the **default** `server` block of the listener's address and port: the first `server` block listed for it, or the one marked `default_server`. Nginx takes the key exchange groups from that block only, and they then hold for every name served on that address and port. Remove any `ssl_ecdh_curve` line, and any `ssl_conf_command Groups` or `Curves` line, from your own configuration. Then run `nginx -t` and reload Nginx yourself. This is the only time you edit your configuration: the helper never does.
 
 To see what the listener does today, without changing anything:
 
@@ -1024,7 +1024,8 @@ Limits:
 
 - Nginx only, and only the groups of the two profiles above.
 - The check is made from the helper's own host, to the address in the grant. It does not show what a client sees through a load balancer or a CDN in front of the web server.
-- With several `server` blocks on one address and port, Nginx may take this setting only from the default server of that address. This was not tried on a real Nginx. If the include is in a block that has no effect, the check fails and the change is rolled back; put the include in the default server and start the change again.
+- With several `server` blocks on one address and port, Nginx takes this setting only from the default server of that address and port, and it then holds for every name served there. This was seen on Nginx 1.31.11. An include in another block passes `nginx -t` and has no effect: the check then fails, the change is rolled back, and the recorded reason says to move the include to the default server.
+- A recent Nginx on a recent OpenSSL already offers X25519MLKEM768 beside the classical groups without any setting (seen on Nginx 1.31.11 with OpenSSL 4.1.1). On such a server `kex-status` can report "As granted" for `kex-hybrid-default` with classical clients allowed before any change. The change then pins the groups in the configuration; it matters most for `kex-cnsa2` and for turning classical clients away.
 - The helper refuses when `ssl_ecdh_curve` (or `ssl_conf_command Groups` or `Curves`) appears anywhere else in the configuration, even in the block of another listener. One web server therefore has one key exchange setting under CLM.
 - The scanner's own TLS probe (Fleet, network probe) reports the group a listener negotiates. It is separate from this check and is not updated by it.
 
@@ -1085,7 +1086,7 @@ Revocation was tested in four parts. The runner's side ran against the pretend c
 
 Hybrid key exchange was tested in three parts. The helper's steps ran in automated tests against a real TLS listener (Go's own TLS library, which does X25519MLKEM768 and SecP384r1MLKEM1024) that takes its groups from the helper's file: all four profile and client combinations, every refusal before a change, a failing configuration test, a failing reload, a listener that does not take the setting, and a retry of the same job. The server's side ran against a throwaway database: a job that starts at the host step, waits for a window, is never handed to a runner, takes a group and never a certificate, and is recorded under its own event names. Then the whole path ran on a local server with the real tools and a real OpenSSL 3.6.4 TLS server (`openssl s_server`) standing in for the web server, with its groups read from the helper's file at each reload: 57 checks, among them the approver tool refusing a grant that carries its own groups, a change to each profile confirmed with OpenSSL's own client (`Negotiated TLS1.3 group: X25519MLKEM768`, then `SecP384r1MLKEM1024`), older clients turned away under a `refused` grant, a roll back when the server ignored the new setting, the refusals for a missing include and for groups set elsewhere, and a certificate grant refused for a key exchange binding. The console pages were clicked through in a browser on the same local server: the binding card, **Apply now**, **Cancel**, the list of changes and the Activity page.
 
-**Hybrid key exchange was not run against Nginx itself.** No Nginx is installed on the test machine. The reading of `nginx -V` and `nginx -T` output was tested with sample text only, and the built-in `nginx` commands were not run. Before a customer uses it, run Step 15 once on a real Nginx built against OpenSSL 3.5 or later.
+Hybrid key exchange was then run against real Nginx 1.31.11 built with OpenSSL 4.1.1 on macOS, as an ordinary user on a high port, with the Nginx commands named in `helper.json`: 47 checks. Both profiles were applied, with classical clients allowed and refused, and each result was confirmed with OpenSSL's own client. The refusals for a missing file, a file that is not included and groups set elsewhere were read from the real `nginx -V` and `nginx -T` output. A configuration that Nginx itself rejects was refused before any change, and an include placed in a server block that is not the default one was rolled back. It was **not** run on Linux, as root, on port 443, with the built-in `nginx` commands (they call `nginx` with no `-c`), or on Nginx built with OpenSSL 3.5 to 3.6.
 
 Not tested:
 

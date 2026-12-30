@@ -13,6 +13,9 @@ package clm
 //
 //	<dir>/kex/<binding>/nginx.conf
 //
+// Nginx takes the key exchange groups from the default server of an address and port,
+// and they then hold for every name served there. The include belongs in that block.
+//
 // Before a change the helper asks the web server for its whole configuration and
 // refuses when the same setting is made anywhere else, or when its own file is not
 // included. A job names an action; it never supplies a directive, a group or a path.
@@ -189,7 +192,13 @@ func runOutput(ctx context.Context, argv []string) (string, error) {
 		return "", fmt.Errorf("%s did not finish in 60 seconds", filepath.Base(argv[0]))
 	}
 	text := strings.Join(strings.Fields(buf.String()), " ")
-	if len(text) > 160 {
+	// Nginx says what is wrong on its "[emerg]" line; what follows is detail.
+	if i := strings.Index(text, "[emerg]"); i >= 0 {
+		text = text[i:]
+		if len(text) > 300 {
+			text = text[:300] + "..."
+		}
+	} else if len(text) > 160 {
 		text = "..." + text[len(text)-160:]
 	}
 	return "", fmt.Errorf("%s %s: %v: %s", filepath.Base(argv[0]), strings.Join(argv[1:], " "), err, text)
@@ -522,9 +531,13 @@ func VerifyKex(ctx context.Context, dir string, j *Job, g *Grant, opt KexOptions
 	if change == nil || change.JobID != j.JobID {
 		// This job changed nothing (the file already held the granted groups), so there
 		// is nothing of its own to put back.
-		return attention("kex_not_as_granted", "%v. This job did not change the file, so there is no earlier setting to go back to. Check that %s is included in the server block that answers for %s", err, KexFile(dir, g.BindingID), g.Target.VerifySNI)
+		return attention("kex_not_as_granted", "%v. This job did not change the file, so there is no earlier setting to go back to. Check that %s is included in the default server block of the address and port that answers for %s", err, KexFile(dir, g.BindingID), g.Target.VerifySNI)
 	}
-	return restoreKex(ctx, dir, g, cmds, change.Previous, "kex_not_as_granted", err.Error())
+	// Seen on Nginx 1.31: the groups are taken from the default server of an address and
+	// port only. An include in another server block passes the configuration test and
+	// changes nothing.
+	why := err.Error() + ". Nginx takes the key exchange groups only from the default server of an address and port: check that the include line is in that server block"
+	return restoreKex(ctx, dir, g, cmds, change.Previous, "kex_not_as_granted", why)
 }
 
 // CleanupKex forgets the previous setting once the change is verified.
