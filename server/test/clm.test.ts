@@ -17,6 +17,9 @@ import {
   canonical, parseCanonical, parseSigned, parsePublicKey, verifyGrant, verifyEnrollment, verifyApproverKey,
   checkGrantTime, checkGrantDevice, checkGrantSuccession, parseJob, checkJob, nameCovers, ClmError, Grant, Signed,
 } from '../src/lib/clmAuthority';
+import { verifyRevocation, checkRevocationTime, REVOCATION_TYPE } from '../src/lib/clmAuthority';
+import { normalSerial, readCertToRevoke, parseRevocationResult, revocationTransition } from '../src/lib/clmRevocations';
+import crypto from 'crypto';
 import { verifyChain, eventHash, GENESIS_HASH, ClmAuditExport, activityDetails } from '../src/lib/clmEvents';
 import { verifyRequest, requestKeyId } from '../src/lib/clmDeviceAuth';
 import { JOB_STEPS, stepRole } from '../src/lib/clmAuthority';
@@ -31,7 +34,7 @@ import {
 
 interface Vectors {
   approver_public_key: string; helper_key_sha256: string; runner_key_sha256: string; now: string;
-  cases: { name: string; expect: 'grant' | 'enrollment' | 'approver_key'; signed: Signed; valid: boolean; error?: string; time_error?: string }[];
+  cases: { name: string; expect: 'grant' | 'enrollment' | 'revocation' | 'approver_key'; signed: Signed; valid: boolean; error?: string; time_error?: string }[];
   jobs: { name: string; job: string; valid: boolean; error?: string }[];
   audit: { name: string; export: ClmAuditExport; valid: boolean; error?: string }[];
   helper_public_key: string;
@@ -74,6 +77,10 @@ test('signed objects: the server and the Go side agree on every shared case', ()
         timeErr = outcome(() => checkGrantTime(g, now));
         if (c.name === 'good grant') goodGrant = g;
       } else if (c.expect === 'enrollment') verifyEnrollment(signed, approver);
+      else if (c.expect === 'revocation') {
+        const r = verifyRevocation(signed, approver);
+        timeErr = outcome(() => checkRevocationTime(r, now));
+      }
       else verifyApproverKey(signed);
     });
     expectOutcome(c.name, err, c.valid, c.error);
@@ -723,4 +730,170 @@ test('activity: only short, named details of an event reach the console', () => 
   assert.deepEqual(activityDetails('not json'), {});
   assert.deepEqual(activityDetails('[1,2]'), {});
   assert.deepEqual(activityDetails('null'), {});
+});
+
+// ---- Revocation ------------------------------------------------------------------------
+
+/** A certificate of a service, not a CA, as a revocation order is about. */
+const leafCert = (): string =>
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes', '-days', '30', '-subj', '/CN=portal.example.com',
+    '-addext', 'basicConstraints=critical,CA:FALSE', '-addext', 'subjectAltName=DNS:portal.example.com', '-keyout', '/dev/null'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+
+const namesOf = (pem: string) => {
+  const c = new crypto.X509Certificate(pem);
+  return { fingerprintSha256: crypto.createHash('sha256').update(c.raw).digest('hex'), serial: normalSerial(c.serialNumber) };
+};
+
+test('revocation: the certificate must be the one the order names', () => {
+  assert.equal(normalSerial('00AB0F'), 'ab0f');
+  assert.equal(normalSerial('0'), '0');
+  assert.equal(normalSerial('000'), '0');
+  const pem = leafCert();
+  const order = namesOf(pem);
+  const c = readCertToRevoke(pem + testCert(5), order);
+  assert.equal(c.fingerprintSha256, order.fingerprintSha256);
+  assert.equal(c.pem.match(/BEGIN CERTIFICATE/g)!.length, 1, 'only the first certificate is kept');
+  assert.match(outcome_(() => readCertToRevoke(pem, { ...order, fingerprintSha256: 'a'.repeat(64) }))!, /not the one the revocation order names/);
+  assert.match(outcome_(() => readCertToRevoke(pem, { ...order, serial: '1' }))!, /serial number/);
+  const ca = execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes', '-days', '5', '-subj', '/CN=Example CA',
+    '-addext', 'basicConstraints=critical,CA:TRUE', '-keyout', '/dev/null'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+  assert.match(outcome_(() => readCertToRevoke(ca, namesOf(ca)))!, /CA certificate/);
+  for (const bad of [undefined, 7, '', 'hello', '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n']) {
+    assert.ok(outcome_(() => readCertToRevoke(bad, order)), 'something that is not a certificate was accepted');
+  }
+});
+
+test('revocation: a runner report is read strictly and moves the order one way', () => {
+  const fp = 'c'.repeat(64);
+  assert.deepEqual(parseRevocationResult({ outcome: 'done', fingerprint_sha256: fp, already_revoked: true }), { outcome: 'done', fingerprintSha256: fp, alreadyRevoked: true });
+  assert.equal(parseRevocationResult({ outcome: 'retry', error_code: 'ca_rate_limited', message: 'slow\u0007down', retry_after_seconds: 60 }).message, 'slow down');
+  for (const bad of [null, [], 'done', { outcome: 'progress' }, { outcome: 'done' }, { outcome: 'done', fingerprint_sha256: 'AB' }, { outcome: 'failed', error_code: 'Bad Code' },
+    { outcome: 'retry', retry_after_seconds: 0 }, { outcome: 'failed', state: 'REQUESTED' }, { outcome: 'done', fingerprint_sha256: fp, already_revoked: 'yes' }]) {
+    assert.ok(outcome_(() => parseRevocationResult(bad)), `accepted: ${JSON.stringify(bad)}`);
+  }
+  assert.deepEqual(revocationTransition({ outcome: 'done', fingerprintSha256: fp }, 1), { state: 'REQUESTED', event: 'REVOCATION_REQUESTED', retry: false });
+  assert.deepEqual(revocationTransition({ outcome: 'retry' }, 1), { state: 'QUEUED', event: 'REVOCATION_RETRY', retry: true });
+  assert.equal(revocationTransition({ outcome: 'retry' }, 6).state, 'FAILED', 'an order is not retried for ever');
+  assert.deepEqual(revocationTransition({ outcome: 'refused' }, 1), { state: 'FAILED', event: 'REVOCATION_REFUSED', retry: false });
+  assert.equal(revocationTransition({ outcome: 'failed' }, 1).event, 'REVOCATION_FAILED');
+});
+
+test('revocation: an order is stored, leased to the named runner once, and recorded', { skip }, async () => {
+  const { default: pool, initDb } = await import('../src/config/db');
+  const { storeRevocation, cancelRevocation, leaseRevocation, reportRevocation, revocationsForHelper, RevocationRefused } = await import('../src/lib/clmRevocations');
+  const { exportClmEvents } = await import('../src/lib/clmEvents');
+  await initDb();
+  const T = 'clmrevtest';
+  const wipe = async () => {
+    for (const t of ['clm_revocations', 'clm_jobs', 'clm_grants', 'clm_bindings', 'clm_devices', 'clm_approver_keys', 'clm_job_events']) await pool.query(`DELETE FROM ${t} WHERE tenant_name = $1`, [T]);
+  };
+  await wipe();
+
+  // A real approver key, so the server checks a real signature.
+  const pair = crypto.generateKeyPairSync('ed25519');
+  const rawPub = pair.publicKey.export({ format: 'der', type: 'spki' }).subarray(12);
+  const kid = crypto.createHash('sha256').update(rawPub).digest('hex');
+  const sign = (body: Record<string, unknown>, key = pair.privateKey, keyId = kid): Signed => {
+    const text = Buffer.from(canonical(body), 'utf8');
+    return { type: 'quarkshield.clm.signed', alg: 'Ed25519', key_id: keyId, body: text.toString('base64'),
+      signature: crypto.sign(null, Buffer.concat([Buffer.from('QuarkShield CLM signed object v1\n'), text]), key).toString('base64') };
+  };
+  await pool.query(`INSERT INTO clm_approver_keys (tenant_name, key_id, public_key, label, status, statement, registered_by) VALUES ($1, $2, $3, 'Approver', 'active', 'x', 'test')`, [T, kid, rawPub.toString('base64')]);
+  const H = { id: 'dev_rv_h', tenant: T, role: 'helper' as const, keySha256: 'a'.repeat(64) };
+  const R = { id: 'dev_rv_r', tenant: T, role: 'runner' as const, keySha256: 'c'.repeat(64) };
+  const R2 = { id: 'dev_rv_r2', tenant: T, role: 'runner' as const, keySha256: 'd'.repeat(64) };
+  for (const d of [H, R, R2]) {
+    await pool.query(`INSERT INTO clm_devices (id, tenant_name, role, host, public_key, key_sha256, key_protection, enrollment, approver_key_id) VALUES ($1, $2, $3, 'h', 'x', $4, 'software', 'x', $5)`,
+      [d.id, T, d.role, d.keySha256, kid]);
+  }
+  const B = 'bnd_rv_web_0a1b2c';
+  await pool.query(`INSERT INTO clm_bindings (id, tenant_name, device_id, label, created_by) VALUES ($1, $2, $3, 'x', 'test')`, [B, T, H.id]);
+  await pool.query(`INSERT INTO clm_grants (binding_id, version, grant_id, tenant_name, body, body_sha256, signature, approver_key_id, runner_keys, expires_at, created_by)
+                    VALUES ($1, 1, 'grt_01', $2, 'x', 'x', 'x', $3, $4, now() + interval '30 days', 'test')`, [B, T, kid, [R.keySha256]]);
+
+  const oldPem = leafCert(), inUsePem = leafCert();
+  const inUse = namesOf(inUsePem);
+  await pool.query(`UPDATE clm_bindings SET installed_fingerprint = $2, installed_cert_pem = $3 WHERE id = $1`, [B, inUse.fingerprintSha256, inUsePem]);
+  const t0 = new Date(Math.floor(Date.now() / 1000) * 1000);
+  const iso = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const orderBody = (id: string, pem: string, change: Record<string, unknown> = {}) => ({
+    type: REVOCATION_TYPE, order_id: id, tenant: T, binding_id: B, fingerprint_sha256: namesOf(pem).fingerprintSha256, serial: namesOf(pem).serial,
+    reason: 'key_compromise', ca: { connector: 'letsencrypt-prod', directory_url: 'https://acme-v02.api.letsencrypt.org/directory' },
+    revoke_in_use: false, issued_at: iso(t0), expires_at: iso(new Date(t0.getTime() + 7 * 86400000)), ...change,
+  });
+  const by = { email: 'admin@example.com', actor: 'user:admin@example.com' };
+  const refused = async (p: Promise<unknown>, status: number, text: RegExp) => {
+    await assert.rejects(p, (e: any) => e instanceof RevocationRefused && e.status === status && text.test(e.message));
+  };
+
+  // Refusals at upload.
+  const other = crypto.generateKeyPairSync('ed25519');
+  await refused(storeRevocation(T, { order: sign(orderBody('rev_x1', oldPem), other.privateKey), certificatePem: oldPem }, by), 400, /signature does not match/);
+  await refused(storeRevocation(T, { order: sign(orderBody('rev_x2', oldPem), pair.privateKey, 'f'.repeat(64)), certificatePem: oldPem }, by), 400, /active approver key/);
+  await refused(storeRevocation(T, { order: sign(orderBody('rev_x3', oldPem, { tenant: 'othertenant' })), certificatePem: oldPem }, by), 400, /for tenant/);
+  await refused(storeRevocation(T, { order: sign(orderBody('rev_x4', oldPem, { binding_id: 'bnd_rv_nope_0a1b2c' })), certificatePem: oldPem }, by), 400, /no binding/);
+  await refused(storeRevocation(T, { order: sign(orderBody('rev_x5', oldPem, { issued_at: iso(new Date(t0.getTime() - 9 * 86400000)), expires_at: iso(new Date(t0.getTime() - 86400000)) })), certificatePem: oldPem }, by), 400, /has expired/);
+  await refused(storeRevocation(T, { order: sign(orderBody('rev_x6', oldPem)) }, by), 400, /no record of that certificate/);
+  await refused(storeRevocation(T, { order: sign(orderBody('rev_x7', oldPem)), certificatePem: inUsePem }, by), 400, /not the one the revocation order names/);
+  // The certificate in service is revoked only when the approver signed for exactly that.
+  await refused(storeRevocation(T, { order: sign(orderBody('rev_x8', inUsePem)) }, by), 409, /presents this certificate today/);
+  assert.equal((await pool.query(`SELECT COUNT(*)::int AS n FROM clm_revocations WHERE tenant_name = $1`, [T])).rows[0].n, 0);
+
+  const signed1 = sign(orderBody('rev_ok1', oldPem));
+  const stored = await storeRevocation(T, { order: signed1, certificatePem: oldPem }, by);
+  assert.deepEqual([stored.alreadyOnRecord, stored.revocation.state, stored.revocation.reason], [false, 'QUEUED', 'key_compromise']);
+  assert.equal((await storeRevocation(T, { order: signed1, certificatePem: oldPem }, by)).alreadyOnRecord, true, 'the same upload twice changes nothing');
+  await refused(storeRevocation(T, { order: sign(orderBody('rev_ok1', oldPem, { reason: 'superseded' })), certificatePem: oldPem }, by), 409, /already uses this order ID/);
+  await refused(storeRevocation(T, { order: sign(orderBody('rev_ok1b', oldPem)), certificatePem: oldPem }, by), 409, /already waiting/);
+
+  // The helper of the binding is told. Another role gets nothing from that list.
+  const forHelper = await revocationsForHelper(H);
+  assert.deepEqual(forHelper.map(x => x.signed), [signed1], 'the helper gets the very bytes the approver signed');
+  assert.deepEqual(await revocationsForHelper(R), []);
+
+  // Only the runner the grant names gets the order, and only once.
+  assert.equal(await leaseRevocation(H), null);
+  assert.equal(await leaseRevocation(R2), null);
+  assert.equal(await leaseRevocation({ ...R, tenant: 'othertenant' }), null);
+  const leases = (await Promise.all(Array.from({ length: 8 }, () => leaseRevocation(R)))).filter(Boolean);
+  assert.equal(leases.length, 1);
+  assert.deepEqual([leases[0]!.id, leases[0]!.signed], ['rev_ok1', signed1]);
+  assert.equal(namesOf(leases[0]!.certificate_pem).fingerprintSha256, namesOf(oldPem).fingerprintSha256);
+  await refused(cancelRevocation(T, 'rev_ok1', by.actor), 409, /carrying this order out now/);
+
+  const fp = namesOf(oldPem).fingerprintSha256;
+  await refused(reportRevocation(R2, 'rev_ok1', { outcome: 'done', fingerprintSha256: fp }), 409, /does not hold a lease/);
+  await refused(reportRevocation(R, 'rev_ok1', { outcome: 'done', fingerprintSha256: inUse.fingerprintSha256 }), 400, /not that of the certificate/);
+  // A retry waits, then the order is offered again.
+  assert.equal((await reportRevocation(R, 'rev_ok1', { outcome: 'retry', errorCode: 'ca_rate_limited', retryAfterSeconds: 120 })).state, 'QUEUED');
+  assert.equal(await leaseRevocation(R), null);
+  const later = new Date(Date.now() + 3600000);
+  assert.equal((await leaseRevocation(R, later))!.id, 'rev_ok1');
+  assert.equal((await reportRevocation(R, 'rev_ok1', { outcome: 'done', fingerprintSha256: fp, alreadyRevoked: false }, later)).state, 'REQUESTED');
+  await refused(reportRevocation(R, 'rev_ok1', { outcome: 'done', fingerprintSha256: fp }, later), 409, /does not hold a lease/);
+  await refused(cancelRevocation(T, 'rev_ok1', by.actor), 409, /cannot be withdrawn/);
+  assert.equal((await revocationsForHelper(H)).length, 1, 'a revoked certificate stays on the helper list');
+
+  // With the approver's explicit word, the certificate in service can be ordered revoked, and withdrawn while it waits.
+  const signed2 = sign(orderBody('rev_ok2', inUsePem, { revoke_in_use: true, reason: 'cessation_of_operation' }));
+  assert.equal((await storeRevocation(T, { order: signed2 }, by)).revocation.revokeInUse, true);
+  await refused(cancelRevocation('othertenant', 'rev_ok2', by.actor), 404, /No revocation order/);
+  assert.equal((await cancelRevocation(T, 'rev_ok2', by.actor)).state, 'CANCELLED');
+  assert.equal(await leaseRevocation(R, later), null);
+  assert.equal((await revocationsForHelper(H)).length, 1, 'a withdrawn order leaves the helper list');
+
+  // An order nobody carried out in time is closed.
+  const signed3 = sign(orderBody('rev_ok3', inUsePem, { revoke_in_use: true }));
+  await storeRevocation(T, { order: signed3 }, by);
+  assert.equal(await leaseRevocation(R, new Date(t0.getTime() + 8 * 86400000)), null);
+  assert.deepEqual((await pool.query(`SELECT state, error_code FROM clm_revocations WHERE id = 'rev_ok3'`)).rows[0], { state: 'FAILED', error_code: 'order_expired' });
+
+  const log = await exportClmEvents(T);
+  verifyChain(log);
+  const types = log.events.map(e => e.event_type);
+  for (const want of ['REVOCATION_ORDERED', 'REVOCATION_LEASED', 'REVOCATION_RETRY', 'REVOCATION_REQUESTED', 'REVOCATION_CANCELLED', 'REVOCATION_FAILED']) {
+    assert.ok(types.includes(want), `no ${want} event`);
+  }
+  assert.ok(log.events.every(e => !e.body.includes('BEGIN CERTIFICATE')), 'the log holds fingerprints, not certificates');
+  await wipe();
 });

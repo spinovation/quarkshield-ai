@@ -39,9 +39,14 @@ interface Job {
   certificate: { fingerprintSha256: string; serial: string | null; notAfter: string } | null;
   errorCode: string | null; errorMessage: string | null; createdBy: string; createdAt: string; updatedAt: string; closedAt: string | null;
 }
-interface Data { license: License; bindings: Binding[]; jobs: Job[]; devices: Device[]; keys: ApproverKey[]; maxKeys: number }
+interface Revocation {
+  id: string; bindingId: string; fingerprintSha256: string; serial: string; reason: string; revokeInUse: boolean;
+  state: 'QUEUED' | 'REQUESTED' | 'FAILED' | 'CANCELLED'; alreadyRevoked: boolean | null; attempts: number; retryAt: string | null;
+  errorCode: string | null; errorMessage: string | null; expiresAt: string; createdBy: string; createdAt: string; closedAt: string | null;
+}
+interface Data { license: License; bindings: Binding[]; jobs: Job[]; revocations: Revocation[]; devices: Device[]; keys: ApproverKey[]; maxKeys: number }
 
-type Section = 'certs' | 'jobs' | 'devices' | 'keys';
+type Section = 'certs' | 'jobs' | 'revocations' | 'devices' | 'keys';
 
 const GREEN = '#15803d', AMBER = '#b45309', ORANGE = '#c2410c', RED = '#b91c1c', CYAN = '#0369a1', GREY = '#64748b';
 
@@ -56,6 +61,14 @@ const JOB: Record<string, { label: string; color: string }> = {
   RETRY_WAIT: { label: 'Waiting to retry', color: AMBER }, NEEDS_ATTENTION: { label: 'Needs attention', color: RED },
   CLOSED: { label: 'Done', color: GREEN }, FAILED: { label: 'Failed', color: RED },
   ROLLED_BACK: { label: 'Rolled back', color: ORANGE }, CANCELLED: { label: 'Cancelled', color: GREY },
+};
+const REVOCATION: Record<Revocation['state'], { label: string; color: string }> = {
+  QUEUED: { label: 'Waiting for the runner', color: CYAN }, REQUESTED: { label: 'Revoked', color: GREEN },
+  FAILED: { label: 'Not revoked', color: RED }, CANCELLED: { label: 'Withdrawn', color: GREY },
+};
+const REASON: Record<string, string> = {
+  unspecified: 'No reason given', key_compromise: 'The private key may be known to someone else',
+  superseded: 'Replaced by a newer certificate', cessation_of_operation: 'The service is no longer in use',
 };
 const LICENSE: Record<LicenseState, { label: string; color: string }> = {
   active: { label: 'Licensed', color: GREEN }, expired: { label: 'License ended', color: RED }, suspended: { label: 'License suspended', color: ORANGE },
@@ -134,7 +147,8 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
   const [open, setOpen] = useState<string | null>(initialOpen || null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
-  const [form, setForm] = useState<null | 'binding' | 'grant' | 'code' | 'key'>(null);
+  const [form, setForm] = useState<null | 'binding' | 'grant' | 'code' | 'key' | 'revocation'>(null);
+  const [certText, setCertText] = useState('');
   const [jobBinding, setJobBinding] = useState('');
   // Results that are shown once and are needed by someone else.
   const [forGrant, setForGrant] = useState<{ label: string; json: string } | null>(null);
@@ -168,10 +182,10 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
     try {
       const license: License = await call('GET', '/license');
       if (license.state === 'none') {
-        if (alive.current) { setData({ license, bindings: [], jobs: [], devices: [], keys: [], maxKeys: 0 }); setError(null); }
+        if (alive.current) { setData({ license, bindings: [], jobs: [], revocations: [], devices: [], keys: [], maxKeys: 0 }); setError(null); }
       } else {
-        const [b, j, d, k] = await Promise.all([call('GET', '/bindings'), call('GET', '/jobs'), call('GET', '/devices'), call('GET', '/approver-keys')]);
-        if (alive.current) { setData({ license, bindings: b.bindings, jobs: j.jobs, devices: d.devices, keys: k.keys, maxKeys: k.maxActive }); setError(null); }
+        const [b, j, d, k, v] = await Promise.all([call('GET', '/bindings'), call('GET', '/jobs'), call('GET', '/devices'), call('GET', '/approver-keys'), call('GET', '/revocations')]);
+        if (alive.current) { setData({ license, bindings: b.bindings, jobs: j.jobs, revocations: v.revocations, devices: d.devices, keys: k.keys, maxKeys: k.maxActive }); setError(null); }
       }
     } catch (err: any) {
       if (alive.current) setError(err.message || 'Could not load certificate automation.');
@@ -182,7 +196,7 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
   useEffect(() => { setData(null); load(); }, [load]);
 
   // While a renewal is running, the page follows it.
-  const running = !!data?.jobs.some(j => j.inProgress);
+  const running = !!data?.jobs.some(j => j.inProgress) || !!data?.revocations.some(r => r.state === 'QUEUED');
   useEffect(() => {
     if (!running) return;
     const t = setInterval(() => { if (!document.hidden) load(true); }, 15000);
@@ -236,14 +250,14 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
   );
   if (!data) return null;
 
-  const { license, bindings, jobs, devices, keys } = data;
+  const { license, bindings, jobs, revocations, devices, keys } = data;
   const lic = LICENSE[license.state];
   const active = license.state === 'active';
   const mayAdd = canManage && active;
   const helpers = devices.filter(d => d.role === 'helper' && d.status === 'active');
   const activeKeys = keys.filter(k => k.status === 'active').length;
   const shownJobs = jobBinding ? jobs.filter(j => j.bindingId === jobBinding) : jobs;
-  const toggleForm = (f: typeof form) => { setForm(form === f ? null : f); setSignedText(''); setNotice(null); };
+  const toggleForm = (f: typeof form) => { setForm(form === f ? null : f); setSignedText(''); setCertText(''); setNotice(null); };
 
   const header = (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.8rem' }}>
@@ -268,7 +282,7 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
   if (license.state === 'none') return null;
 
   const sections: [Section, string, number][] = [
-    ['certs', 'Managed certificates', bindings.length], ['jobs', 'Renewals', jobs.length],
+    ['certs', 'Managed certificates', bindings.length], ['jobs', 'Renewals', jobs.length], ['revocations', 'Revocations', revocations.length],
     ['devices', 'Devices', devices.filter(d => d.status === 'active').length], ['keys', 'Approver keys', activeKeys],
   ];
 
@@ -483,6 +497,68 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
                   {canManage && j.inProgress && (
                     <ConfirmButton label="Cancel" confirm="Cancel this renewal" busy={busy}
                       onConfirm={() => act('The renewal was cancelled. The certificate is not renewed automatically for one day.', () => call('POST', `/jobs/${j.id}/cancel`))} />
+                  )}
+                </span>
+              </div>
+            );
+          })}
+        </>
+      )}
+
+      {/* REVOCATIONS */}
+      {section === 'revocations' && (
+        <>
+          <div style={{ ...card(), ...muted, marginBottom: '0.8rem' }}>
+            Revoking a certificate tells the certificate authority that it must no longer be trusted. It cannot be undone. Only your approver can order it, with <span style={mono}>quarkshield-approver sign-revocation</span>. The runner checks the signed order before it asks the certificate authority.
+          </div>
+          {mayAdd && (
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.8rem' }}>
+              <button style={button} onClick={() => toggleForm('revocation')} aria-expanded={form === 'revocation'}><Upload size={13} /> Upload a signed revocation order</button>
+            </div>
+          )}
+          {form === 'revocation' && (
+            <form style={{ ...card(), marginBottom: '0.8rem' }} onSubmit={e => {
+              e.preventDefault();
+              const order = parseSigned();
+              if (order) act('The revocation order was accepted. The runner carries it out the next time it asks for work.',
+                () => call('POST', '/revocations', certText.trim() ? { order, certificate_pem: certText } : { order }), () => { setForm(null); setSignedText(''); setCertText(''); });
+            }}>
+              <div style={{ fontWeight: 700, color: '#0f172a' }}>Upload a signed revocation order</div>
+              <div style={{ ...muted, marginBottom: '0.5rem' }}>The console checks the signature and stores the order. It cannot write or change one.</div>
+              <input type="file" accept=".json,application/json" aria-label="Signed revocation order file" onChange={e => readJsonFile(e.target.files?.[0], setSignedText)} style={{ marginBottom: '0.5rem', color: GREY }} />
+              <textarea required rows={5} value={signedText} onChange={e => setSignedText(e.target.value)} aria-label="Signed revocation order" placeholder="Or paste the contents of revocation.signed.json" style={{ ...field, ...mono }} />
+              <label style={{ display: 'block', marginTop: '0.6rem' }}>The certificate, in PEM form (optional)
+                <textarea rows={4} value={certText} onChange={e => setCertText(e.target.value)} placeholder="-----BEGIN CERTIFICATE-----" style={{ ...field, ...mono }} />
+              </label>
+              <div style={{ ...muted, fontSize: '0.76rem' }}>Leave this empty when QuarkShield issued or installed the certificate for this binding. Otherwise paste the certificate the order names.</div>
+              <button type="submit" style={{ ...primary, marginTop: '0.5rem' }} disabled={busy}><Upload size={13} /> Upload</button>
+            </form>
+          )}
+          {revocations.length === 200 && <div style={{ color: AMBER, marginBottom: '0.6rem' }}>Showing the newest 200 revocation orders.</div>}
+          {revocations.length === 0 ? (
+            <div style={{ ...card(), ...muted }}>No revocation orders yet.</div>
+          ) : revocations.map(r => {
+            const s = REVOCATION[r.state] || { label: r.state, color: GREY };
+            const b = bindingById.get(r.bindingId);
+            return (
+              <div key={r.id} style={{ ...card(), marginBottom: '0.45rem', borderLeft: `3px solid ${s.color}`, display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap', padding: '0.6rem 0.8rem' }}>
+                <span style={{ flex: '1 1 220px', minWidth: 0 }}>
+                  <span style={{ fontWeight: 700, color: '#0f172a', overflowWrap: 'anywhere' }}>{b?.label || r.bindingId}</span>
+                  <span style={{ display: 'block', fontSize: '0.74rem', ...muted }}>Uploaded by {r.createdBy} · {when(r.createdAt)}</span>
+                </span>
+                <span style={{ flex: '2 1 260px', minWidth: 0, fontSize: '0.78rem', overflowWrap: 'anywhere' }}>
+                  {REASON[r.reason] || r.reason}.{r.revokeInUse ? ' The order covers the certificate in service.' : ''}{' '}
+                  {r.state === 'QUEUED' ? (r.retryAt ? `Attempt ${r.attempts} did not finish. The next try is after ${when(r.retryAt)}.` : `Waiting. The order ends ${when(r.expiresAt)}.`)
+                    : r.state === 'REQUESTED' ? (r.alreadyRevoked ? `The certificate authority said it was already revoked. Recorded ${when(r.closedAt)}.` : `The certificate authority accepted the revocation ${when(r.closedAt)}.`)
+                    : r.state === 'CANCELLED' ? `Withdrawn ${when(r.closedAt)}. The certificate was not revoked.` : `Ended ${when(r.closedAt)}. The certificate was not revoked by this order.`}
+                  {r.errorMessage && r.state !== 'REQUESTED' && <span style={{ display: 'block', color: r.state === 'QUEUED' ? AMBER : '#b91c1c' }}>{sentence(r.errorMessage)}</span>}
+                  <span style={{ display: 'block', ...mono, ...muted }}>Serial {r.serial} · SHA-256 {r.fingerprintSha256}</span>
+                </span>
+                <span style={{ flex: '0 0 auto', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <Chip {...s} />
+                  {canManage && r.state === 'QUEUED' && (
+                    <ConfirmButton label="Withdraw" confirm="Withdraw this order" busy={busy}
+                      onConfirm={() => act('The order was withdrawn. The certificate was not revoked.', () => call('POST', `/revocations/${r.id}/cancel`))} />
                   )}
                 </span>
               </div>

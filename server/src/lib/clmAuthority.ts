@@ -24,6 +24,7 @@ const SIGNED_CONTEXT = 'QuarkShield CLM signed object v1\n';
 export const GRANT_TYPE = 'quarkshield.clm.grant';
 export const ENROLLMENT_TYPE = 'quarkshield.clm.enrollment';
 export const APPROVER_KEY_TYPE = 'quarkshield.clm.approver_key';
+export const REVOCATION_TYPE = 'quarkshield.clm.revocation';
 
 export const MAX_GRANT_LIFETIME_MS = 400 * 24 * 3600 * 1000;
 
@@ -422,6 +423,55 @@ export const verifyApproverKey = (s: Signed): ApproverKeyStatement => {
   try { raw = parsePublicKey(publicKey); } catch { return refuse('approver key.public_key is not a base64 Ed25519 public key'); }
   verifySigned(s, raw);
   return { tenant, publicKey, label, createdAt, keyId: keyId(raw) };
+};
+
+// ---- Revocation order ------------------------------------------------------------------
+
+export const MAX_REVOCATION_LIFETIME_MS = 30 * 24 * 3600 * 1000;
+/** The reasons an order may give, in the order the Go side lists them. */
+export const REVOCATION_REASONS = ['cessation_of_operation', 'key_compromise', 'superseded', 'unspecified'] as const;
+const SERIAL_RE = /^[0-9a-f]{1,40}$/;
+
+/**
+ * The approver's order to revoke one certificate. A revocation cannot be undone, so it
+ * is never part of a grant and the console cannot write one. The server stores the order
+ * and passes it to a runner, which checks it against the approver key it pinned.
+ */
+export interface Revocation {
+  orderId: string; tenant: string; bindingId: string; fingerprintSha256: string; serial: string;
+  reason: typeof REVOCATION_REASONS[number]; ca: { connector: string; directoryUrl: string };
+  /** Must be true to revoke the certificate the service presents today. */
+  revokeInUse: boolean; issuedAt: Date; expiresAt: Date; bodySha256: string;
+}
+
+export const parseRevocation = (body: Buffer): Revocation => {
+  const f = objectAt('revocation', parseCanonical(body),
+    ['type', 'order_id', 'tenant', 'binding_id', 'fingerprint_sha256', 'serial', 'reason', 'ca', 'revoke_in_use', 'issued_at', 'expires_at']);
+  oneOf(f, 'type', [REVOCATION_TYPE]);
+  const orderId = str(f, 'order_id', ID_RE);
+  const tenant = str(f, 'tenant', TENANT_RE);
+  const bindingId = str(f, 'binding_id', ID_RE);
+  const fingerprintSha256 = str(f, 'fingerprint_sha256', HEX64_RE);
+  const serial = str(f, 'serial', SERIAL_RE);
+  if (serial.length > 1 && serial[0] === '0') refuse('revocation.serial must not start with a zero');
+  const reason = oneOf(f, 'reason', REVOCATION_REASONS);
+  const ca = objectAt('revocation.ca', f.m.ca, ['connector', 'directory_url']);
+  const connector = str(ca, 'connector', ID_RE);
+  const directoryUrl = str(ca, 'directory_url', URL_RE);
+  const revokeInUse = bool(f, 'revoke_in_use');
+  const issuedAt = time(f, 'issued_at');
+  const expiresAt = time(f, 'expires_at');
+  if (expiresAt.getTime() <= issuedAt.getTime()) refuse('revocation.expires_at must be after issued_at');
+  if (expiresAt.getTime() - issuedAt.getTime() > MAX_REVOCATION_LIFETIME_MS) refuse('a revocation order may wait at most 30 days');
+  return { orderId, tenant, bindingId, fingerprintSha256, serial, reason, ca: { connector, directoryUrl }, revokeInUse, issuedAt, expiresAt, bodySha256: sha256Hex(body) };
+};
+
+export const verifyRevocation = (s: Signed, approverKey: Buffer): Revocation => parseRevocation(verifySigned(s, approverKey));
+
+/** Refuses an order that is dated in the future or has run out. A clock a few minutes off is allowed for. */
+export const checkRevocationTime = (r: Revocation, now: Date): void => {
+  if (r.issuedAt.getTime() > now.getTime() + 5 * 60 * 1000) refuse('the revocation order is dated in the future');
+  if (r.expiresAt.getTime() <= now.getTime()) refuse('the revocation order has expired');
 };
 
 // ---- Job -------------------------------------------------------------------------------

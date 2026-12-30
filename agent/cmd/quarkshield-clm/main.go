@@ -8,6 +8,10 @@
 // reloads the web server, checks what the server presents, and puts the old
 // certificate back if that check fails.
 //
+// A runner also carries out revocation orders. Each one is signed by the approver for
+// one certificate; the console cannot order a revocation. A helper keeps a list of the
+// certificates ordered revoked, and never puts one of them back in service.
+//
 // The device trusts one thing: the approver's public key, given to it at enrollment.
 // Every grant is checked against that key here, on the device. Nothing the QuarkShield
 // console sends can widen what a grant allows.
@@ -261,6 +265,101 @@ func reportInstalled(dir string, s *state, client *clm.Client, sent map[string]s
 			fmt.Printf("reported binding %s: installed certificate %s\n", binding, fingerprint)
 		}
 		sent[binding], last[binding] = fingerprint, time.Now()
+	}
+}
+
+// runRevocation leases one revocation order and carries it out. It returns false when
+// none was waiting. Only a runner calls it.
+func runRevocation(dir string, s *state, key ed25519.PrivateKey, approver ed25519.PublicKey, client *clm.Client) (bool, error) {
+	leased, err := client.LeaseRevocation()
+	if err != nil {
+		return false, err
+	}
+	if leased == nil {
+		return false, nil
+	}
+	send := func(result map[string]any) error {
+		if err := client.ReportRevocation(leased.ID, result); err != nil {
+			return fmt.Errorf("revocation %s: the result could not be reported: %w", leased.ID, err)
+		}
+		return nil
+	}
+	// The order is the approver's. Nothing the server says about it is used.
+	order, err := clm.VerifyRevocation(leased.Signed, approver)
+	reason := ""
+	if err != nil {
+		reason = "the revocation order does not verify: " + err.Error()
+	} else {
+		var g *clm.Grant
+		if stored, ok := s.Grants[order.BindingID]; ok {
+			if g, err = clm.VerifyGrant(stored.Signed, approver); err != nil {
+				g = nil
+			}
+		}
+		if err := clm.CheckRevocationForRunner(order, g, s.Tenant, clm.KeyID(key.Public().(ed25519.PublicKey)), leased.CertificatePEM, time.Now()); err != nil {
+			reason = err.Error()
+		}
+	}
+	if reason != "" {
+		fmt.Printf("REFUSED  revocation %s: %s\n", leased.ID, reason)
+		return true, send(map[string]any{"outcome": "refused", "message": reason})
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	res, err := clm.Revoke(ctx, dir, order, leased.CertificatePEM)
+	if err != nil {
+		result := map[string]any{"outcome": "failed", "error_code": "revocation_failed", "message": err.Error()}
+		var se *clm.StepError
+		if errors.As(err, &se) {
+			result["error_code"] = se.Code
+			if se.Retry {
+				result["outcome"] = "retry"
+				if secs := int(se.RetryAfter / time.Second); secs > 0 {
+					result["retry_after_seconds"] = min(secs, 86400)
+				}
+			}
+		}
+		fmt.Printf("%-8s revocation %s: %v\n", result["outcome"], leased.ID, err)
+		return true, send(result)
+	}
+	if res.AlreadyRevoked {
+		fmt.Printf("done     revocation %s: the certificate authority says %s was revoked already\n", leased.ID, order.FingerprintSHA256)
+	} else {
+		fmt.Printf("done     revocation %s: the certificate authority accepted the request for %s\n", leased.ID, order.FingerprintSHA256)
+	}
+	return true, send(map[string]any{"outcome": "done", "fingerprint_sha256": order.FingerprintSHA256, "already_revoked": res.AlreadyRevoked})
+}
+
+// syncRevoked fetches the approver's revocation orders for this helper's bindings and
+// records the certificates they name. Each order is checked against the pinned approver
+// key, so the console cannot add to the list. It asks every 15 minutes.
+func syncRevoked(dir string, s *state, approver ed25519.PublicKey, client *clm.Client, last *time.Time) {
+	if time.Since(*last) < 15*time.Minute {
+		return
+	}
+	*last = time.Now()
+	orders, err := client.RevocationOrders()
+	if err != nil {
+		var se *clm.StatusError
+		if !errors.As(err, &se) || se.Status != 404 { // an older server has no such list
+			fmt.Fprintf(os.Stderr, "quarkshield-clm: the list of revoked certificates could not be read: %v\n", err)
+		}
+		return
+	}
+	byBinding := map[string][]string{}
+	for _, signed := range orders {
+		order, err := clm.VerifyRevocation(signed, approver)
+		if err != nil || order.Tenant != s.Tenant {
+			continue
+		}
+		if _, ok := s.Grants[order.BindingID]; ok {
+			byBinding[order.BindingID] = append(byBinding[order.BindingID], order.FingerprintSHA256)
+		}
+	}
+	for binding, fingerprints := range byBinding {
+		if err := clm.SaveRevoked(dir, binding, fingerprints); err != nil {
+			fmt.Fprintf(os.Stderr, "quarkshield-clm: the revoked certificates of %s could not be recorded: %v\n", binding, err)
+		}
 	}
 }
 
@@ -578,6 +677,7 @@ func main() {
 		client := &clm.Client{Server: s.Server, Key: key}
 		sentCerts, sentAt := map[string]string{}, map[string]time.Time{}
 		renewals := &renewalChecks{next: map[string]time.Time{}}
+		revokedSynced := time.Time{}
 		for {
 			// Grants are read again each round, so a sync-grants in another process is seen.
 			s = loadState(*dir)
@@ -586,14 +686,25 @@ func main() {
 					_ = clm.PruneVersions(*dir, binding, time.Now())
 				}
 				reportInstalled(*dir, s, client, sentCerts, sentAt)
+				// Before any job, so a roll back never restores a certificate ordered revoked.
+				syncRevoked(*dir, s, approver, client, &revokedSynced)
 			}
+			revoked := false
 			if s.Role == "runner" {
 				checkRenewalInfo(*dir, s, approver, client, renewals)
+				var rerr error
+				if revoked, rerr = runRevocation(*dir, s, key, approver, client); rerr != nil {
+					var se *clm.StatusError
+					if !errors.As(rerr, &se) || se.Status != 404 { // an older server has no revocations
+						fmt.Fprintf(os.Stderr, "quarkshield-clm: %v\n", rerr)
+					}
+				}
 			}
 			handled, err := runOne(*dir, s, key, approver, client)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "quarkshield-clm: %v\n", err)
 			}
+			handled = handled || revoked
 			if *once {
 				if err != nil {
 					os.Exit(1)
