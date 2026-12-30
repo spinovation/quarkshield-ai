@@ -379,12 +379,19 @@ func RunScanWithProgress(ctx context.Context, quick bool, customPath string, onP
 func main() {
 	// Internal push-upgrade entry points (updater.go), handled before anything else:
 	//   --agent-version     print the version and exit (self-test of a staged build)
+	//   --version           print the version and the FIPS 140-3 mode, for people
+	//   --tls-probe-child   run one TLS probe outside FIPS mode (probe_isolation.go)
 	//   --upgrade-watchdog  roll back an upgrade that is never confirmed
 	if len(os.Args) == 2 {
 		switch os.Args[1] {
 		case "--agent-version":
 			fmt.Println(AgentReleaseVersion)
 			return
+		case "--version":
+			fmt.Printf("QuarkShield Post-Quantum Guard %s\n%s\n", AgentReleaseVersion, fipsModeLine())
+			return
+		case probeChildFlag:
+			os.Exit(probeChildMain(os.Stdin, os.Stdout))
 		case "--upgrade-watchdog":
 			runUpgradeWatchdog()
 			return

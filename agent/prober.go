@@ -42,9 +42,12 @@ func describeGroup(id tls.CurveID) (name string, quantumSafe bool, size int) {
 	return fmt.Sprintf("Curve 0x%04x", uint16(id)), false, 256
 }
 
-// ProbeEndpoint performs an active outbound TCP/TLS socket handshake against a target host:port
+// probeEndpointInProcess performs an active outbound TCP/TLS socket handshake against a target host:port
 // and audits for active HNDL, Shor's algorithm, and Grover's algorithm vulnerabilities.
-func ProbeEndpoint(rawTarget string) ([]AuditResult, error) {
+//
+// Callers use ProbeEndpoint (probe_isolation.go), which runs this in a child process
+// when this process is in FIPS 140-3 mode.
+func probeEndpointInProcess(rawTarget string) ([]AuditResult, error) {
 	target := strings.TrimSpace(rawTarget)
 	target = strings.TrimPrefix(target, "https://")
 	target = strings.TrimPrefix(target, "http://")
