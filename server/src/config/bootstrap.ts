@@ -10,7 +10,7 @@ const PLACEHOLDER_PW_RE = /replace-with|change[-_ ]?me|changeme|example|password
  * Break-glass administrator.
  *
  * If BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD are set, upsert a
- * superadmin with a bcrypt-hashed password on startup. This guarantees a known
+ * superadmin with a PBKDF2-hashed password on startup. This guarantees a known
  * way in after auth is enforced, without anyone needing to know the legacy
  * seeded password. Set a strong password and rotate/remove after first login.
  */

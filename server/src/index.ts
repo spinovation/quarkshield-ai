@@ -174,9 +174,9 @@ app.use('/api', routes);
 app.get('/health', async (req, res) => {
   try {
     await pool.query('SELECT 1');
-    res.json({ status: 'ok', database: 'ok', service: 'desktop-pqc-scanner-api', version: '2.0.0' });
+    res.json({ status: 'ok', database: 'ok', service: 'desktop-pqc-scanner-api', version: '2.0.0', fipsMode: fipsModeEnabled() });
   } catch (e) {
-    res.status(503).json({ status: 'degraded', database: 'unreachable', service: 'desktop-pqc-scanner-api', version: '2.0.0' });
+    res.status(503).json({ status: 'degraded', database: 'unreachable', service: 'desktop-pqc-scanner-api', version: '2.0.0', fipsMode: fipsModeEnabled() });
   }
 });
 
@@ -222,6 +222,7 @@ if (uiDistDir) {
 
 import https from 'https';
 import { isReservedPath } from './utils/reservedPaths';
+import { fipsModeEnabled } from './utils/fipsMode';
 
 // Helper to start both HTTP and HTTPS listeners
 const startServers = () => {
