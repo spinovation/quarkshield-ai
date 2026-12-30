@@ -37,6 +37,13 @@ type keyFile struct {
 	Ciphertext string `json:"ciphertext"`
 }
 
+// gcmNonceSize is the size of the random nonce the cipher makes for each file.
+const gcmNonceSize = 12
+
+// sealer returns AES-256-GCM in the form that draws its own random nonce and puts it
+// in front of the ciphertext: the only form the Go Cryptographic Module allows when
+// it runs in its strict FIPS 140 mode. The file keeps the nonce in a field of its own,
+// as it always has, so CreateKeyFile splits the two and OpenKeyFile joins them again.
 func sealer(passphrase string, salt []byte, iterations int) (cipher.AEAD, error) {
 	key, err := pbkdf2.Key(sha256.New, passphrase, salt, iterations, 32)
 	if err != nil {
@@ -46,7 +53,7 @@ func sealer(passphrase string, salt []byte, iterations int) (cipher.AEAD, error)
 	if err != nil {
 		return nil, err
 	}
-	return cipher.NewGCM(block)
+	return cipher.NewGCMWithRandomNonce(block)
 }
 
 // CreateKeyFile generates an approver key and writes it to path, which must not exist.
@@ -66,16 +73,14 @@ func CreateKeyFile(path, passphrase string) (ed25519.PublicKey, error) {
 	if err != nil {
 		return nil, err
 	}
-	nonce := make([]byte, aead.NonceSize())
-	if _, err := rand.Read(nonce); err != nil {
-		return nil, err
-	}
+	sealed := aead.Seal(nil, nil, priv.Seed(), []byte(KeyID(pub)))
+	nonce, ct := sealed[:gcmNonceSize], sealed[gcmNonceSize:]
 	kf := keyFile{
 		Type: keyFileType, Version: 1, KeyID: KeyID(pub), PublicKey: b64.EncodeToString(pub),
 		KDF: "pbkdf2-hmac-sha256", Iterations: keyFileIterations, Salt: b64.EncodeToString(salt),
 		Cipher: "aes-256-gcm", Nonce: b64.EncodeToString(nonce),
 		// The key id is bound in, so the public half of the file cannot be swapped.
-		Ciphertext: b64.EncodeToString(aead.Seal(nil, nonce, priv.Seed(), []byte(KeyID(pub)))),
+		Ciphertext: b64.EncodeToString(ct),
 	}
 	out, _ := json.MarshalIndent(kf, "", "  ")
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
@@ -110,10 +115,10 @@ func OpenKeyFile(path, passphrase string) (ed25519.PrivateKey, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(nonce) != aead.NonceSize() {
+	if len(nonce) != gcmNonceSize {
 		return nil, errors.New("the approver key file is damaged")
 	}
-	seed, err := aead.Open(nil, nonce, ct, []byte(kf.KeyID))
+	seed, err := aead.Open(nil, nil, append(nonce, ct...), []byte(kf.KeyID))
 	if err != nil || len(seed) != ed25519.SeedSize {
 		return nil, errors.New("wrong passphrase, or the approver key file is damaged")
 	}

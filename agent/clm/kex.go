@@ -289,9 +289,9 @@ type KexProbe struct {
 // KexProbeFunc makes one handshake offering only the given groups.
 type KexProbeFunc func(ctx context.Context, address, sni string, groups []tls.CurveID) KexProbe
 
-// ProbeKex connects to the listener offering only the given key exchange groups and
-// says which one was negotiated. Trust is not checked: only the key exchange is.
-func ProbeKex(ctx context.Context, address, sni string, groups []tls.CurveID) KexProbe {
+// probeKexInProcess makes the handshake in this process. ProbeKex (kex_child.go) calls
+// it directly, or in a child process when this one is in FIPS mode.
+func probeKexInProcess(ctx context.Context, address, sni string, groups []tls.CurveID) KexProbe {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	raw, err := (&net.Dialer{Timeout: 3 * time.Second}).DialContext(ctx, "tcp", address)

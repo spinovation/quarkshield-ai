@@ -837,3 +837,27 @@ func TestKeyFile(t *testing.T) {
 		t.Fatal("a key file with an altered key id was opened")
 	}
 }
+
+// A key file written before the cipher was changed to the form that draws its own
+// nonce (the only one allowed in strict FIPS 140 mode) must still open: the layout of
+// the file did not change. The file is a throwaway key made for this test.
+func TestKeyFileWrittenByAnEarlierBuildStillOpens(t *testing.T) {
+	const path, id = "testdata/approver_key_v1_test_only.json", "b240aed6441f7bfe389e6de9a53f5fb84c2a41db1e7d6b5a942cf9130bca5bca"
+	priv, err := OpenKeyFile(path, "correct horse battery")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := KeyID(priv.Public().(ed25519.PublicKey)); got != id {
+		t.Fatalf("key id %s, want %s", got, id)
+	}
+	if _, err := OpenKeyFile(path, "correct horse battery!"); err == nil {
+		t.Fatal("a wrong passphrase opened the file")
+	}
+}
+
+func TestExternalBindingRefusesAShortKey(t *testing.T) {
+	c := &ACMEClient{EAB: &EABKey{KeyID: "kid", MACKey: make([]byte, 13)}}
+	if _, err := c.externalBinding(); err == nil || !strings.Contains(err.Error(), "112 bits") {
+		t.Fatalf("a 13-byte key: %v", err)
+	}
+}

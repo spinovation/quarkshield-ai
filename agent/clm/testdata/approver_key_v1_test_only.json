@@ -1,0 +1,12 @@
+{
+  "type": "quarkshield.clm.approver_key_file",
+  "version": 1,
+  "key_id": "b240aed6441f7bfe389e6de9a53f5fb84c2a41db1e7d6b5a942cf9130bca5bca",
+  "public_key": "5Igmj6zbo1QFbcYQakMTfkUP/CJd1lw10slukydjzYs=",
+  "kdf": "pbkdf2-hmac-sha256",
+  "iterations": 600000,
+  "salt": "g782VhfRAG3jTs66i//sSw==",
+  "cipher": "aes-256-gcm",
+  "nonce": "aa8nrVDKmGyW0UHx",
+  "ciphertext": "osk0yz2cycsZ7FRfwQv3+pjc9SiZh2wJT6GF3XWGlCVyrBNUz2bNipppWM9GJtPc"
+}
