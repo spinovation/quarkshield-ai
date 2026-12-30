@@ -42,22 +42,52 @@ var targetActions = []string{"nginx.reload", "apache.reload", "none"}
 
 var weekdays = []string{"MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"}
 
-// Grant states exactly what CLM may do for one certificate on one service.
+// The two kinds of grant. A certificate grant lets CLM renew one certificate. A key
+// exchange grant lets the helper set the TLS key exchange groups of one listener. Each
+// kind has its own fields, so one can never be read as the other.
+const (
+	KindCertificate = "certificate"
+	KindKeyExchange = "key_exchange"
+)
+
+// Key exchange profiles a grant may name, and what it may say about clients that offer
+// only classical groups.
+var (
+	kexProfiles  = []string{"kex-cnsa2", "kex-hybrid-default"}
+	kexClassical = []string{"allowed", "refused"}
+	// The helper writes a directive only for web servers it can check afterwards.
+	kexActions = []string{"nginx.reload"}
+)
+
+// GrantKex is the key exchange a key exchange grant asks for.
+type GrantKex struct {
+	Profile string
+	// ClassicalClients is "allowed" when clients without hybrid key exchange must still
+	// connect, and "refused" when they must not.
+	ClassicalClients string
+}
+
+// Grant states exactly what CLM may do for one certificate on one service, or, for a
+// key exchange grant, for the key exchange of one listener.
 type Grant struct {
-	Version           int
-	GrantID           string
-	Tenant            string
-	BindingID         string
-	DeviceKeySHA256   string
-	RunnerKeySHA256   []string
-	Names             []string
-	CA                GrantCA
-	CryptoProfile     string
-	NewKeyEachRenewal bool
-	Target            GrantTarget
-	Renewal           GrantRenewal
-	Windows           []MaintenanceWindow
-	ExpiresAt         time.Time
+	Kind string
+	// Kex and MaxChangesPerSevenDays are set for a key exchange grant only.
+	Kex                    GrantKex
+	MaxChangesPerSevenDays int
+	Version                int
+	GrantID                string
+	Tenant                 string
+	BindingID              string
+	DeviceKeySHA256        string
+	RunnerKeySHA256        []string
+	Names                  []string
+	CA                     GrantCA
+	CryptoProfile          string
+	NewKeyEachRenewal      bool
+	Target                 GrantTarget
+	Renewal                GrantRenewal
+	Windows                []MaintenanceWindow
+	ExpiresAt              time.Time
 
 	// BodySHA256 identifies the exact signed bytes this grant was read from.
 	BodySHA256 string
@@ -134,136 +164,65 @@ func NameCovers(granted, host string) bool {
 	return false
 }
 
-// ParseGrant validates a grant body. The body must already be verified as signed.
-func ParseGrant(body []byte) (*Grant, error) {
-	obj, err := ParseCanonical(body)
-	if err != nil {
-		return nil, err
-	}
-	f, err := objectAt("grant", obj, "type", "kind", "version", "grant_id", "tenant", "binding_id",
-		"device_key_sha256", "runner_key_sha256", "names", "ca", "crypto_profile", "new_key_each_renewal",
-		"target", "renewal", "maintenance_windows", "expires_at")
-	if err != nil {
-		return nil, err
-	}
-	g := &Grant{BodySHA256: SHA256Hex(body)}
-	if _, err = f.oneOf("type", GrantType); err != nil {
-		return nil, err
-	}
-	// Key-exchange grants are part of the design but have no checks yet, so they are refused.
-	if _, err = f.oneOf("kind", "certificate"); err != nil {
-		return nil, err
-	}
-	if g.Version, err = f.integer("version", 1, 999999999); err != nil {
-		return nil, err
-	}
-	if g.GrantID, err = f.str("grant_id", idRe); err != nil {
-		return nil, err
-	}
-	if g.Tenant, err = f.str("tenant", tenantRe); err != nil {
-		return nil, err
-	}
-	if g.BindingID, err = f.str("binding_id", idRe); err != nil {
-		return nil, err
-	}
-	if g.DeviceKeySHA256, err = f.str("device_key_sha256", hex64Re); err != nil {
-		return nil, err
-	}
-	if g.RunnerKeySHA256, err = hexList(f, "runner_key_sha256", 1, 8); err != nil {
-		return nil, err
-	}
-
+// parseGrantNames reads the host names a grant covers.
+func parseGrantNames(f fields) ([]string, error) {
 	names, err := f.list("names", 1, 100)
 	if err != nil {
 		return nil, err
 	}
 	seen := map[string]bool{}
+	out := make([]string, 0, len(names))
 	for _, e := range names {
 		s, ok := e.(string)
 		if !ok || len(s) > 253 || !dnsNameRe.MatchString(s) || seen[s] {
 			return nil, errors.New("grant.names must hold distinct lowercase DNS names")
 		}
 		seen[s] = true
-		g.Names = append(g.Names, s)
+		out = append(out, s)
 	}
+	return out, nil
+}
 
-	ca, err := objectAt("grant.ca", f.m["ca"], "connector", "directory_url", "backup_connector")
-	if err != nil {
-		return nil, err
-	}
-	if g.CA.Connector, err = ca.str("connector", idRe); err != nil {
-		return nil, err
-	}
-	if g.CA.DirectoryURL, err = ca.str("directory_url", urlRe); err != nil {
-		return nil, err
-	}
-	if m := urlRe.FindStringSubmatch(g.CA.DirectoryURL); m[2] != "" && !validPort(m[2][1:]) {
-		return nil, errors.New("grant.ca.directory_url has a value that is not allowed")
-	}
-	if ca.m["backup_connector"] != nil {
-		if g.CA.BackupConnector, err = ca.str("backup_connector", idRe); err != nil {
-			return nil, err
-		}
-		if g.CA.BackupConnector == g.CA.Connector {
-			return nil, errors.New("grant.ca.backup_connector must differ from the connector")
-		}
-	}
-
-	if g.CryptoProfile, err = f.str("crypto_profile", idRe); err != nil {
-		return nil, err
-	}
-	if g.NewKeyEachRenewal, err = f.boolean("new_key_each_renewal"); err != nil {
-		return nil, err
-	}
-
+// parseGrantTarget reads what the helper does on the host and where it checks the
+// result. g.Names must be set already.
+func parseGrantTarget(f fields, g *Grant, actions []string) error {
 	target, err := objectAt("grant.target", f.m["target"], "action", "verify")
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if g.Target.Action, err = target.oneOf("action", targetActions...); err != nil {
-		return nil, err
+	if g.Target.Action, err = target.oneOf("action", actions...); err != nil {
+		return err
 	}
 	verify, err := objectAt("grant.target.verify", target.m["verify"], "address", "sni")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if g.Target.VerifyAddress, err = verify.str("address", addressRe); err != nil {
-		return nil, err
+		return err
 	}
 	if m := addressRe.FindStringSubmatch(g.Target.VerifyAddress); !validPort(m[3]) {
-		return nil, errors.New("grant.target.verify.address has a value that is not allowed")
+		return errors.New("grant.target.verify.address has a value that is not allowed")
 	}
 	if g.Target.VerifySNI, err = verify.str("sni", dnsNameRe); err != nil {
-		return nil, err
+		return err
 	}
 	covered := false
 	for _, n := range g.Names {
 		covered = covered || NameCovers(n, g.Target.VerifySNI)
 	}
 	if strings.HasPrefix(g.Target.VerifySNI, "*.") || !covered {
-		return nil, errors.New("grant.target.verify.sni must be a host name covered by grant.names")
+		return errors.New("grant.target.verify.sni must be a host name covered by grant.names")
 	}
+	return nil
+}
 
-	renewal, err := objectAt("grant.renewal", f.m["renewal"], "use_ari", "fallback_lifetime_fraction_remaining", "max_orders_per_7_days")
-	if err != nil {
-		return nil, err
-	}
-	if g.Renewal.UseARI, err = renewal.boolean("use_ari"); err != nil {
-		return nil, err
-	}
-	frac, ok := renewal.m["fallback_lifetime_fraction_remaining"].(json.Number)
-	if !ok || !fracRe.MatchString(string(frac)) || string(frac) < "0.1" || string(frac) > "0.9" {
-		return nil, errors.New("grant.renewal.fallback_lifetime_fraction_remaining must be from 0.1 to 0.9")
-	}
-	g.Renewal.FallbackFraction = string(frac)
-	if g.Renewal.MaxOrdersPerSevenDays, err = renewal.integer("max_orders_per_7_days", 1, 20); err != nil {
-		return nil, err
-	}
-
+// parseGrantWindows reads the times at which the helper may change the host.
+func parseGrantWindows(f fields) ([]MaintenanceWindow, error) {
 	windows, err := f.list("maintenance_windows", 0, 14)
 	if err != nil {
 		return nil, err
 	}
+	var out []MaintenanceWindow
 	for i, w := range windows {
 		wf, err := objectAt(fmt.Sprintf("grant.maintenance_windows[%d]", i), w, "days", "start_utc", "end_utc")
 		if err != nil {
@@ -296,7 +255,164 @@ func ParseGrant(body []byte) (*Grant, error) {
 		if mw.StartUTC == mw.EndUTC {
 			return nil, fmt.Errorf("%s must differ from the start", wf.path("end_utc"))
 		}
-		g.Windows = append(g.Windows, mw)
+		out = append(out, mw)
+	}
+	return out, nil
+}
+
+// parseKexGrant reads a key exchange grant. It has no certificate authority, no runner
+// and no renewal rule: the helper alone changes one setting of one listener.
+func parseKexGrant(obj map[string]interface{}, body []byte) (*Grant, error) {
+	f, err := objectAt("grant", obj, "type", "kind", "version", "grant_id", "tenant", "binding_id",
+		"device_key_sha256", "names", "key_exchange", "target", "max_changes_per_7_days", "maintenance_windows", "expires_at")
+	if err != nil {
+		return nil, err
+	}
+	g := &Grant{Kind: KindKeyExchange, BodySHA256: SHA256Hex(body)}
+	if _, err = f.oneOf("type", GrantType); err != nil {
+		return nil, err
+	}
+	if g.Version, err = f.integer("version", 1, 999999999); err != nil {
+		return nil, err
+	}
+	if g.GrantID, err = f.str("grant_id", idRe); err != nil {
+		return nil, err
+	}
+	if g.Tenant, err = f.str("tenant", tenantRe); err != nil {
+		return nil, err
+	}
+	if g.BindingID, err = f.str("binding_id", idRe); err != nil {
+		return nil, err
+	}
+	if g.DeviceKeySHA256, err = f.str("device_key_sha256", hex64Re); err != nil {
+		return nil, err
+	}
+	// The setting applies to a whole listener, so the grant names every host name on it.
+	if g.Names, err = parseGrantNames(f); err != nil {
+		return nil, err
+	}
+	kx, err := objectAt("grant.key_exchange", f.m["key_exchange"], "profile", "classical_clients")
+	if err != nil {
+		return nil, err
+	}
+	if g.Kex.Profile, err = kx.oneOf("profile", kexProfiles...); err != nil {
+		return nil, err
+	}
+	if g.Kex.ClassicalClients, err = kx.oneOf("classical_clients", kexClassical...); err != nil {
+		return nil, err
+	}
+	if err = parseGrantTarget(f, g, kexActions); err != nil {
+		return nil, err
+	}
+	if g.MaxChangesPerSevenDays, err = f.integer("max_changes_per_7_days", 1, 20); err != nil {
+		return nil, err
+	}
+	if g.Windows, err = parseGrantWindows(f); err != nil {
+		return nil, err
+	}
+	if g.ExpiresAt, err = parseTime(f, "expires_at"); err != nil {
+		return nil, err
+	}
+	return g, nil
+}
+
+// ParseGrant validates a grant body. The body must already be verified as signed.
+func ParseGrant(body []byte) (*Grant, error) {
+	obj, err := ParseCanonical(body)
+	if err != nil {
+		return nil, err
+	}
+	// The kind decides which fields the grant must have, so it is read first.
+	if obj["kind"] == KindKeyExchange {
+		return parseKexGrant(obj, body)
+	}
+	f, err := objectAt("grant", obj, "type", "kind", "version", "grant_id", "tenant", "binding_id",
+		"device_key_sha256", "runner_key_sha256", "names", "ca", "crypto_profile", "new_key_each_renewal",
+		"target", "renewal", "maintenance_windows", "expires_at")
+	if err != nil {
+		return nil, err
+	}
+	g := &Grant{Kind: KindCertificate, BodySHA256: SHA256Hex(body)}
+	if _, err = f.oneOf("type", GrantType); err != nil {
+		return nil, err
+	}
+	if _, err = f.oneOf("kind", KindCertificate, KindKeyExchange); err != nil {
+		return nil, err
+	}
+	if g.Version, err = f.integer("version", 1, 999999999); err != nil {
+		return nil, err
+	}
+	if g.GrantID, err = f.str("grant_id", idRe); err != nil {
+		return nil, err
+	}
+	if g.Tenant, err = f.str("tenant", tenantRe); err != nil {
+		return nil, err
+	}
+	if g.BindingID, err = f.str("binding_id", idRe); err != nil {
+		return nil, err
+	}
+	if g.DeviceKeySHA256, err = f.str("device_key_sha256", hex64Re); err != nil {
+		return nil, err
+	}
+	if g.RunnerKeySHA256, err = hexList(f, "runner_key_sha256", 1, 8); err != nil {
+		return nil, err
+	}
+
+	if g.Names, err = parseGrantNames(f); err != nil {
+		return nil, err
+	}
+
+	ca, err := objectAt("grant.ca", f.m["ca"], "connector", "directory_url", "backup_connector")
+	if err != nil {
+		return nil, err
+	}
+	if g.CA.Connector, err = ca.str("connector", idRe); err != nil {
+		return nil, err
+	}
+	if g.CA.DirectoryURL, err = ca.str("directory_url", urlRe); err != nil {
+		return nil, err
+	}
+	if m := urlRe.FindStringSubmatch(g.CA.DirectoryURL); m[2] != "" && !validPort(m[2][1:]) {
+		return nil, errors.New("grant.ca.directory_url has a value that is not allowed")
+	}
+	if ca.m["backup_connector"] != nil {
+		if g.CA.BackupConnector, err = ca.str("backup_connector", idRe); err != nil {
+			return nil, err
+		}
+		if g.CA.BackupConnector == g.CA.Connector {
+			return nil, errors.New("grant.ca.backup_connector must differ from the connector")
+		}
+	}
+
+	if g.CryptoProfile, err = f.str("crypto_profile", idRe); err != nil {
+		return nil, err
+	}
+	if g.NewKeyEachRenewal, err = f.boolean("new_key_each_renewal"); err != nil {
+		return nil, err
+	}
+
+	if err = parseGrantTarget(f, g, targetActions); err != nil {
+		return nil, err
+	}
+
+	renewal, err := objectAt("grant.renewal", f.m["renewal"], "use_ari", "fallback_lifetime_fraction_remaining", "max_orders_per_7_days")
+	if err != nil {
+		return nil, err
+	}
+	if g.Renewal.UseARI, err = renewal.boolean("use_ari"); err != nil {
+		return nil, err
+	}
+	frac, ok := renewal.m["fallback_lifetime_fraction_remaining"].(json.Number)
+	if !ok || !fracRe.MatchString(string(frac)) || string(frac) < "0.1" || string(frac) > "0.9" {
+		return nil, errors.New("grant.renewal.fallback_lifetime_fraction_remaining must be from 0.1 to 0.9")
+	}
+	g.Renewal.FallbackFraction = string(frac)
+	if g.Renewal.MaxOrdersPerSevenDays, err = renewal.integer("max_orders_per_7_days", 1, 20); err != nil {
+		return nil, err
+	}
+
+	if g.Windows, err = parseGrantWindows(f); err != nil {
+		return nil, err
 	}
 
 	if g.ExpiresAt, err = parseTime(f, "expires_at"); err != nil {
@@ -343,6 +459,9 @@ func (g *Grant) AuthorizesDevice(tenant, role, keySHA256 string) error {
 			}
 		}
 	}
+	if role == "runner" && g.Kind == KindKeyExchange {
+		return errors.New("a key exchange grant names no runner")
+	}
 	return errors.New("the grant does not name this device")
 }
 
@@ -350,12 +469,27 @@ func (g *Grant) AuthorizesDevice(tenant, role, keySHA256 string) error {
 type GrantRecord struct {
 	Version    int
 	BodySHA256 string
+	// Kind of the grant on record. Empty means a certificate grant, for records written
+	// before key exchange grants existed.
+	Kind string
 }
 
 // CheckSuccession refuses a replayed grant. A newer version replaces the one on
 // record. The same version is accepted only when it is the same signed bytes.
 func (g *Grant) CheckSuccession(last *GrantRecord) error {
-	if last == nil || g.Version > last.Version {
+	if last == nil {
+		return nil
+	}
+	// A binding is for a certificate or for a key exchange, for good. A new version
+	// cannot turn one into the other.
+	lastKind := last.Kind
+	if lastKind == "" {
+		lastKind = KindCertificate
+	}
+	if g.Kind != lastKind {
+		return fmt.Errorf("the binding has a %s grant on record, and a %s grant was presented for it; use a binding of its own", lastKind, g.Kind)
+	}
+	if g.Version > last.Version {
 		return nil
 	}
 	if g.Version == last.Version && g.BodySHA256 == last.BodySHA256 {
@@ -377,8 +511,21 @@ func (g *Grant) Body() ([]byte, error) {
 	if g.CA.BackupConnector != "" {
 		backup = g.CA.BackupConnector
 	}
+	if g.Kind == KindKeyExchange {
+		return Canonical(map[string]interface{}{
+			"type": GrantType, "kind": KindKeyExchange, "version": g.Version, "grant_id": g.GrantID,
+			"tenant": g.Tenant, "binding_id": g.BindingID, "device_key_sha256": g.DeviceKeySHA256,
+			"names":        g.Names,
+			"key_exchange": map[string]interface{}{"profile": g.Kex.Profile, "classical_clients": g.Kex.ClassicalClients},
+			"target": map[string]interface{}{"action": g.Target.Action,
+				"verify": map[string]interface{}{"address": g.Target.VerifyAddress, "sni": g.Target.VerifySNI}},
+			"max_changes_per_7_days": g.MaxChangesPerSevenDays,
+			"maintenance_windows":    windows,
+			"expires_at":             g.ExpiresAt.UTC().Format("2006-01-02T15:04:05Z"),
+		})
+	}
 	return Canonical(map[string]interface{}{
-		"type": GrantType, "kind": "certificate", "version": g.Version, "grant_id": g.GrantID,
+		"type": GrantType, "kind": KindCertificate, "version": g.Version, "grant_id": g.GrantID,
 		"tenant": g.Tenant, "binding_id": g.BindingID, "device_key_sha256": g.DeviceKeySHA256,
 		"runner_key_sha256": g.RunnerKeySHA256, "names": g.Names,
 		"ca":             map[string]interface{}{"connector": g.CA.Connector, "directory_url": g.CA.DirectoryURL, "backup_connector": backup},

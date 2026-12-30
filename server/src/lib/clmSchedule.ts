@@ -107,6 +107,8 @@ export const holdUntil = (ended: EndedJob[]): { until: Date; why: string } | nul
 };
 
 export interface ScheduleFacts {
+  /** 'key_exchange' for a binding whose grant sets a listener's key exchange. Absent means a certificate. */
+  kind?: string;
   licensed: boolean;
   paused: boolean;
   managedBy: string;
@@ -149,12 +151,15 @@ export const decideSchedule = (f: ScheduleFacts, now: Date): Schedule => {
   const byAri = timing?.timedBy === 'ari';
   const day = (d: Date) => d.toISOString().slice(0, 10);
   const say = (status: ScheduleStatus, reason: string, heldUntil: Date | null = null): Schedule => ({ status, reason, dueAt, heldUntil, timedBy: timing ? timing.timedBy : null });
-  if (f.activeJobId) return say('in_progress', `a renewal is in progress (${f.activeJobId})`);
+  const kex = f.kind === 'key_exchange';
+  if (f.activeJobId) return say('in_progress', `a ${kex ? 'key exchange change' : 'renewal'} is in progress (${f.activeJobId})`);
   if (!f.licensed) return say('off', 'the CLM license is not active');
   if (f.managedBy !== 'clm') return say('off', 'this binding is not managed by QuarkShield');
   if (f.paused) return say('off', 'the binding is paused');
   if (!f.deviceActive) return say('off', 'the helper device is revoked');
   if (f.grantProblem) return say('off', f.grantProblem);
+  // A key exchange is changed when a person starts it. Nothing about it comes due.
+  if (kex) return say('off', 'a key exchange change is started by hand; it has no schedule');
   if (!f.runnerActive) return say('off', 'none of the runners named in the grant is active');
   if (!f.installed) return say('off', 'the helper has not reported an installed certificate; start the first renewal by hand, or adopt the certificate in use');
   if (dueAt!.getTime() > now.getTime()) {

@@ -48,6 +48,8 @@ type Outcome struct {
 	Code        string
 	Message     string
 	Fingerprint string
+	// Group is the key exchange group a key exchange job put in place or saw negotiated.
+	Group string
 }
 
 func (o Outcome) Error() string { return o.Message }
@@ -62,11 +64,15 @@ func rolledBack(code, format string, a ...any) Outcome {
 
 // ---- Commands for an action ------------------------------------------------------------
 
-// ActionCommands are the two commands of a reload action. Each is a program and its
-// arguments. No shell is involved.
+// ActionCommands are the commands of a reload action. Each is a program and its
+// arguments. No shell is involved. Test and Reload are needed for every job. Version
+// and Dump are used by key exchange jobs only: Version prints which TLS library the web
+// server uses, and Dump prints the whole configuration, as "nginx -V" and "nginx -T" do.
 type ActionCommands struct {
-	Test   []string `json:"test"`
-	Reload []string `json:"reload"`
+	Test    []string `json:"test"`
+	Reload  []string `json:"reload"`
+	Version []string `json:"version,omitempty"`
+	Dump    []string `json:"dump,omitempty"`
 }
 
 // HelperConfig is helper.json: the customer's own commands for the built-in actions.
@@ -104,7 +110,10 @@ func LoadHelperConfig(path string) (*HelperConfig, error) {
 		if c == nil {
 			return nil, fmt.Errorf("%s: action %q is empty", path, name)
 		}
-		for what, argv := range map[string][]string{"test": c.Test, "reload": c.Reload} {
+		for what, argv := range map[string][]string{"test": c.Test, "reload": c.Reload, "version": c.Version, "dump": c.Dump} {
+			if len(argv) == 0 && (what == "version" || what == "dump") {
+				continue
+			}
 			if len(argv) == 0 || len(argv) > 16 || !filepath.IsAbs(argv[0]) {
 				return nil, fmt.Errorf("%s: %s.%s must be a program given by its full path, with at most 15 arguments", path, name, what)
 			}
@@ -160,9 +169,9 @@ func commandsFor(dir, action string) (*ActionCommands, error) {
 			return nil, errors.New("nginx was not found in the system directories; name its commands in helper.json")
 		}
 		if systemctl != "" {
-			return &ActionCommands{Test: []string{nginx, "-t"}, Reload: []string{systemctl, "reload", "nginx"}}, nil
+			return &ActionCommands{Test: []string{nginx, "-t"}, Reload: []string{systemctl, "reload", "nginx"}, Version: []string{nginx, "-V"}, Dump: []string{nginx, "-T"}}, nil
 		}
-		return &ActionCommands{Test: []string{nginx, "-t"}, Reload: []string{nginx, "-s", "reload"}}, nil
+		return &ActionCommands{Test: []string{nginx, "-t"}, Reload: []string{nginx, "-s", "reload"}, Version: []string{nginx, "-V"}, Dump: []string{nginx, "-T"}}, nil
 	case "apache.reload":
 		ctl, service := findProgram("apache2ctl"), "apache2"
 		if ctl == "" {

@@ -15,7 +15,7 @@ import { execFileSync } from 'child_process';
 import path from 'path';
 import {
   canonical, parseCanonical, parseSigned, parsePublicKey, verifyGrant, verifyEnrollment, verifyApproverKey,
-  checkGrantTime, checkGrantDevice, checkGrantSuccession, parseJob, checkJob, nameCovers, ClmError, Grant, Signed,
+  checkGrantTime, checkGrantDevice, checkGrantSuccession, parseJob, checkJob, nameCovers, ClmError, Grant, Signed, kexGroupList,
 } from '../src/lib/clmAuthority';
 import { verifyRevocation, checkRevocationTime, REVOCATION_TYPE } from '../src/lib/clmAuthority';
 import { normalSerial, readCertToRevoke, parseRevocationResult, revocationTransition } from '../src/lib/clmRevocations';
@@ -26,7 +26,7 @@ import { JOB_STEPS, stepRole } from '../src/lib/clmAuthority';
 import { licenseState, parseLicenseInput, LicenseInputError, PLAN_DEFAULTS, NO_LICENSE, MAX_BINDINGS_CEILING } from '../src/lib/clmLicense';
 import {
   JOB_STATES, JobState, OUTCOMES, cancellable, checkCsr, leasableStates, midSwitch, namesOutsideGrant, nextStep, parseResult,
-  readIssuedChain, retryDelayMs, transition,
+  readIssuedChain, retryDelayMs, transition, eventForKind,
 } from '../src/lib/clmJobs';
 import {
   ARI_FRESH_MS, CANCEL_HOLD_MS, ScheduleFacts, Window, ariRenewAt, decideSchedule, holdUntil, nextWindowOpen, readInstalledCert, renewalDueAt, renewalTiming, windowOpen,
@@ -895,5 +895,151 @@ test('revocation: an order is stored, leased to the named runner once, and recor
     assert.ok(types.includes(want), `no ${want} event`);
   }
   assert.ok(log.events.every(e => !e.body.includes('BEGIN CERTIFICATE')), 'the log holds fingerprints, not certificates');
+  await wipe();
+});
+
+// ---- Hybrid key exchange ----------------------------------------------------------------
+
+test('key exchange: a grant of its own kind, read strictly', () => {
+  const signed = V.cases.find(c => c.name === 'good key exchange grant')!.signed;
+  const g = verifyGrant(parseSigned(JSON.stringify(signed)), approver);
+  assert.equal(g.kind, 'key_exchange');
+  assert.deepEqual(g.kex, { profile: 'kex-hybrid-default', classicalClients: 'allowed' });
+  assert.deepEqual([g.runnerKeySha256, g.ca.connector, g.renewal.maxOrdersPerSevenDays, g.target.action], [[], '', 3, 'nginx.reload']);
+  // The groups are what the helper writes; both sides derive them from the profile alone.
+  assert.equal(kexGroupList(g.kex!), 'X25519MLKEM768:X25519:prime256v1');
+  assert.equal(kexGroupList({ profile: 'kex-hybrid-default', classicalClients: 'refused' }), 'X25519MLKEM768');
+  assert.equal(kexGroupList({ profile: 'kex-cnsa2', classicalClients: 'allowed' }), 'SecP384r1MLKEM1024:secp384r1');
+  assert.equal(kexGroupList({ profile: 'kex-cnsa2', classicalClients: 'refused' }), 'SecP384r1MLKEM1024');
+  // No runner may act under it, and the helper it names may.
+  assert.equal(outcome(() => checkGrantDevice(g, 'examplecorp', 'helper', V.helper_key_sha256)), null);
+  assert.notEqual(outcome(() => checkGrantDevice(g, 'examplecorp', 'runner', V.runner_key_sha256)), null);
+
+  // A binding keeps its kind for good.
+  const cert = goodGrant!;
+  assert.match(outcome(() => checkGrantSuccession(g, { version: 1, bodySha256: 'x' })) || '', /certificate grant on record, and a key_exchange grant/);
+  assert.match(outcome(() => checkGrantSuccession(g, { version: 1, bodySha256: 'x', kind: 'certificate' })) || '', /use a binding of its own/);
+  assert.match(outcome(() => checkGrantSuccession(cert, { version: 1, bodySha256: 'x', kind: 'key_exchange' })) || '', /key_exchange grant on record, and a certificate grant/);
+  assert.equal(outcome(() => checkGrantSuccession(g, null)), null);
+  assert.equal(outcome(() => checkGrantSuccession(g, { version: 1, bodySha256: g.bodySha256, kind: 'key_exchange' })), null);
+
+  // Jobs: the kind of the job must be that of the grant, and a key exchange has no key or order step.
+  const job = (kind: string, step: string) => parseJob(JSON.stringify({ job_id: 'job_01', binding_id: g.bindingId, grant_id: g.grantId, grant_version: 1,
+    kind, step, trigger: 'manual', lease_expires_at: '2027-01-10T00:15:00Z' }));
+  for (const step of ['DEPLOY', 'VERIFY', 'CLEANUP']) assert.equal(outcome(() => checkJob(job('key_exchange', step), g, now)), null, step);
+  assert.match(outcome(() => checkJob(job('certificate', 'DEPLOY'), g, now)) || '', /the grant on record is a key_exchange grant/);
+  assert.match(outcome(() => checkJob(job('key_exchange', 'ORDER'), g, now)) || '', /has no step ORDER/);
+  assert.match(outcome(() => checkJob(job('key_exchange', 'GENERATE_KEY_AND_CSR'), g, now)) || '', /has no step GENERATE_KEY_AND_CSR/);
+});
+
+test('key exchange: results, event names and the schedule', () => {
+  assert.equal(parseResult({ step: 'VERIFY', outcome: 'done', key_exchange_group: 'X25519MLKEM768' }).keyExchangeGroup, 'X25519MLKEM768');
+  for (const bad of ['', 'X25519; ssl_protocols SSLv3', 'a'.repeat(41), 7, null]) {
+    assert.match(outcome_(() => parseResult({ step: 'VERIFY', outcome: 'done', key_exchange_group: bad })) || '', /key_exchange_group/);
+  }
+  assert.deepEqual(['CERT_DEPLOYED', 'CERT_VERIFIED', 'JOB_CLOSED', 'JOB_ROLLED_BACK'].map(e => eventForKind('key_exchange', e)), ['KEX_APPLIED', 'KEX_VERIFIED', 'JOB_CLOSED', 'JOB_ROLLED_BACK']);
+  assert.deepEqual(['CERT_DEPLOYED', 'CERT_VERIFIED'].map(e => eventForKind('certificate', e)), ['CERT_DEPLOYED', 'CERT_VERIFIED']);
+  // The first step of a key exchange job is the one on the host, and it can only end done, rolled back or needing attention.
+  assert.equal(nextStep('ISSUED'), 'DEPLOY');
+  assert.equal(transition('ISSUED', 'DEPLOY', 'rolled_back').state, 'ROLLED_BACK');
+  assert.notEqual(outcome_(() => transition('ISSUED', 'DEPLOY', 'failed')), null);
+
+  // Nothing about a key exchange comes due: the scheduler leaves such a binding alone.
+  const facts: ScheduleFacts = { kind: 'key_exchange', licensed: true, paused: false, managedBy: 'clm', deviceActive: true, grantProblem: null,
+    fraction: 0, maxOrdersPerSevenDays: 3, runnerActive: false, installed: null, activeJobId: null, recentJobs: 0, ended: [] };
+  const at = new Date('2027-03-03T12:00:00Z');
+  assert.deepEqual([decideSchedule(facts, at).status, decideSchedule(facts, at).reason], ['off', 'a key exchange change is started by hand; it has no schedule']);
+  assert.match(decideSchedule({ ...facts, activeJobId: 'job_1' }, at).reason, /key exchange change is in progress/);
+  assert.equal(decideSchedule({ ...facts, grantProblem: 'the grant has expired' }, at).reason, 'the grant has expired');
+  assert.deepEqual(Object.keys(activityDetails(JSON.stringify({ kind: 'key_exchange', profile: 'kex-cnsa2', classical_clients: 'refused', key_exchange_group: 'SecP384r1MLKEM1024', directive: 'x' }))).sort(),
+    ['classical_clients', 'key_exchange_group', 'kind', 'profile']);
+});
+
+test('key exchange: a job starts at the host step, waits for a window, and is recorded under its own names', { skip }, async () => {
+  const { default: pool, initDb } = await import('../src/config/db');
+  const { leaseNextJob, reportJobResult, startJob, JobRefused } = await import('../src/lib/clmJobStore');
+  const { runClmScheduler, bindingSchedules } = await import('../src/lib/clmScheduler');
+  const { exportClmEvents } = await import('../src/lib/clmEvents');
+  await initDb();
+  const T = 'clmkextest';
+  const wipe = async () => {
+    for (const t of ['clm_jobs', 'clm_grants', 'clm_bindings', 'clm_devices', 'clm_approver_keys', 'clm_job_events', 'clm_licenses']) await pool.query(`DELETE FROM ${t} WHERE tenant_name = $1`, [T]);
+  };
+  await wipe();
+  // The good key exchange grant of the shared cases: three changes a week, windows on SAT and SUN 01:00 to 05:00 UTC.
+  const signed = V.cases.find(c => c.name === 'good key exchange grant')!.signed;
+  const body = Buffer.from(signed.body, 'base64').toString('latin1');
+  const H = { id: 'dev_kx_h', tenant: T, role: 'helper' as const, keySha256: V.helper_key_sha256 };
+  const R = { id: 'dev_kx_r', tenant: T, role: 'runner' as const, keySha256: V.runner_key_sha256 };
+  await pool.query(`INSERT INTO clm_approver_keys (tenant_name, key_id, public_key, label, status, statement, registered_by) VALUES ($1, 'k1', 'x', 'Approver', 'active', 'x', 'test')`, [T]);
+  for (const d of [H, R]) {
+    await pool.query(`INSERT INTO clm_devices (id, tenant_name, role, host, public_key, key_sha256, key_protection, enrollment, approver_key_id) VALUES ($1, $2, $3, 'h', 'x', $4, 'software', 'x', 'k1')`,
+      [d.id, T, d.role, d.keySha256]);
+  }
+  const B = 'bnd_kx_listener';
+  await pool.query(`INSERT INTO clm_bindings (id, tenant_name, device_id, label, created_by) VALUES ($1, $2, $3, 'x', 'test')`, [B, T, H.id]);
+  await pool.query(`INSERT INTO clm_grants (binding_id, version, grant_id, tenant_name, body, body_sha256, signature, approver_key_id, runner_keys, expires_at, created_by, kind)
+                    VALUES ($1, 1, 'grt_kex_01', $2, $3, 'x', 'x', 'k1', '{}', '2027-12-16T00:00:00Z', 'test', 'key_exchange')`, [B, T, body]);
+  await pool.query(`INSERT INTO clm_licenses (tenant_name, plan, status, max_bindings, max_devices, expires_at, granted_by, updated_by) VALUES ($1, 'pilot', 'active', 10, 10, '2028-01-01T00:00:00Z', 'test', 'test')`, [T]);
+  const by = { trigger: 'manual' as const, createdBy: 'admin@example.com', actor: 'user:admin@example.com' };
+  const start = (at: Date, trigger: 'manual' | 'expiry' = 'manual') => startJob(pool as any, T, B, { ...by, trigger }, at);
+  const refusal = async (p: Promise<unknown>) => { const r = await p as { refusal?: [number, string] }; assert.ok(r.refusal, 'started, but it must be refused'); return r.refusal!; };
+
+  // Wednesday: no schedule, and the scheduler starts nothing for the binding.
+  const wed = new Date('2027-03-03T12:00:00Z');
+  assert.deepEqual([(await bindingSchedules(T, wed)).get(B)!.status, (await bindingSchedules(T, wed)).get(B)!.reason], ['off', 'a key exchange change is started by hand; it has no schedule']);
+  assert.deepEqual((await runClmScheduler(wed)).started.filter(s => s.tenant === T), []);
+  assert.deepEqual(await refusal(start(wed, 'expiry')), [409, 'A key exchange change is started by hand.']);
+
+  // Started by hand, with no runner in the grant. The job has no key or order step.
+  const started = await start(wed) as { job: any };
+  const J = started.job.id;
+  assert.deepEqual([started.job.kind, started.job.state, started.job.trigger], ['key_exchange', 'ISSUED', 'manual']);
+  assert.deepEqual(await refusal(start(wed)), [409, `This binding already has a change in progress (${J}).`]);
+  assert.match((await bindingSchedules(T, wed)).get(B)!.reason, /key exchange change is in progress/);
+
+  // Outside the maintenance windows of the grant nothing is handed out. A runner never gets it.
+  assert.equal(await leaseNextJob(H, wed), null);
+  assert.equal((await pool.query(`SELECT not_before FROM clm_jobs WHERE id = $1`, [J])).rows[0].not_before.toISOString(), '2027-03-06T01:00:00.000Z');
+  const sat = new Date('2027-03-06T02:00:00Z');
+  assert.equal(await leaseNextJob(R, sat), null);
+  const leased = (await leaseNextJob(H, sat))!;
+  assert.deepEqual([leased.job.kind, leased.job.step, leased.job.job_id, leased.data], ['key_exchange', 'DEPLOY', J, {}]);
+  parseJob(canonical(leased.job));
+
+  // The helper reports the group, never a certificate.
+  const refused = async (input: any) => { await assert.rejects(reportJobResult(H, J, input, sat), (e: any) => e instanceof JobRefused && e.status === 400); };
+  await refused({ step: 'DEPLOY', outcome: 'done' });
+  await refused({ step: 'DEPLOY', outcome: 'done', keyExchangeGroup: 'X25519MLKEM768', fingerprintSha256: 'a'.repeat(64) });
+  await refused({ step: 'DEPLOY', outcome: 'failed', errorCode: 'x' });
+  assert.equal((await reportJobResult(H, J, { step: 'DEPLOY', outcome: 'done', keyExchangeGroup: 'X25519MLKEM768' }, sat)).state, 'DEPLOYED');
+  assert.equal((await leaseNextJob(H, sat))!.job.step, 'VERIFY');
+  assert.equal((await reportJobResult(H, J, { step: 'VERIFY', outcome: 'done', keyExchangeGroup: 'X25519MLKEM768' }, sat)).state, 'VERIFIED');
+  assert.equal((await leaseNextJob(H, sat))!.job.step, 'CLEANUP');
+  assert.equal((await reportJobResult(H, J, { step: 'CLEANUP', outcome: 'done' }, sat)).state, 'CLOSED');
+  // The binding holds no certificate afterwards.
+  assert.equal((await pool.query(`SELECT installed_fingerprint FROM clm_bindings WHERE id = $1`, [B])).rows[0].installed_fingerprint, null);
+
+  // A second change that the helper rolls back at the check, and a third. The grant allows three a week.
+  const J2 = ((await start(sat)) as { job: any }).job.id;
+  await leaseNextJob(H, sat);
+  await reportJobResult(H, J2, { step: 'DEPLOY', outcome: 'done', keyExchangeGroup: 'X25519MLKEM768' }, sat);
+  await leaseNextJob(H, sat);
+  assert.equal((await reportJobResult(H, J2, { step: 'VERIFY', outcome: 'rolled_back', errorCode: 'kex_not_as_granted', message: 'the listener declined a handshake that offered only X25519MLKEM768' }, sat)).state, 'ROLLED_BACK');
+  const row2 = (await pool.query(`SELECT state, active, error_code FROM clm_jobs WHERE id = $1`, [J2])).rows[0];
+  assert.deepEqual([row2.state, row2.active, row2.error_code], ['ROLLED_BACK', false, 'kex_not_as_granted']);
+  const J3 = ((await start(sat)) as { job: any }).job.id;
+  await leaseNextJob(H, sat);
+  assert.equal((await reportJobResult(H, J3, { step: 'DEPLOY', outcome: 'rolled_back', errorCode: 'openssl_too_old', message: 'x' }, sat)).state, 'ROLLED_BACK');
+  assert.deepEqual(await refusal(start(sat)), [429, 'A key exchange change cannot start: the grant allows 3 in 7 days, and 3 were started.']);
+
+  const events = (await exportClmEvents(T)).events;
+  const types = events.map((e: any) => e.event_type);
+  for (const want of ['JOB_SCHEDULED', 'JOB_LEASED', 'KEX_APPLIED', 'KEX_VERIFIED', 'JOB_CLOSED', 'JOB_ROLLED_BACK']) assert.ok(types.includes(want), `no ${want} event`);
+  for (const not of ['CERT_DEPLOYED', 'CERT_VERIFIED', 'CERT_ISSUED', 'KEY_GENERATED']) assert.ok(!types.includes(not), `a ${not} event was recorded for a key exchange job`);
+  const applied = JSON.parse(events.find((e: any) => e.event_type === 'KEX_APPLIED')!.body);
+  assert.deepEqual([applied.key_exchange_group, applied.binding_id], ['X25519MLKEM768', B]);
+  const scheduled = JSON.parse(events.find((e: any) => e.event_type === 'JOB_SCHEDULED')!.body);
+  assert.deepEqual([scheduled.kind, scheduled.profile, scheduled.classical_clients], ['key_exchange', 'kex-hybrid-default', 'allowed']);
   await wipe();
 });

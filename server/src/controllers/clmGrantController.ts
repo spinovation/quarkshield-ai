@@ -5,7 +5,7 @@ import pool from '../config/db';
 import { auditSupportEvent } from '../lib/supportAccess';
 import {
   ClmError, Grant, Signed, SIGNED_ALG, SIGNED_TYPE, parseGrant, parsePublicKey, parseSigned, verifyGrant,
-  checkGrantTime, checkGrantSuccession,
+  checkGrantTime, checkGrantSuccession, kexGroupList,
 } from '../lib/clmAuthority';
 import { bindingSchedules } from '../lib/clmScheduler';
 import { appendClmEvent } from '../lib/clmEvents';
@@ -41,7 +41,11 @@ const grantView = (r: any) => {
   return {
     bindingId: r.binding_id, grantId: r.grant_id, version: r.version, approverKeyId: r.approver_key_id,
     expiresAt: r.expires_at, createdBy: r.created_by, createdAt: r.created_at,
-    names: g?.names ?? [], ca: g?.ca.connector ?? null, action: g?.target.action ?? null,
+    kind: g?.kind ?? r.kind ?? 'certificate',
+    names: g?.names ?? [], ca: g && g.kind === 'certificate' ? g.ca.connector : null, action: g?.target.action ?? null,
+    // For a key exchange grant: what the approver asked the listener to offer.
+    keyExchange: g?.kex ? { profile: g.kex.profile, classicalClients: g.kex.classicalClients, groups: kexGroupList(g.kex),
+      maxChangesPerSevenDays: g.renewal.maxOrdersPerSevenDays, verifyAddress: g.target.verifyAddress, verifySni: g.target.verifySni } : null,
     signed: signedOf(r),
   };
 };
@@ -178,12 +182,15 @@ export const uploadClmGrant = async (req: Request, res: Response) => {
       if (!b.rows.length) throw new ClmError(`this tenant has no binding "${g.bindingId}"`);
       if (b.rows[0].status !== 'active') throw new ClmError('the helper device of this binding is revoked');
       if (b.rows[0].key_sha256 !== g.deviceKeySha256) throw new ClmError('its helper key is not the key of the device this binding lives on');
-      const runners = await client.query(
-        `SELECT key_sha256 FROM clm_devices WHERE tenant_name = $1 AND role = 'runner' AND status = 'active' AND key_sha256 = ANY($2)`,
-        [tenant, g.runnerKeySha256]);
-      const known = new Set(runners.rows.map(r => r.key_sha256));
-      const missing = g.runnerKeySha256.find(k2 => !known.has(k2));
-      if (missing) throw new ClmError(`runner key ${missing.slice(0, 12)} is not an active runner of this tenant`);
+      // A key exchange grant names no runner: nothing is ordered from a certificate authority.
+      if (g.kind === 'certificate') {
+        const runners = await client.query(
+          `SELECT key_sha256 FROM clm_devices WHERE tenant_name = $1 AND role = 'runner' AND status = 'active' AND key_sha256 = ANY($2)`,
+          [tenant, g.runnerKeySha256]);
+        const known = new Set(runners.rows.map(r => r.key_sha256));
+        const missing = g.runnerKeySha256.find(k2 => !known.has(k2));
+        if (missing) throw new ClmError(`runner key ${missing.slice(0, 12)} is not an active runner of this tenant`);
+      }
     } catch (e) {
       if (e instanceof ClmError) return res.status(400).json({ error: `The grant was refused: ${e.message}.` });
       throw e;
@@ -192,8 +199,8 @@ export const uploadClmGrant = async (req: Request, res: Response) => {
     await client.query('BEGIN');
     // One upload at a time per binding, so two uploads cannot both pass the version check.
     await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`clm_grants:${g.bindingId}`]);
-    const last = await client.query(`SELECT version, body_sha256 FROM clm_grants WHERE binding_id = $1 ORDER BY version DESC LIMIT 1`, [g.bindingId]);
-    const lastRec = last.rows.length ? { version: Number(last.rows[0].version), bodySha256: String(last.rows[0].body_sha256) } : null;
+    const last = await client.query(`SELECT version, body_sha256, kind FROM clm_grants WHERE binding_id = $1 ORDER BY version DESC LIMIT 1`, [g.bindingId]);
+    const lastRec = last.rows.length ? { version: Number(last.rows[0].version), bodySha256: String(last.rows[0].body_sha256), kind: last.rows[0].kind as Grant['kind'] } : null;
     try { checkGrantSuccession(g, lastRec); } catch (e) {
       await client.query('ROLLBACK');
       if (e instanceof ClmError) return res.status(409).json({ error: `The grant was refused: ${e.message}.` });
@@ -203,17 +210,27 @@ export const uploadClmGrant = async (req: Request, res: Response) => {
       await client.query('ROLLBACK');
       return res.json({ tenant, bindingId: g.bindingId, version: g.version, alreadyOnRecord: true });
     }
+    if (!lastRec && g.kind === 'key_exchange') {
+      // The binding was adopted for a certificate if the helper reported one for it. Its
+      // listener's key exchange then needs a binding of its own.
+      const inUse = await client.query(`SELECT installed_fingerprint FROM clm_bindings WHERE id = $1`, [g.bindingId]);
+      if (inUse.rows[0]?.installed_fingerprint) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'The grant was refused: this binding holds a certificate. Create a binding of its own for the key exchange.' });
+      }
+    }
     await client.query(
-      `INSERT INTO clm_grants (binding_id, version, grant_id, tenant_name, body, body_sha256, signature, approver_key_id, runner_keys, expires_at, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-      [g.bindingId, g.version, g.grantId, tenant, bodyText, g.bodySha256, signed.signature, signed.key_id, g.runnerKeySha256, g.expiresAt, req.user?.email || 'unknown']);
+      `INSERT INTO clm_grants (binding_id, version, grant_id, tenant_name, body, body_sha256, signature, approver_key_id, runner_keys, expires_at, created_by, kind)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [g.bindingId, g.version, g.grantId, tenant, bodyText, g.bodySha256, signed.signature, signed.key_id, g.runnerKeySha256, g.expiresAt, req.user?.email || 'unknown', g.kind]);
     await appendClmEvent(client, tenant, {
       eventType: 'GRANT_ACCEPTED', actor: actorOf(req),
-      details: { grant_id: g.grantId, binding_id: g.bindingId, version: g.version, body_sha256: g.bodySha256, approver_key_id: signed.key_id, names: g.names },
+      details: { grant_id: g.grantId, binding_id: g.bindingId, version: g.version, body_sha256: g.bodySha256, approver_key_id: signed.key_id, names: g.names,
+        ...(g.kex ? { kind: g.kind, profile: g.kex.profile, classical_clients: g.kex.classicalClients } : {}) },
     });
     await client.query('COMMIT');
     await auditSupportEvent('CLM_GRANT_ACCEPTED', req.user?.email || 'unknown', `tenant=${tenant} binding=${g.bindingId} version=${g.version}`, req.ip);
-    res.status(201).json({ tenant, bindingId: g.bindingId, grantId: g.grantId, version: g.version, names: g.names, expiresAt: g.expiresAt });
+    res.status(201).json({ tenant, bindingId: g.bindingId, grantId: g.grantId, version: g.version, kind: g.kind, names: g.names, expiresAt: g.expiresAt });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => undefined);
     console.error('Error storing a CLM grant:', err);

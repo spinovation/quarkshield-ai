@@ -9,7 +9,7 @@ import { appendClmEvent } from './clmEvents';
 import { nextWindowOpen, readInstalledCert, windowOpen } from './clmSchedule';
 import {
   JobState, LEASE_MS, MAX_ATTEMPTS, ResultInput, checkCsr, leasableStates, midSwitch, namesOutsideGrant, nextStep,
-  readIssuedChain, retryDelayMs, transition,
+  readIssuedChain, retryDelayMs, transition, eventForKind,
 } from './clmJobs';
 
 export interface JobDevice { id: string; tenant: string; role: 'helper' | 'runner'; keySha256: string }
@@ -113,7 +113,7 @@ export const leaseNextJob = async (d: JobDevice, now = new Date()): Promise<Leas
         `UPDATE clm_jobs SET state = $2, resume_state = NULL, attempts = attempts + 1, lease_device_id = $3, lease_expires_at = $4,
                 not_before = NULL, updated_at = $5 WHERE id = $1`, [j.id, state, d.id, leaseExpires, now]);
       await appendClmEvent(client, d.tenant, { eventType: 'JOB_LEASED', actor: `device:${d.id}`, jobId: j.id,
-        details: { binding_id: j.binding_id, step, attempt: Number(j.attempts) + 1 } }, now);
+        details: { binding_id: j.binding_id, step, attempt: Number(j.attempts) + 1, ...(j.kind === 'key_exchange' ? { kind: j.kind } : {}) } }, now);
       // With renewal information on, the runner tells the authority which certificate
       // the order replaces. The certificate is public; a grant that cannot be read was
       // already refused above or is refused by the runner.
@@ -124,7 +124,8 @@ export const leaseNextJob = async (d: JobDevice, now = new Date()): Promise<Leas
       leased = {
         job: { job_id: j.id, binding_id: j.binding_id, grant_id: j.grant_id, grant_version: Number(j.grant_version), kind: j.kind,
           step, trigger: j.trigger, lease_expires_at: isoSeconds(leaseExpires) },
-        data: step === 'ORDER' ? { csr_pem: j.csr_pem, ...(replaces ? { replaces_certificate_pem: replaces } : {}) } : step === 'DEPLOY' ? { certificate_pem: j.certificate_pem } : {},
+        // A key exchange job carries nothing: the helper has the setting in its grant.
+        data: j.kind === 'key_exchange' ? {} : step === 'ORDER' ? { csr_pem: j.csr_pem, ...(replaces ? { replaces_certificate_pem: replaces } : {}) } : step === 'DEPLOY' ? { certificate_pem: j.certificate_pem } : {},
       };
       break;
     }
@@ -155,7 +156,7 @@ export const reportJobResult = async (d: JobDevice, jobId: string, input: Result
     if (stepRole(input.step) !== d.role) throw new JobRefused(400, `${input.step} is not a ${d.role} step.`);
     let t;
     const set: Record<string, unknown> = {};
-    const details: Record<string, unknown> = { binding_id: j.binding_id, step: input.step, outcome: input.outcome };
+    const details: Record<string, unknown> = { binding_id: j.binding_id, step: input.step, outcome: input.outcome, ...(j.kind === 'key_exchange' ? { kind: j.kind } : {}) };
     let rejected: string | null = null;
     try {
       t = transition(j.state, input.step, input.outcome);
@@ -171,6 +172,12 @@ export const reportJobResult = async (d: JobDevice, jobId: string, input: Result
           if (outside.length) rejected = `the issued certificate holds names the grant does not allow: ${outside.slice(0, 5).join(', ').replace(/[^\x20-\x7e]/g, ' ').slice(0, 200)}`;
           else Object.assign(set, { certificate_pem: cert.pem, cert_fingerprint: cert.fingerprintSha256, cert_serial: cert.serial, cert_not_after: cert.notAfter });
           Object.assign(details, { fingerprint_sha256: cert.fingerprintSha256, serial: cert.serial, not_after: cert.notAfter, key_algorithm: cert.keyAlgorithm });
+        } else if (j.kind === 'key_exchange') {
+          // The helper says which hybrid group it set, or saw the listener negotiate. No
+          // certificate is part of this job.
+          if (input.csrPem || input.certificatePem || input.fingerprintSha256) throw new ClmError('a key exchange job carries no certificate');
+          if (input.step !== 'CLEANUP' && !input.keyExchangeGroup) throw new ClmError('key_exchange_group is required');
+          if (input.keyExchangeGroup) details.key_exchange_group = input.keyExchangeGroup;
         } else if (input.step === 'DEPLOY' || input.step === 'VERIFY') {
           // The helper says which certificate it put in place, or saw served. It must be the one issued for this job.
           if (!input.fingerprintSha256) throw new ClmError('fingerprint_sha256 of the certificate is required');
@@ -220,7 +227,7 @@ export const reportJobResult = async (d: JobDevice, jobId: string, input: Result
           [j.binding_id, c.fingerprintSha256, c.serial, c.notBefore, c.notAfter, now, c.pem]);
       } catch (e) { if (!(e instanceof ClmError)) throw e; }
     }
-    if (t.event) await appendClmEvent(client, d.tenant, { eventType: t.event, actor: `device:${d.id}`, jobId: j.id, details }, now);
+    if (t.event) await appendClmEvent(client, d.tenant, { eventType: eventForKind(j.kind, t.event), actor: `device:${d.id}`, jobId: j.id, details }, now);
     await client.query('COMMIT');
     return { state: t.state, leaseExpiresAt: leaseExpires ? isoSeconds(leaseExpires) : null };
   } catch (err) {
@@ -250,29 +257,39 @@ export const startJob = async (
   const g = await client.query(`SELECT * FROM clm_grants WHERE binding_id = $1 ORDER BY version DESC LIMIT 1`, [bindingId]);
   if (!g.rows.length) return no(409, 'This binding has no grant yet. The approver must sign one first.');
   const problem = await grantProblem(client, tenant, bindingId, Number(g.rows[0].version), now);
-  if (problem) return no(409, `A renewal cannot start: ${problem}.`);
   let grant: Grant;
   try { grant = parseGrant(Buffer.from(g.rows[0].body, 'latin1')); } catch (e) {
-    if (e instanceof ClmError) return no(409, `A renewal cannot start: the stored grant cannot be read (${e.message}).`);
+    if (e instanceof ClmError) return no(409, `Nothing can start: the stored grant cannot be read (${e.message}).`);
     throw e;
   }
-  const runners = await client.query(
-    `SELECT 1 FROM clm_devices WHERE tenant_name = $1 AND role = 'runner' AND status = 'active' AND key_sha256 = ANY($2) LIMIT 1`, [tenant, grant.runnerKeySha256]);
-  if (!runners.rows.length) return no(409, 'A renewal cannot start: none of the runners named in the grant is active.');
+  const kex = grant.kind === 'key_exchange';
+  const what = kex ? 'A key exchange change' : 'A renewal';
+  if (problem) return no(409, `${what} cannot start: ${problem}.`);
+  // A key exchange change is the approver's decision for one listener. It is started by
+  // a person, never on a schedule, and needs no runner: nothing is ordered from a CA.
+  if (kex && by.trigger !== 'manual') return no(409, 'A key exchange change is started by hand.');
+  if (!kex) {
+    const runners = await client.query(
+      `SELECT 1 FROM clm_devices WHERE tenant_name = $1 AND role = 'runner' AND status = 'active' AND key_sha256 = ANY($2) LIMIT 1`, [tenant, grant.runnerKeySha256]);
+    if (!runners.rows.length) return no(409, 'A renewal cannot start: none of the runners named in the grant is active.');
+  }
   // The approver set how many orders a week this binding may place.
   const recent = await client.query(`SELECT COUNT(*)::int AS n FROM clm_jobs WHERE binding_id = $1 AND created_at > $2::timestamptz - interval '7 days' AND state <> 'CANCELLED'`, [bindingId, now]);
   if (recent.rows[0].n >= grant.renewal.maxOrdersPerSevenDays) {
-    return no(429, `A renewal cannot start: the grant allows ${grant.renewal.maxOrdersPerSevenDays} in 7 days, and ${recent.rows[0].n} were started.`);
+    return no(429, `${what} cannot start: the grant allows ${grant.renewal.maxOrdersPerSevenDays} in 7 days, and ${recent.rows[0].n} were started.`);
   }
   const active = await client.query(`SELECT id FROM clm_jobs WHERE binding_id = $1 AND active`, [bindingId]);
-  if (active.rows.length) return no(409, `This binding already has a renewal in progress (${active.rows[0].id}).`);
+  if (active.rows.length) return no(409, `This binding already has a ${kex ? 'change' : 'renewal'} in progress (${active.rows[0].id}).`);
   const id = newJobId();
   const row = await client.query(
-    `INSERT INTO clm_jobs (id, tenant_name, binding_id, grant_id, grant_version, trigger, created_by, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz, $8::timestamptz) RETURNING *`,
-    [id, tenant, bindingId, g.rows[0].grant_id, g.rows[0].version, by.trigger, by.createdBy, now]);
+    `INSERT INTO clm_jobs (id, tenant_name, binding_id, grant_id, grant_version, trigger, created_by, created_at, updated_at, kind, state)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz, $8::timestamptz, $9, $10) RETURNING *`,
+    // A key exchange job has no key to create and no certificate to order. It starts at
+    // the step on the host, which waits for a maintenance window like any install.
+    [id, tenant, bindingId, g.rows[0].grant_id, g.rows[0].version, by.trigger, by.createdBy, now, grant.kind, kex ? 'ISSUED' : 'SCHEDULED']);
   await appendClmEvent(client as any, tenant, { eventType: 'JOB_SCHEDULED', actor: by.actor, jobId: id,
-    details: { binding_id: bindingId, grant_id: g.rows[0].grant_id, grant_version: Number(g.rows[0].version), trigger: by.trigger } }, now);
+    details: { binding_id: bindingId, grant_id: g.rows[0].grant_id, grant_version: Number(g.rows[0].version), trigger: by.trigger,
+      ...(kex ? { kind: grant.kind, profile: grant.kex!.profile, classical_clients: grant.kex!.classicalClients } : {}) } }, now);
   return { job: row.rows[0] };
 };
 

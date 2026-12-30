@@ -12,6 +12,11 @@
 // one certificate; the console cannot order a revocation. A helper keeps a list of the
 // certificates ordered revoked, and never puts one of them back in service.
 //
+// A helper also carries out key exchange jobs. Under a key exchange grant it sets the
+// TLS key exchange groups of one Nginx listener to a hybrid post-quantum profile,
+// checks the result with two handshakes, and puts the old setting back if a check
+// fails. The certificate in use is not touched.
+//
 // The device trusts one thing: the approver's public key, given to it at enrollment.
 // Every grant is checked against that key here, on the device. Nothing the QuarkShield
 // console sends can widen what a grant allows.
@@ -27,6 +32,12 @@
 //	quarkshield-clm run         --dir /etc/quarkshield-clm [--once] [--interval 60s]
 //	quarkshield-clm adopt       --dir /etc/quarkshield-clm --binding <binding id> \
 //	                            --cert fullchain.pem --key privkey.pem
+//	quarkshield-clm kex-setup   --dir /etc/quarkshield-clm --binding <binding id>
+//	quarkshield-clm kex-status  --dir /etc/quarkshield-clm --binding <binding id>
+//
+// kex-setup creates the file a key exchange binding writes its setting to, and prints
+// the include line to add to the server block once. kex-status makes the two test
+// handshakes against the listener and says what it negotiates now; it changes nothing.
 //
 // adopt takes the certificate and key a service uses today in as the first version, so
 // the service can be pointed at certs/<binding>/current/ before the first renewal.
@@ -77,6 +88,7 @@ type state struct {
 type storedGrant struct {
 	Version    int        `json:"version"`
 	BodySHA256 string     `json:"body_sha256"`
+	Kind       string     `json:"kind,omitempty"` // empty means certificate
 	Signed     clm.Signed `json:"signed"`
 }
 
@@ -218,6 +230,23 @@ func runOne(dir string, s *state, key ed25519.PrivateKey, approver ed25519.Publi
 			return true, report(client, job, map[string]any{"outcome": "retry", "error_code": "outside_window",
 				"message": "outside the maintenance windows of the grant", "retry_after_seconds": min(max(int(wait/time.Second), 60), 86400)})
 		}
+	}
+	if g.Kind == clm.KindKeyExchange {
+		switch job.Step {
+		case "DEPLOY":
+			out = clm.ApplyKex(ctx, dir, job, g, clm.KexOptions{})
+		case "VERIFY":
+			out = clm.VerifyKex(ctx, dir, job, g, clm.KexOptions{})
+		case "CLEANUP":
+			out = clm.CleanupKex(dir, job, g)
+		}
+		if out.Result == "done" {
+			what := map[string]string{"DEPLOY": "key exchange groups written and the web server reloaded", "VERIFY": "the listener negotiates the hybrid group, and classical clients are treated as the grant says", "CLEANUP": "record of the previous setting removed, job closed"}[job.Step]
+			fmt.Printf("done     job %s (%s): %s, hybrid group %s\n", job.JobID, job.Step, what, out.Group)
+			return true, report(client, job, map[string]any{"outcome": "done", "key_exchange_group": out.Group})
+		}
+		fmt.Printf("%-8s job %s (%s): %s\n", out.Result, job.JobID, job.Step, out.Message)
+		return true, report(client, job, map[string]any{"outcome": out.Result, "error_code": out.Code, "message": out.Message})
 	}
 	switch job.Step {
 	case "DEPLOY":
@@ -423,7 +452,7 @@ func checkRenewalInfo(dir string, s *state, approver ed25519.PublicKey, client *
 
 func main() {
 	if len(os.Args) < 2 {
-		die("a command is required: keygen, enroll, status, sync-grants, next-job, run, adopt, acme-thumbprint")
+		die("a command is required: keygen, enroll, status, sync-grants, next-job, run, adopt, kex-setup, kex-status, acme-thumbprint")
 	}
 	fs := flag.NewFlagSet(os.Args[1], flag.ExitOnError)
 	dir := fs.String("dir", "/etc/quarkshield-clm", "directory for the device key and state")
@@ -432,7 +461,7 @@ func main() {
 	enrollment := fs.String("enrollment", "", "enrollment file signed by the approver")
 	approverKey := fs.String("approver-key", "", "the approver's base64 public key, from quarkshield-approver pubkey")
 	once := fs.Bool("once", false, "run: handle at most one job, then stop")
-	bindingID := fs.String("binding", "", "adopt: the binding the certificate belongs to")
+	bindingID := fs.String("binding", "", "adopt, kex-setup, kex-status: the binding")
 	certFile := fs.String("cert", "", "adopt: the certificate chain the service uses today, PEM, the service's certificate first")
 	keyFile := fs.String("key", "", "adopt: that certificate's private key, PEM")
 	connector := fs.String("connector", "", "acme-thumbprint: the connector's name in runner.json")
@@ -558,7 +587,7 @@ func main() {
 			if err == nil {
 				var last *clm.GrantRecord
 				if prev, ok := s.Grants[g.BindingID]; ok {
-					last = &clm.GrantRecord{Version: prev.Version, BodySHA256: prev.BodySHA256}
+					last = &clm.GrantRecord{Version: prev.Version, BodySHA256: prev.BodySHA256, Kind: prev.Kind}
 				}
 				err = g.CheckSuccession(last)
 			}
@@ -571,7 +600,12 @@ func main() {
 				fmt.Printf("current  %s version %d (%s)\n", g.BindingID, g.Version, strings.Join(g.Names, ", "))
 				continue
 			}
-			s.Grants[g.BindingID] = storedGrant{Version: g.Version, BodySHA256: g.BodySHA256, Signed: item.Signed}
+			s.Grants[g.BindingID] = storedGrant{Version: g.Version, BodySHA256: g.BodySHA256, Kind: g.Kind, Signed: item.Signed}
+			if g.Kind == clm.KindKeyExchange {
+				groups, _ := g.Kex.GroupList()
+				fmt.Printf("accepted %s version %d (key exchange for %s: %s), expires %s\n", g.BindingID, g.Version, strings.Join(g.Names, ", "), groups, g.ExpiresAt.Format("2006-01-02"))
+				continue
+			}
 			fmt.Printf("accepted %s version %d (%s), expires %s\n", g.BindingID, g.Version, strings.Join(g.Names, ", "), g.ExpiresAt.Format("2006-01-02"))
 		}
 		saveState(*dir, s)
@@ -660,6 +694,54 @@ func main() {
 		fmt.Printf("  certificate: %s\n", filepath.Join(current, "fullchain.pem"))
 		fmt.Printf("  key:         %s\n", filepath.Join(current, "privkey.pem"))
 		fmt.Printf("\nThe original files were not changed.\n")
+
+	case "kex-setup", "kex-status":
+		s := loadState(*dir)
+		if s.Role != "helper" {
+			die("%s is for a helper; this device is a %s", os.Args[1], s.Role)
+		}
+		stored, ok := s.Grants[*bindingID]
+		if !ok {
+			die("this device has no grant for binding %q; run sync-grants first", *bindingID)
+		}
+		approver, err := clm.ParsePublicKey(s.ApproverPublicKey)
+		if err != nil {
+			die("the stored approver key cannot be read: %v", err)
+		}
+		g, err := clm.VerifyGrant(stored.Signed, approver)
+		if err != nil {
+			die("the stored grant no longer verifies: %v", err)
+		}
+		if g.Kind != clm.KindKeyExchange {
+			die("binding %q has a %s grant, not a key exchange grant", *bindingID, g.Kind)
+		}
+		groups, err := g.Kex.GroupList()
+		if err != nil {
+			die("%v", err)
+		}
+		if os.Args[1] == "kex-setup" {
+			file, include, err := clm.KexSetup(*dir, *bindingID)
+			if err != nil {
+				die("%v", err)
+			}
+			fmt.Printf("The file for this binding is ready:\n  %s\n\n", file)
+			fmt.Printf("Add this line once, inside the default server block of the address and port that serves %s\n(the first server block listed for it, or the one marked default_server), then test and\nreload Nginx yourself:\n  %s\n\n", g.Target.VerifySNI, include)
+			fmt.Printf("Nginx takes the key exchange groups from that block only, and they then hold for every\nname served on that address and port.\n\n")
+			fmt.Printf("The file sets nothing yet. When a key exchange job runs, the helper writes\n  ssl_ecdh_curve %s;\ninto it. Remove any other ssl_ecdh_curve line from the configuration first: the helper\nrefuses to change a listener whose groups are also set somewhere else.\n", groups)
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		hybrid, classical, problem := clm.KexStatus(ctx, g, clm.KexOptions{})
+		fmt.Printf("Listener %s, as %s\n", g.Target.VerifyAddress, g.Target.VerifySNI)
+		fmt.Printf("  A client that offers only the hybrid group     %s\n", hybrid)
+		fmt.Printf("  A client that offers only classical groups     %s\n", classical)
+		fmt.Printf("  The grant asks for                             %s, classical clients %s\n", groups, g.Kex.ClassicalClients)
+		if problem != nil {
+			fmt.Printf("\nNot as granted: %v\n", problem)
+			os.Exit(2)
+		}
+		fmt.Printf("\nAs granted.\n")
 
 	case "run":
 		if *interval < 5*time.Second {

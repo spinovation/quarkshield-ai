@@ -11,7 +11,7 @@
 //	quarkshield-approver keygen          --key approver.key
 //	quarkshield-approver pubkey          --key approver.key
 //	quarkshield-approver register        --key approver.key --tenant acme --label "Ops approver"
-//	quarkshield-approver example-grant
+//	quarkshield-approver example-grant   [--kind certificate|key-exchange]
 //	quarkshield-approver sign-grant      --key approver.key --in grant.json --out grant.signed.json
 //	quarkshield-approver sign-enrollment --key approver.key --tenant acme --role helper --host web04 --device-key <base64>
 //	quarkshield-approver sign-revocation --key approver.key --grant grant.signed.json --cert cert.pem \\
@@ -101,6 +101,9 @@ func confirm(question string, yes bool) {
 }
 
 func describeGrant(g *clm.Grant) string {
+	if g.Kind == clm.KindKeyExchange {
+		return describeKexGrant(g)
+	}
 	backup := "none"
 	if g.CA.BackupConnector != "" {
 		backup = g.CA.BackupConnector
@@ -131,6 +134,64 @@ func describeGrant(g *clm.Grant) string {
 		g.Renewal.MaxOrdersPerSevenDays, g.Renewal.FallbackFraction, g.Renewal.UseARI,
 		windows, g.DeviceKeySHA256, strings.Join(g.RunnerKeySHA256, ", "), g.ExpiresAt.Format(time.RFC3339))
 }
+
+func grantWindows(g *clm.Grant) string {
+	if len(g.Windows) == 0 {
+		return "any time"
+	}
+	parts := []string{}
+	for _, w := range g.Windows {
+		parts = append(parts, fmt.Sprintf("%s %s-%s UTC", strings.Join(w.Days, ","), w.StartUTC, w.EndUTC))
+	}
+	return strings.Join(parts, "; ")
+}
+
+func describeKexGrant(g *clm.Grant) string {
+	groups, _ := g.Kex.GroupList()
+	classical := "can still connect"
+	if g.Kex.ClassicalClients == "refused" {
+		classical = "ARE TURNED AWAY. Every client must support the hybrid group"
+	}
+	return fmt.Sprintf(`  Grant            %s, version %d (key exchange; no certificate is changed)
+  Tenant           %s
+  Binding          %s
+  Listener names   %s
+  Key exchange     profile %s: the web server offers %s
+  Older clients    clients without hybrid key exchange %s
+  On the host      write the setting to the binding's own file, %s, then check %s as %s
+  Changes          up to %d in 7 days
+  Allowed times    %s
+  Helper key       %s
+  Expires          %s
+`, g.GrantID, g.Version, g.Tenant, g.BindingID, strings.Join(g.Names, ", "), g.Kex.Profile, groups, classical,
+		g.Target.Action, g.Target.VerifyAddress, g.Target.VerifySNI, g.MaxChangesPerSevenDays,
+		grantWindows(g), g.DeviceKeySHA256, g.ExpiresAt.Format(time.RFC3339))
+}
+
+const exampleKexGrant = `{
+  "type": "quarkshield.clm.grant",
+  "kind": "key_exchange",
+  "version": 1,
+  "grant_id": "grt_kex_01",
+  "tenant": "examplecorp",
+  "binding_id": "bnd_web04_kex",
+  "device_key_sha256": "<helper device key thumbprint, 64 hex characters>",
+  "names": ["portal.example.com"],
+  "key_exchange": {
+    "profile": "kex-hybrid-default",
+    "classical_clients": "allowed"
+  },
+  "target": {
+    "action": "nginx.reload",
+    "verify": { "address": "127.0.0.1:443", "sni": "portal.example.com" }
+  },
+  "max_changes_per_7_days": 3,
+  "maintenance_windows": [
+    { "days": ["SAT", "SUN"], "start_utc": "01:00", "end_utc": "05:00" }
+  ],
+  "expires_at": "2027-12-16T00:00:00Z"
+}
+`
 
 const exampleGrant = `{
   "type": "quarkshield.clm.grant",
@@ -179,6 +240,7 @@ func main() {
 	host := fs.String("host", "", "host name of the device")
 	deviceKey := fs.String("device-key", "", "the device's base64 Ed25519 public key")
 	protection := fs.String("key-protection", "software", "how the device key is stored: software, tpm or pkcs11")
+	kind := fs.String("kind", "certificate", "example-grant: certificate or key-exchange")
 	yes := fs.Bool("yes", false, "sign without asking for confirmation")
 	grantFile := fs.String("grant", "", "sign-revocation: the binding's signed grant")
 	certFile := fs.String("cert", "", "sign-revocation: the certificate to revoke, PEM")
@@ -224,7 +286,14 @@ func main() {
 		fmt.Printf("Approver public key  %s\nKey ID               %s\n", clm.EncodePublicKey(pub), clm.KeyID(pub))
 
 	case "example-grant":
-		writeOut(*out, []byte(exampleGrant))
+		switch *kind {
+		case "certificate":
+			writeOut(*out, []byte(exampleGrant))
+		case "key-exchange", "key_exchange":
+			writeOut(*out, []byte(exampleKexGrant))
+		default:
+			die("--kind must be certificate or key-exchange")
+		}
 
 	case "sign-grant":
 		data, err := os.ReadFile(*in)
@@ -298,6 +367,9 @@ func main() {
 		g, err := clm.VerifyGrant(gsigned, priv.Public().(ed25519.PublicKey))
 		if err != nil {
 			die("--grant is not a grant signed by this key: %v", err)
+		}
+		if g.Kind != clm.KindCertificate {
+			die("--grant is a key exchange grant. It has no certificate; use the grant of the certificate's own binding")
 		}
 		order := clm.Revocation{OrderID: clm.NewRevocationID(), Tenant: g.Tenant, BindingID: g.BindingID,
 			FingerprintSHA256: fingerprint, Serial: serial, Reason: *reason,

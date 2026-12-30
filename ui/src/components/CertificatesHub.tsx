@@ -29,7 +29,7 @@ interface Renewal {
 }
 interface Binding {
   id: string; deviceId: string; host: string; deviceStatus: string; label: string; paused: boolean;
-  grant: { expiresAt: string; names: string[] } | null; renewal: Renewal | null;
+  grant: { expiresAt: string; names: string[]; kind?: string } | null; renewal: Renewal | null;
 }
 interface Job { id: string; bindingId: string; trigger: string; state: string; inProgress: boolean; errorMessage: string | null; createdAt: string; closedAt: string | null }
 interface InventoryCert { fingerprint: string; isCa: boolean; inUse: boolean; keyAlgorithm: string | null; keyBits: number | null; a1Status: string; daysLeft: number | null }
@@ -76,6 +76,7 @@ const EVENT: Record<string, string> = {
   REVOCATION_ORDERED: 'Revocation order accepted', REVOCATION_LEASED: 'Revocation handed to the runner', REVOCATION_REQUESTED: 'Certificate revoked',
   REVOCATION_RETRY: 'Revocation will be tried again', REVOCATION_FAILED: 'Revocation failed', REVOCATION_REFUSED: 'Runner refused a revocation order',
   REVOCATION_CANCELLED: 'Revocation order withdrawn',
+  KEX_APPLIED: 'Key exchange setting written', KEX_VERIFIED: 'Hybrid key exchange verified',
   JOB_SCHEDULED: 'Renewal started', JOB_LEASED: 'Step handed to a device', JOB_CANCELLED: 'Renewal cancelled',
   KEY_GENERATED: 'New key created on the web server', CERT_ORDERED: 'Certificate ordered', CERT_ISSUED: 'Certificate issued',
   CERT_DEPLOYED: 'Certificate installed', CERT_VERIFIED: 'Installed certificate verified', CERT_REPORTED: 'Installed certificate reported',
@@ -86,7 +87,13 @@ const EVENT: Record<string, string> = {
   LICENSE_RESUMED: 'License resumed', LICENSE_REVOKED: 'License withdrawn', CLM_LICENSE_LIMIT: 'License limit reached',
 };
 const BAD_EVENTS = new Set(['REVOCATION_FAILED', 'REVOCATION_REFUSED', 'JOB_FAILED', 'JOB_NEEDS_ATTENTION', 'JOB_ROLLED_BACK', 'CERT_REJECTED', 'JOB_REFUSED_BY_DEVICE', 'LICENSE_SUSPENDED', 'LICENSE_REVOKED', 'CLM_LICENSE_LIMIT']);
-const eventLabel = (t: string) => EVENT[t] || sentence(t.toLowerCase().replace(/_/g, ' ')).replace(/\.$/, '');
+// The same job events, said for a key exchange change.
+const KEX_EVENT: Record<string, string> = {
+  JOB_SCHEDULED: 'Key exchange change started', JOB_CANCELLED: 'Key exchange change cancelled', JOB_CLOSED: 'Key exchange change finished',
+  JOB_RETRY: 'Key exchange change will be tried again', JOB_NEEDS_ATTENTION: 'Key exchange change needs attention',
+  JOB_ROLLED_BACK: 'Rolled back to the previous key exchange setting', JOB_FAILED: 'Key exchange change failed',
+};
+const eventLabel = (t: string, kind?: unknown) => (kind === 'key_exchange' && KEX_EVENT[t]) || EVENT[t] || sentence(t.toLowerCase().replace(/_/g, ' ')).replace(/\.$/, '');
 const actorText = (a: string) => a.replace(/^user:/, '').replace(/^device:/, 'device ').replace(/^platform:/, 'QuarkShield staff, ').replace(/^system:?/, 'QuarkShield ');
 
 /** When the next maintenance window opens, for a certificate that has windows and is outside one now. */
@@ -106,7 +113,12 @@ const attentionFor = (d: Data, now: number): Attention[] => {
     const installed = b.renewal?.installed;
     const left = installed ? Math.floor((new Date(installed.notAfter).getTime() - now) / DAY_MS) : null;
 
-    if (job?.state === 'NEEDS_ATTENTION') out.push({ level: 'bad', title: `${b.label}: the renewal needs attention`, detail: sentence(job.errorMessage || 'A step could not be finished and will not be retried by itself'), go: { section: 'jobs' } });
+    const kex = b.grant?.kind === 'key_exchange';
+    if (kex && job?.state === 'NEEDS_ATTENTION') out.push({ level: 'bad', title: `${b.label}: the key exchange change needs attention`, detail: sentence(job.errorMessage || 'A step could not be finished and will not be retried by itself'), go: { section: 'jobs' } });
+    else if (kex && job?.state === 'ROLLED_BACK') out.push({ level: 'warn', title: `${b.label}: the key exchange change was not kept`, detail: sentence(job.errorMessage || 'The previous setting is in place again'), go: { section: 'jobs' } });
+    else if (kex && job?.state === 'RETRY_WAIT') out.push({ level: 'warn', title: `${b.label}: the key exchange change is waiting`, detail: sentence(job.errorMessage || 'The last try did not finish'), go: { section: 'jobs' } });
+    else if (kex) { /* nothing to say about its last change */ }
+    else if (job?.state === 'NEEDS_ATTENTION') out.push({ level: 'bad', title: `${b.label}: the renewal needs attention`, detail: sentence(job.errorMessage || 'A step could not be finished and will not be retried by itself'), go: { section: 'jobs' } });
     else if (job?.state === 'FAILED') out.push({ level: 'bad', title: `${b.label}: the last renewal failed`, detail: sentence(job.errorMessage || 'No reason was recorded'), go: { section: 'jobs' } });
     else if (job?.state === 'ROLLED_BACK') out.push({ level: 'warn', title: `${b.label}: the new certificate was rolled back`, detail: sentence(job.errorMessage || 'The previous certificate is in place again'), go: { section: 'jobs' } });
     else if (job?.state === 'RETRY_WAIT') out.push({ level: 'warn', title: `${b.label}: the renewal is waiting to retry`, detail: sentence(job.errorMessage || 'The last try did not finish'), go: { section: 'jobs' } });
@@ -118,7 +130,7 @@ const attentionFor = (d: Data, now: number): Attention[] => {
     if (!b.grant) out.push({ level: 'warn', title: `${b.label}: waiting for a signed grant`, detail: 'Nothing happens for this certificate until your approver signs a grant and it is uploaded.', go });
     else {
       const g = new Date(b.grant.expiresAt).getTime();
-      if (g < now) out.push({ level: 'bad', title: `${b.label}: the grant has run out`, detail: `It ended ${day(b.grant.expiresAt)}. Renewals stop until your approver signs a new one.`, go });
+      if (g < now) out.push({ level: 'bad', title: `${b.label}: the grant has run out`, detail: `It ended ${day(b.grant.expiresAt)}. ${kex ? 'No change can start' : 'Renewals stop'} until your approver signs a new one.`, go });
       else if (g - now < SOON_DAYS * DAY_MS) out.push({ level: 'warn', title: `${b.label}: the grant runs out ${day(b.grant.expiresAt)}`, detail: 'Ask your approver for a new grant before then.', go });
     }
     if (b.renewal?.status === 'held') out.push({ level: 'warn', title: `${b.label}: automatic renewal is on hold`, detail: sentence(b.renewal.reason) + (b.renewal.heldUntil ? ` The next automatic try is after ${when(b.renewal.heldUntil)}.` : ''), go });
@@ -425,7 +437,7 @@ const Activity: React.FC<{ tenant: string }> = ({ tenant }) => {
 
   const about = (e: ActivityItem) => {
     const d = e.details;
-    return [d.label ? `“${d.label}”` : d.binding_id && `certificate ${d.binding_id}`, d.host && `on ${d.host}`, d.role, d.key_id && `key ${d.key_id}`, d.plan && `${d.plan} plan`, d.error_code && `reason: ${String(d.error_code).replace(/_/g, ' ')}`].filter(Boolean).join(' · ');
+    return [d.label ? `“${d.label}”` : d.binding_id && `${d.kind === 'key_exchange' ? 'listener' : 'certificate'} ${d.binding_id}`, d.host && `on ${d.host}`, d.role, d.key_id && `key ${d.key_id}`, d.plan && `${d.plan} plan`, d.error_code && `reason: ${String(d.error_code).replace(/_/g, ' ')}`].filter(Boolean).join(' · ');
   };
 
   return (
@@ -444,9 +456,9 @@ const Activity: React.FC<{ tenant: string }> = ({ tenant }) => {
             <li key={e.seq} style={{ display: 'grid', gridTemplateColumns: 'minmax(130px, 150px) 1fr', gap: '0.8rem', padding: '0.45rem 0', borderTop: `1px solid ${LINE}` }}>
               <span style={{ ...muted, fontSize: '0.78rem' }}>{when(e.createdAt)}</span>
               <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                <span style={{ fontWeight: 700, color: BAD_EVENTS.has(e.eventType) ? RED : INK }}>{eventLabel(e.eventType)}</span>
+                <span style={{ fontWeight: 700, color: BAD_EVENTS.has(e.eventType) ? RED : INK }}>{eventLabel(e.eventType, e.details.kind)}</span>
                 {about(e) && <span> · {about(e)}</span>}
-                <span style={{ display: 'block', ...muted, fontSize: '0.78rem' }}>By {actorText(e.actor)}{e.jobId ? ` · renewal ${e.jobId}` : ''}</span>
+                <span style={{ display: 'block', ...muted, fontSize: '0.78rem' }}>By {actorText(e.actor)}{e.jobId ? ` · ${e.details.kind === 'key_exchange' ? 'change' : 'renewal'} ${e.jobId}` : ''}</span>
               </span>
             </li>
           ))}

@@ -30,11 +30,15 @@ interface Renewal {
 }
 interface Binding {
   id: string; deviceId: string; host: string; deviceStatus: string; label: string; paused: boolean; createdBy: string; createdAt: string;
-  grant: { grantId: string; version: number; expiresAt: string; names: string[]; ca: string | null; action: string | null } | null;
+  grant: {
+    grantId: string; version: number; expiresAt: string; names: string[]; ca: string | null; action: string | null;
+    kind?: 'certificate' | 'key_exchange';
+    keyExchange?: { profile: string; classicalClients: 'allowed' | 'refused'; groups: string; maxChangesPerSevenDays: number; verifyAddress: string; verifySni: string } | null;
+  } | null;
   renewal: Renewal | null;
 }
 interface Job {
-  id: string; bindingId: string; grantVersion: number; trigger: string; state: string; inProgress: boolean; attempts: number;
+  id: string; bindingId: string; grantVersion: number; trigger: string; kind?: string; state: string; inProgress: boolean; attempts: number;
   retryAt: string | null; waitingForWindowUntil: string | null;
   certificate: { fingerprintSha256: string; serial: string | null; notAfter: string } | null;
   errorCode: string | null; errorMessage: string | null; createdBy: string; createdAt: string; updatedAt: string; closedAt: string | null;
@@ -61,6 +65,14 @@ const JOB: Record<string, { label: string; color: string }> = {
   RETRY_WAIT: { label: 'Waiting to retry', color: AMBER }, NEEDS_ATTENTION: { label: 'Needs attention', color: RED },
   CLOSED: { label: 'Done', color: GREEN }, FAILED: { label: 'Failed', color: RED },
   ROLLED_BACK: { label: 'Rolled back', color: ORANGE }, CANCELLED: { label: 'Cancelled', color: GREY },
+};
+// A key exchange job has no key and no certificate. Its first step is the one on the host.
+const KEX_JOB: Record<string, { label: string; color: string }> = {
+  ...JOB, ISSUED: { label: 'Waiting for the helper', color: CYAN }, DEPLOYED: { label: 'Setting written', color: CYAN }, VERIFIED: { label: 'Checked', color: CYAN },
+};
+const KEX_PROFILE: Record<string, string> = {
+  'kex-hybrid-default': 'Hybrid, general use (X25519 with ML-KEM-768)',
+  'kex-cnsa2': 'Hybrid, CNSA 2.0 strength (P-384 with ML-KEM-1024)',
 };
 const REVOCATION: Record<Revocation['state'], { label: string; color: string }> = {
   QUEUED: { label: 'Waiting for the runner', color: CYAN }, REQUESTED: { label: 'Revoked', color: GREEN },
@@ -380,7 +392,16 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
             </div>
           ) : bindings.map(b => {
             const r = b.renewal;
-            const chip = b.grant ? (r ? RENEWAL[r.status] : { label: 'Unknown', color: GREY }) : { label: 'Needs a grant', color: AMBER };
+            const kex = b.grant?.kind === 'key_exchange' ? b.grant.keyExchange || null : null;
+            // The newest change that ended says what the listener was left with.
+            const lastKex = kex ? jobs.find(j => j.bindingId === b.id && !j.inProgress && j.state !== 'CANCELLED') : undefined;
+            const kexChip = !r ? { label: 'Unknown', color: GREY }
+              : r.status === 'in_progress' ? { label: 'Changing', color: CYAN }
+              : !r.reason.startsWith('a key exchange change is started by hand') ? RENEWAL.off
+              : lastKex?.state === 'CLOSED' ? { label: 'Applied', color: GREEN }
+              : lastKex?.state === 'ROLLED_BACK' ? { label: 'Rolled back', color: ORANGE }
+              : { label: 'Not applied yet', color: AMBER };
+            const chip = !b.grant ? { label: 'Needs a grant', color: AMBER } : kex ? kexChip : r ? RENEWAL[r.status] : { label: 'Unknown', color: GREY };
             const isOpen = open === b.id;
             const left = r?.installed ? daysUntil(r.installed.notAfter) : null;
             const current = jobs.find(j => j.bindingId === b.id && j.inProgress);
@@ -397,7 +418,12 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
                     </span>
                   </span>
                   <span style={{ flex: '1 1 200px', minWidth: 0, fontSize: '0.78rem' }}>
-                    {r?.installed ? (
+                    {kex ? (
+                      <>
+                        <span style={{ color: '#0f172a', fontWeight: 700 }}>Hybrid key exchange</span>
+                        <span style={{ display: 'block', ...muted }}>{kex.classicalClients === 'refused' ? 'Older clients are turned away' : 'Older clients can still connect'}</span>
+                      </>
+                    ) : r?.installed ? (
                       <>
                         <span style={{ color: left! < 0 ? RED : '#0f172a', fontWeight: 700 }}>{left! < 0 ? `Expired ${day(r.installed.notAfter)}` : `Ends ${day(r.installed.notAfter)}`}</span>
                         <span style={{ display: 'block', ...muted }}>{r.dueAt ? `Renewal ${new Date(r.dueAt).getTime() <= Date.now() ? 'was due' : 'due'} ${day(r.dueAt)}` : 'No renewal date'}</span>
@@ -405,7 +431,7 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
                     ) : <span style={muted}>No installed certificate reported</span>}
                   </span>
                   <span style={{ flex: '0 0 auto', display: 'flex', gap: 6, alignItems: 'center' }}>
-                    {current?.state === 'NEEDS_ATTENTION' && <AlertTriangle size={15} color={RED} aria-label="A renewal needs attention" />}
+                    {current?.state === 'NEEDS_ATTENTION' && <AlertTriangle size={15} color={RED} aria-label={kex ? 'A change needs attention' : 'A renewal needs attention'} />}
                     <Chip {...chip} />
                   </span>
                 </button>
@@ -417,15 +443,23 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
                     </div>
                     <dl style={{ display: 'grid', gridTemplateColumns: 'minmax(130px, max-content) 1fr', gap: '0.2rem 1rem', margin: '0 0 0.7rem' }}>
                       {([
-                        ['Installed certificate', r?.installed ? `Valid ${day(r.installed.notBefore)} to ${day(r.installed.notAfter)} · reported ${ago(r.installed.reportedAt)}` : 'Not reported by the helper'],
+                        kex && ['Key exchange', KEX_PROFILE[kex.profile] || kex.profile],
+                        kex && ['Groups the grant asks for', <span style={mono}>{kex.groups}</span>],
+                        kex && ['Older clients', kex.classicalClients === 'refused'
+                          ? 'Turned away. Every client must support the hybrid group.'
+                          : 'Can still connect, with a classical group. Their traffic is not protected against a later quantum computer.'],
+                        kex && ['Checked at', `${kex.verifyAddress}, as ${kex.verifySni}, with two test handshakes after each change`],
+                        kex && ['Changes allowed', `${kex.maxChangesPerSevenDays} in 7 days`],
+                        kex && lastKex && ['Last change', `${(KEX_JOB[lastKex.state] || { label: lastKex.state }).label}${lastKex.closedAt ? `, ${when(lastKex.closedAt)}` : ''}`],
+                        !kex && ['Installed certificate', r?.installed ? `Valid ${day(r.installed.notBefore)} to ${day(r.installed.notAfter)} · reported ${ago(r.installed.reportedAt)}` : 'Not reported by the helper'],
                         r?.installed && ['SHA-256', <span style={mono}>{r.installed.fingerprintSha256}</span>],
                         b.grant && ['Grant', `Version ${b.grant.version} · ends ${day(b.grant.expiresAt)}${daysUntil(b.grant.expiresAt) < 30 ? ' (ask your approver for a new one)' : ''}`],
-                        b.grant && ['Certificate authority', b.grant.ca || 'Unknown'],
-                        b.grant && ['After install', actionText(b.grant.action)],
+                        b.grant && !kex && ['Certificate authority', b.grant.ca || 'Unknown'],
+                        b.grant && ['After ' + (kex ? 'the change' : 'install'), actionText(b.grant.action)],
                         r?.windows && ['Maintenance windows', r.windows.length === 0 ? 'Any time' : (
                           <>
                             {r.windows.map(windowText).join('; ')}
-                            <span style={{ display: 'block', ...muted }}>{r.windowOpenNow ? 'A window is open now.' : r.nextWindowOpensAt ? `The next window opens ${when(r.nextWindowOpensAt)}.` : ''} Only the install step waits for a window.</span>
+                            <span style={{ display: 'block', ...muted }}>{r.windowOpenNow ? 'A window is open now.' : r.nextWindowOpensAt ? `The next window opens ${when(r.nextWindowOpensAt)}.` : ''} {kex ? 'The change waits for a window.' : 'Only the install step waits for a window.'}</span>
                           </>
                         )],
                         ['Binding ID', <span style={mono}>{b.id}</span>],
@@ -438,14 +472,19 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
                       ))}
                     </dl>
                     <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      {mayAdd && b.grant && !current && !b.paused && (
+                      {mayAdd && kex && !current && !b.paused && (
+                        <ConfirmButton label="Apply now" confirm="Apply the key exchange" busy={busy} icon={<Play size={13} />}
+                          onConfirm={() => act(`The key exchange change for "${b.label}" has started. The helper writes the setting in the next maintenance window, checks it, and puts the old setting back if the check fails.`,
+                            () => call('POST', '/jobs', { bindingId: b.id }), () => { setJobBinding(b.id); setSection('jobs'); })} />
+                      )}
+                      {mayAdd && b.grant && !kex && !current && !b.paused && (
                         <ConfirmButton label="Renew now" confirm="Start the renewal" busy={busy} icon={<Play size={13} />}
                           onConfirm={() => act(`A renewal of "${b.label}" has started.`, () => call('POST', '/jobs', { bindingId: b.id }), () => { setJobBinding(b.id); setSection('jobs'); })} />
                       )}
                       {canManage && (b.paused
                         ? <button style={button} disabled={busy} onClick={() => act(`Automation is on again for "${b.label}".`, () => call('POST', `/bindings/${b.id}/pause`, { paused: false }))}><Play size={13} /> Resume automation</button>
                         : <button style={button} disabled={busy} onClick={() => act(`Automation is paused for "${b.label}". A renewal that is switching certificates still finishes.`, () => call('POST', `/bindings/${b.id}/pause`, { paused: true }))}><Pause size={13} /> Pause automation</button>)}
-                      <button style={button} onClick={() => { setJobBinding(b.id); setSection('jobs'); }}>Show renewals ({jobs.filter(j => j.bindingId === b.id).length})</button>
+                      <button style={button} onClick={() => { setJobBinding(b.id); setSection('jobs'); }}>Show {kex ? 'changes' : 'renewals'} ({jobs.filter(j => j.bindingId === b.id).length})</button>
                       {helperKey && <Copyable label="Copy the details for the approver" show="Copy details for the approver" text={JSON.stringify({ tenant, binding_id: b.id, device_key_sha256: helperKey }, null, 2)} />}
                     </div>
                   </div>
@@ -473,18 +512,23 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
               {jobBinding ? 'No renewals for this certificate yet.' : 'No renewals yet. One starts by itself when a certificate reaches the renewal point in its grant, or when an administrator chooses Renew now.'}
             </div>
           ) : shownJobs.map(j => {
-            const s = j.waitingForWindowUntil ? { label: 'Waiting for a window', color: AMBER } : JOB[j.state] || { label: j.state, color: GREY };
+            const kx = j.kind === 'key_exchange';
+            const s = j.waitingForWindowUntil ? { label: 'Waiting for a window', color: AMBER } : (kx ? KEX_JOB : JOB)[j.state] || { label: j.state, color: GREY };
             const b = bindingById.get(j.bindingId);
             return (
               <div key={j.id} style={{ ...card(), marginBottom: '0.45rem', borderLeft: `3px solid ${s.color}`, display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap', padding: '0.6rem 0.8rem' }}>
                 <span style={{ flex: '1 1 220px', minWidth: 0 }}>
                   <span style={{ fontWeight: 700, color: '#0f172a', overflowWrap: 'anywhere' }}>{b?.label || j.bindingId}</span>
                   <span style={{ display: 'block', fontSize: '0.74rem', ...muted }}>
-                    {j.trigger === 'expiry' || j.trigger === 'ari' ? 'Started automatically' : `Started by ${j.createdBy}`} · {when(j.createdAt)}
+                    {kx && 'Key exchange change · '}{j.trigger === 'expiry' || j.trigger === 'ari' ? 'Started automatically' : `Started by ${j.createdBy}`} · {when(j.createdAt)}
                   </span>
                 </span>
                 <span style={{ flex: '2 1 260px', minWidth: 0, fontSize: '0.78rem', overflowWrap: 'anywhere' }}>
-                  {j.waitingForWindowUntil ? `The certificate is issued. It is installed when the maintenance window opens, ${when(j.waitingForWindowUntil)}.`
+                  {kx && j.waitingForWindowUntil ? `The setting is written when the maintenance window opens, ${when(j.waitingForWindowUntil)}.`
+                    : kx && j.state === 'NEEDS_ATTENTION' ? 'The helper could not finish the change or put the old setting back. Check the web server, then cancel this change to close it.'
+                    : kx && j.state === 'CLOSED' ? 'The listener negotiates the hybrid group, and older clients are treated as the grant says.'
+                    : kx && j.state === 'ROLLED_BACK' ? 'The change was not kept. The previous setting is in place.'
+                    : j.waitingForWindowUntil ? `The certificate is issued. It is installed when the maintenance window opens, ${when(j.waitingForWindowUntil)}.`
                     : j.state === 'RETRY_WAIT' ? `Attempt ${j.attempts} did not finish. The next try is after ${when(j.retryAt)}.`
                     : j.state === 'NEEDS_ATTENTION' ? 'The helper could not finish or undo the switch. Check the web server, then cancel this renewal to close it.'
                     : j.state === 'CLOSED' && j.certificate ? `New certificate installed. It ends ${day(j.certificate.notAfter)}.`
@@ -495,8 +539,8 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
                 <span style={{ flex: '0 0 auto', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <Chip {...s} />
                   {canManage && j.inProgress && (
-                    <ConfirmButton label="Cancel" confirm="Cancel this renewal" busy={busy}
-                      onConfirm={() => act('The renewal was cancelled. The certificate is not renewed automatically for one day.', () => call('POST', `/jobs/${j.id}/cancel`))} />
+                    <ConfirmButton label="Cancel" confirm={kx ? 'Cancel this change' : 'Cancel this renewal'} busy={busy}
+                      onConfirm={() => act(kx ? 'The key exchange change was cancelled.' : 'The renewal was cancelled. The certificate is not renewed automatically for one day.', () => call('POST', `/jobs/${j.id}/cancel`))} />
                   )}
                 </span>
               </div>
