@@ -451,6 +451,11 @@ func checkRenewalInfo(dir string, s *state, approver ed25519.PublicKey, client *
 }
 
 func main() {
+	// The key exchange handshakes run in a child process when this one is in FIPS mode
+	// (clm/kex_child.go). The child reads no file and takes no other argument.
+	if len(os.Args) == 2 && os.Args[1] == clm.KexProbeChildFlag {
+		os.Exit(clm.KexProbeChildMain(os.Stdin, os.Stdout))
+	}
 	if len(os.Args) < 2 {
 		die("a command is required: keygen, enroll, status, sync-grants, next-job, run, adopt, kex-setup, kex-status, acme-thumbprint")
 	}

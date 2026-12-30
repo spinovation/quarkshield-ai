@@ -281,6 +281,11 @@ func (c *ACMEClient) challenge() string {
 }
 
 // externalBinding signs the account key with the CA's key for the customer's account.
+// minHMACKeyLen is the shortest HMAC key the FIPS 140-3 security policy of the Go
+// Cryptographic Module allows (112 bits). The module itself only refuses a shorter
+// key in its strict mode, so the code that takes a key from a third party checks.
+const minHMACKeyLen = 14
+
 func (c *ACMEClient) externalBinding() (map[string]string, error) {
 	alg := c.EAB.Algorithm
 	if alg == "" {
@@ -289,6 +294,9 @@ func (c *ACMEClient) externalBinding() (map[string]string, error) {
 	newHash, ok := eabHashes[alg]
 	if !ok || c.EAB.KeyID == "" || len(c.EAB.MACKey) == 0 {
 		return nil, errors.New("the external account binding key cannot be used")
+	}
+	if len(c.EAB.MACKey) < minHMACKeyLen {
+		return nil, fmt.Errorf("the external account binding key is %d bytes: a key under %d bytes (112 bits) is not allowed", len(c.EAB.MACKey), minHMACKeyLen)
 	}
 	jwk, err := json.Marshal(jwkOf(&c.AccountKey.PublicKey))
 	if err != nil {

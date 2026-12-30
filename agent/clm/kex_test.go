@@ -386,14 +386,16 @@ func TestKexVerifyPutsThePreviousSettingBack(t *testing.T) {
 		t.Fatalf("not rolled back: reloads %d, record %v, file:\n%s", h.reloads(), h.hasRecord(), h.content())
 	}
 
-	// The grant refuses classical clients, but the listener still takes them.
+	// The grant refuses classical clients, but the listener still takes them. P-256 here,
+	// because this pretend server runs in the test process and would decline X25519
+	// itself in FIPS mode; kex_child_test.go covers X25519 with a listener outside it.
 	h = newKexHost(t, kexHostOptions{include: true, classical: "refused"})
 	before = h.content()
-	h.srv.pin([]tls.CurveID{groupX25519MLKEM768, tls.X25519})
+	h.srv.pin([]tls.CurveID{groupX25519MLKEM768, tls.CurveP256})
 	wantKexOutcome(t, "apply", ApplyKex(ctx, h.dir, h.job("job_1", "DEPLOY"), h.g, h.opt), "done", "")
 	o = VerifyKex(ctx, h.dir, h.job("job_1", "VERIFY"), h.g, h.opt)
 	wantKexOutcome(t, "verify", o, "rolled_back", "kex_not_as_granted")
-	if !strings.Contains(o.Message, "still connects (with X25519)") || h.content() != before {
+	if !strings.Contains(o.Message, "still connects (with P-256)") || h.content() != before {
 		t.Fatalf("message: %s\nfile:\n%s", o.Message, h.content())
 	}
 
