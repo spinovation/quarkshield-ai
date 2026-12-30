@@ -60,8 +60,8 @@ jobs:
   # strict TEST setting: any call that is not approved fails instead of passing quietly.
   # The TLS prober is the documented exception and runs in a child process with
   # fips140=off (agent/probe_isolation.go), which these tests exercise.
-  # Root package only for now: agent/clm and agent/cmd have two known strict-mode
-  # failures that are being fixed separately. Add them here once those are merged.
+  # Covers every agent package, the CLM tools included. Their key exchange probe is the
+  # same kind of exception (agent/clm/kex_child.go).
   agent-fips:
     name: agent-fips (strict mode)
     runs-on: ubuntu-latest
@@ -75,9 +75,9 @@ jobs:
           go-version: '1.27.x'
           cache: false
       - name: Vet
-        run: go vet .
+        run: go vet ./...
       - name: Tests in strict FIPS mode
-        run: GOFIPS140=v1.26.0 GODEBUG=fips140=only go test .
+        run: GOFIPS140=v1.26.0 GODEBUG=fips140=only go test ./...
 
   ui:
     name: ui (tsc)
