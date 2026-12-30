@@ -354,7 +354,8 @@ func HostCryptoModules() HostModuleReport {
 	hostModulesOnce.Do(func() {
 		hostModules = HostModuleReport{Environment: detectOperatingEnvironment()}
 		hostModules.Modules = dedupeModules(detectPlatformModules(hostModules.Environment))
-		hostModules.ModeFacts = detectPlatformModeFacts()
+		// The agent's own module state rides with the host facts (fips_mode.go).
+		hostModules.ModeFacts = append(detectPlatformModeFacts(), agentModeFacts()...)
 	})
 	return hostModules
 }
