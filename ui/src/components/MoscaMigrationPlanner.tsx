@@ -56,7 +56,7 @@ const INDUSTRY_PRESETS: IndustryPreset[] = [
     shelfLifeExample: 'Patient records, genomic data, clinical trials, HIPAA mandates 25–50 yr secrecy.',
     migrationExample: 'Certified medical hardware, legacy PACS imaging, multi-cloud EHR integrations.',
     description: 'Patient health data transmitted today will remain sensitive well past Q-Day, creating an immediate HNDL deficit.',
-    color: '#38bdf8'
+    color: '#0284c7'
   },
   {
     id: 'defense',
@@ -68,7 +68,7 @@ const INDUSTRY_PRESETS: IndustryPreset[] = [
     shelfLifeExample: 'Classified blueprints, SATCOM telemetry, weapon systems, zero-trust enclaves.',
     migrationExample: 'Air-gapped facilities, MIL-STD hardware, rigorous CAVP/CMVP certification cycles.',
     description: 'Foreign adversaries actively wiretap and harvest defense communications for future quantum decryption.',
-    color: '#fbbf24'
+    color: '#b45309'
   },
   {
     id: 'banking',
@@ -80,7 +80,7 @@ const INDUSTRY_PRESETS: IndustryPreset[] = [
     shelfLifeExample: 'Long-term credit contracts, audit ledgers, SWIFT message signing, KYC/PII.',
     migrationExample: 'Mainframe core banking, fleet HSM upgrades, multi-bank payment networks.',
     description: 'Financial transactions signed with RSA/ECDSA risk offline forgery and repudiation once CRQCs emerge.',
-    color: '#34d399'
+    color: '#059669'
   },
   {
     id: 'tech_ip',
@@ -92,7 +92,7 @@ const INDUSTRY_PRESETS: IndustryPreset[] = [
     shelfLifeExample: 'Proprietary source code, chip designs, chemical formulations, strategic M&A.',
     migrationExample: 'Containerized microservices, multi-cloud clusters, CI/CD code-signing pipelines.',
     description: 'Proprietary code exfiltrated today will be decrypted by competitors in the 2030s if not protected by PQC.',
-    color: '#c084fc'
+    color: '#7c3aed'
   },
   {
     id: 'energy',
@@ -163,20 +163,20 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
     const retroYear = Math.max(2015, currentYear + crqcHorizonZ - shelfLifeX);
 
     let text = 'Quantum Resilient Runway';
-    let color = '#10b981';
+    let color = '#059669';
 
     if (deficit > 3) {
       text = `CRITICAL ACTIVE RISK (+${deficit} Yr Deficit)`;
-      color = '#ef4444';
+      color = '#dc2626';
     } else if (deficit > 0) {
       text = `ACTIVE RISK (+${deficit} Yr Deficit)`;
       color = '#f97316';
     } else if (deficit === 0) {
       text = 'BORDERLINE HORIZON (0-Year Buffer)';
-      color = '#f59e0b';
+      color = '#b45309';
     } else {
       text = `QUANTUM RESILIENT (${Math.abs(deficit)} Yr Safety Buffer)`;
-      color = '#10b981';
+      color = '#059669';
     }
 
     return {
@@ -257,7 +257,7 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
         width: '100%',
         maxWidth: '1240px',
         margin: '0 auto',
-        color: '#ffffff'
+        color: '#0f172a'
       }}
     >
       {/* Section Header */}
@@ -268,8 +268,8 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
               width: '42px',
               height: '42px',
               borderRadius: '10px',
-              background: 'linear-gradient(135deg, rgba(0, 242, 254, 0.2) 0%, rgba(168, 85, 247, 0.25) 100%)',
-              border: '1px solid rgba(0, 242, 254, 0.4)',
+              background: 'linear-gradient(135deg, rgba(2, 132, 199, 0.16) 0%, rgba(124, 58, 237, 0.16) 100%)',
+              border: '1px solid rgba(2, 132, 199, 0.4)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -279,14 +279,14 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
             </div>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '0.2rem 0.6rem', borderRadius: '50px', background: 'rgba(0, 242, 254, 0.12)', color: 'var(--accent-cyan)', border: '1px solid rgba(0, 242, 254, 0.3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '0.2rem 0.6rem', borderRadius: '50px', background: 'rgba(2, 132, 199, 0.108)', color: 'var(--accent-cyan)', border: '1px solid rgba(2, 132, 199, 0.3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                   Interactive Risk Horizon Engine
                 </span>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                   NIST SP 800-227 &amp; CNSA 2.0 Aligned
                 </span>
               </div>
-              <h2 style={{ fontSize: 'clamp(1.5rem, 3.2vw, 2.2rem)', fontWeight: 800, margin: '0.35rem 0 0 0', letterSpacing: '-0.02em', color: '#ffffff' }}>
+              <h2 style={{ fontSize: 'clamp(1.5rem, 3.2vw, 2.2rem)', fontWeight: 800, margin: '0.35rem 0 0 0', letterSpacing: '-0.02em', color: '#0f172a' }}>
                 Mosca&apos;s Quantum Migration Planner
               </h2>
             </div>
@@ -297,8 +297,8 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
               type="button"
               onClick={() => setShowFormulaDetails(!showFormulaDetails)}
               style={{
-                background: showFormulaDetails ? 'rgba(0, 242, 254, 0.15)' : 'rgba(255, 255, 255, 0.05)',
-                border: showFormulaDetails ? '1px solid var(--accent-cyan)' : '1px solid rgba(255, 255, 255, 0.12)',
+                background: showFormulaDetails ? 'rgba(2, 132, 199, 0.135)' : 'rgba(15, 23, 42, 0.03)',
+                border: showFormulaDetails ? '1px solid var(--accent-cyan)' : '1px solid #e2e8f0',
                 color: showFormulaDetails ? 'var(--accent-cyan)' : 'var(--text-secondary)',
                 padding: '0.5rem 1rem',
                 borderRadius: '8px',
@@ -319,9 +319,9 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
               type="button"
               onClick={handleExportPlan}
               style={{
-                background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(5, 150, 105, 0.25) 100%)',
-                border: '1px solid rgba(16, 185, 129, 0.45)',
-                color: '#34d399',
+                background: 'linear-gradient(135deg, rgba(5, 150, 105, 0.16) 0%, rgba(5, 150, 105, 0.16) 100%)',
+                border: '1px solid rgba(5, 150, 105, 0.45)',
+                color: '#059669',
                 padding: '0.5rem 1.15rem',
                 borderRadius: '8px',
                 fontSize: '0.84rem',
@@ -340,33 +340,33 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
         </div>
 
         <p style={{ margin: 0, fontSize: '0.96rem', color: 'var(--text-secondary)', lineHeight: 1.65, maxWidth: '880px' }}>
-          Formulated by Dr. Michele Mosca, <strong>Mosca&apos;s Theorem</strong> mathematically proves when an organization is already compromised today. If your data shelf-life (<code style={{ color: '#c084fc' }}>X</code>) plus your migration time (<code style={{ color: 'var(--accent-cyan)' }}>Y</code>) exceeds the quantum threat horizon (<code style={{ color: '#ef4444' }}>Z</code>), adversaries capturing your encrypted traffic today will decrypt it offline while it remains sensitive.
+          Formulated by Dr. Michele Mosca, <strong>Mosca&apos;s Theorem</strong> mathematically proves when an organization is already compromised today. If your data shelf-life (<code style={{ color: '#7c3aed', fontWeight: 600 }}>X</code>) plus your migration time (<code style={{ color: 'var(--accent-cyan)' }}>Y</code>) exceeds the quantum threat horizon (<code style={{ color: '#dc2626' }}>Z</code>), adversaries capturing your encrypted traffic today will decrypt it offline while it remains sensitive.
         </p>
 
         {/* Expandable Explanation of Formula */}
         {showFormulaDetails && (
           <div style={{
-            background: 'rgba(15, 23, 42, 0.85)',
-            border: '1px solid rgba(0, 242, 254, 0.3)',
+            background: '#ffffff',
+            border: '1px solid rgba(2, 132, 199, 0.3)',
             borderRadius: '12px',
             padding: '1.25rem 1.5rem',
             display: 'flex',
             flexDirection: 'column',
             gap: '0.85rem'
           }}>
-            <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#ffffff', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <Zap size={16} color="var(--accent-cyan)" />
               The Mathematical Theorem: <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-cyan)' }}>X + Y &gt; Z</span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-              <div style={{ padding: '0.75rem', background: 'rgba(0,0,0,0.3)', borderRadius: '8px', borderLeft: '3px solid #c084fc' }}>
-                <strong style={{ color: '#ffffff' }}>X = Data Shelf-Life</strong>: Duration in years data must remain confidential (e.g., patient health records 30y, defense specs 25y, financial audits 10y).
+              <div style={{ padding: '0.75rem', background: 'rgba(15, 23, 42, 0.024)', borderRadius: '8px', borderLeft: '3px solid rgba(124, 58, 237, 0.4)' }}>
+                <strong style={{ color: '#0f172a' }}>X = Data Shelf-Life</strong>: Duration in years data must remain confidential (e.g., patient health records 30y, defense specs 25y, financial audits 10y).
               </div>
-              <div style={{ padding: '0.75rem', background: 'rgba(0,0,0,0.3)', borderRadius: '8px', borderLeft: '3px solid var(--accent-cyan)' }}>
-                <strong style={{ color: '#ffffff' }}>Y = Migration Time</strong>: Duration in years required to discover (CBOM), re-architect, test, and deploy post-quantum algorithms across the fleet.
+              <div style={{ padding: '0.75rem', background: 'rgba(15, 23, 42, 0.024)', borderRadius: '8px', borderLeft: '3px solid var(--accent-cyan)' }}>
+                <strong style={{ color: '#0f172a' }}>Y = Migration Time</strong>: Duration in years required to discover (CBOM), re-architect, test, and deploy post-quantum algorithms across the fleet.
               </div>
-              <div style={{ padding: '0.75rem', background: 'rgba(0,0,0,0.3)', borderRadius: '8px', borderLeft: '3px solid #ef4444' }}>
-                <strong style={{ color: '#ffffff' }}>Z = Threat Horizon</strong>: Years until a Cryptanalytically Relevant Quantum Computer (CRQC) arrives capable of executing Shor&apos;s algorithm.
+              <div style={{ padding: '0.75rem', background: 'rgba(15, 23, 42, 0.024)', borderRadius: '8px', borderLeft: '3px solid rgba(220, 38, 38, 0.4)' }}>
+                <strong style={{ color: '#0f172a' }}>Z = Threat Horizon</strong>: Years until a Cryptanalytically Relevant Quantum Computer (CRQC) arrives capable of executing Shor&apos;s algorithm.
               </div>
             </div>
             <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
@@ -392,19 +392,19 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
                 style={{
                   padding: '0.85rem 1rem',
                   borderRadius: '10px',
-                  background: isSelected ? 'rgba(0, 242, 254, 0.12)' : 'rgba(255, 255, 255, 0.03)',
-                  border: isSelected ? '1.5px solid var(--accent-cyan)' : '1px solid rgba(255, 255, 255, 0.08)',
+                  background: isSelected ? 'rgba(2, 132, 199, 0.108)' : 'rgba(15, 23, 42, 0.018)',
+                  border: isSelected ? '1.5px solid var(--accent-cyan)' : '1px solid #e2e8f0',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '0.35rem',
                   textAlign: 'left',
                   cursor: 'pointer',
                   transition: 'all 0.15s ease',
-                  boxShadow: isSelected ? '0 0 16px rgba(0, 242, 254, 0.2)' : 'none'
+                  boxShadow: isSelected ? '0 0 16px rgba(2, 132, 199, 0.044)' : 'none'
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: '0.88rem', fontWeight: 700, color: isSelected ? '#ffffff' : '#e2e8f0' }}>
+                  <span style={{ fontSize: '0.88rem', fontWeight: 700, color: isSelected ? '#0f172a' : '#0f172a' }}>
                     {preset.name}
                   </span>
                   {isSelected && <CheckCircle2 size={14} color="var(--accent-cyan)" />}
@@ -433,8 +433,8 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
         <div className="glass-panel" style={{
           padding: '1.75rem',
           borderRadius: '14px',
-          background: 'linear-gradient(135deg, rgba(13, 19, 33, 0.85) 0%, rgba(10, 15, 28, 0.95) 100%)',
-          border: '1px solid rgba(255, 255, 255, 0.1)',
+          background: 'linear-gradient(135deg, #ffffff 0%, #ffffff 100%)',
+          border: '1px solid #e2e8f0',
           display: 'flex',
           flexDirection: 'column',
           gap: '1.75rem',
@@ -444,7 +444,7 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
             <div style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--accent-cyan)', letterSpacing: '0.04em', marginBottom: '0.35rem' }}>
               Step 2: Model Your Organizational Parameters
             </div>
-            <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: '#ffffff' }}>
+            <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>
               Three Critical Timeline Questions
             </h3>
           </div>
@@ -453,16 +453,16 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.5rem' }}>
               <div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.92rem', fontWeight: 700, color: '#ffffff' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '22px', height: '22px', borderRadius: '50%', background: 'rgba(168, 85, 247, 0.25)', color: '#c084fc', fontSize: '0.78rem' }}>1</span>
-                  How many years must your data remain secret? (<code style={{ color: '#c084fc' }}>X</code>)
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.92rem', fontWeight: 700, color: '#0f172a' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '22px', height: '22px', borderRadius: '50%', background: 'rgba(124, 58, 237, 0.16)', color: '#7c3aed', fontWeight: 600, fontSize: '0.78rem' }}>1</span>
+                  How many years must your data remain secret? (<code style={{ color: '#7c3aed', fontWeight: 600 }}>X</code>)
                 </label>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
                   Data Secrecy Shelf-Life (e.g., patient EHR, defense specs, financial PII)
                 </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.25rem', background: 'rgba(168, 85, 247, 0.15)', padding: '0.25rem 0.65rem', borderRadius: '6px', border: '1px solid rgba(168, 85, 247, 0.35)' }}>
-                <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#c084fc' }}>{shelfLifeX}</span>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.25rem', background: 'rgba(124, 58, 237, 0.135)', padding: '0.25rem 0.65rem', borderRadius: '6px', border: '1px solid rgba(124, 58, 237, 0.35)' }}>
+                <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#7c3aed' }}>{shelfLifeX}</span>
                 <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>Years</span>
               </div>
             </div>
@@ -479,35 +479,35 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
               }}
               style={{
                 width: '100%',
-                accentColor: '#c084fc',
+                accentColor: '#7c3aed',
                 cursor: 'pointer'
               }}
             />
 
             {/* Contextual Examples for X */}
-            <div style={{ padding: '0.65rem 0.85rem', background: 'rgba(0, 0, 0, 0.3)', borderRadius: '8px', fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'flex-start', gap: '0.5rem', lineHeight: 1.45 }}>
-              <Info size={14} color="#c084fc" style={{ flexShrink: 0, marginTop: '2px' }} />
+            <div style={{ padding: '0.65rem 0.85rem', background: 'rgba(15, 23, 42, 0.024)', borderRadius: '8px', fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'flex-start', gap: '0.5rem', lineHeight: 1.45 }}>
+              <Info size={14} color="#7c3aed" style={{ flexShrink: 0, marginTop: '2px' }} />
               <div>
                 <strong>Benchmark Examples:</strong> Healthcare/Genomics: 25–50 yrs; Defense/Weapons: 25–35 yrs; Financial Ledgers: 7–10 yrs; Proprietary IP: 10–20 yrs; General SaaS: 3–5 yrs.
               </div>
             </div>
           </div>
 
-          <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.06)' }} />
+          <div style={{ borderTop: '1px solid #e2e8f0' }} />
 
           {/* QUESTION 2: Migration Time (Y) */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.5rem' }}>
               <div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.92rem', fontWeight: 700, color: '#ffffff' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '22px', height: '22px', borderRadius: '50%', background: 'rgba(0, 242, 254, 0.2)', color: 'var(--accent-cyan)', fontSize: '0.78rem' }}>2</span>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.92rem', fontWeight: 700, color: '#0f172a' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '22px', height: '22px', borderRadius: '50%', background: 'rgba(2, 132, 199, 0.16)', color: 'var(--accent-cyan)', fontSize: '0.78rem' }}>2</span>
                   How many years to fully migrate your fleet? (<code style={{ color: 'var(--accent-cyan)' }}>Y</code>)
                 </label>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
                   Time to inventory (CBOM), replace legacy algorithms, re-issue PKI &amp; update HSMs
                 </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.25rem', background: 'rgba(0, 242, 254, 0.12)', padding: '0.25rem 0.65rem', borderRadius: '6px', border: '1px solid rgba(0, 242, 254, 0.35)' }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.25rem', background: 'rgba(2, 132, 199, 0.108)', padding: '0.25rem 0.65rem', borderRadius: '6px', border: '1px solid rgba(2, 132, 199, 0.35)' }}>
                 <span style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--accent-cyan)' }}>{migrationTimeY}</span>
                 <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>Years</span>
               </div>
@@ -531,7 +531,7 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
             />
 
             {/* Contextual Examples for Y */}
-            <div style={{ padding: '0.65rem 0.85rem', background: 'rgba(0, 0, 0, 0.3)', borderRadius: '8px', fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'flex-start', gap: '0.5rem', lineHeight: 1.45 }}>
+            <div style={{ padding: '0.65rem 0.85rem', background: 'rgba(15, 23, 42, 0.024)', borderRadius: '8px', fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'flex-start', gap: '0.5rem', lineHeight: 1.45 }}>
               <Info size={14} color="var(--accent-cyan)" style={{ flexShrink: 0, marginTop: '2px' }} />
               <div>
                 <strong>Migration Speed Factors:</strong> Cloud-native single stack: 2–3 yrs; Standard Enterprise (hundreds of servers): 4–5 yrs; Global Bank / Defense with hardware HSMs: 6–8+ yrs.
@@ -539,22 +539,22 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
             </div>
           </div>
 
-          <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.06)' }} />
+          <div style={{ borderTop: '1px solid #e2e8f0' }} />
 
           {/* QUESTION 3: Threat Horizon (Z) */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.5rem' }}>
               <div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.92rem', fontWeight: 700, color: '#ffffff' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '22px', height: '22px', borderRadius: '50%', background: 'rgba(239, 68, 68, 0.2)', color: '#f87171', fontSize: '0.78rem' }}>3</span>
-                  In how many years will CRQC arrive? (<code style={{ color: '#f87171' }}>Z</code>)
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.92rem', fontWeight: 700, color: '#0f172a' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '22px', height: '22px', borderRadius: '50%', background: 'rgba(220, 38, 38, 0.16)', color: '#dc2626', fontSize: '0.78rem' }}>3</span>
+                  In how many years will CRQC arrive? (<code style={{ color: '#dc2626' }}>Z</code>)
                 </label>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
                   Time until a quantum computer executes Shor&apos;s algorithm against RSA / ECC
                 </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.25rem', background: 'rgba(239, 68, 68, 0.15)', padding: '0.25rem 0.65rem', borderRadius: '6px', border: '1px solid rgba(239, 68, 68, 0.35)' }}>
-                <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#f87171' }}>{crqcHorizonZ}</span>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.25rem', background: 'rgba(220, 38, 38, 0.135)', padding: '0.25rem 0.65rem', borderRadius: '6px', border: '1px solid rgba(220, 38, 38, 0.35)' }}>
+                <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#dc2626' }}>{crqcHorizonZ}</span>
                 <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>Years ({crqcYear})</span>
               </div>
             </div>
@@ -571,14 +571,14 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
               }}
               style={{
                 width: '100%',
-                accentColor: '#ef4444',
+                accentColor: '#dc2626',
                 cursor: 'pointer'
               }}
             />
 
             {/* Contextual Examples for Z */}
-            <div style={{ padding: '0.65rem 0.85rem', background: 'rgba(0, 0, 0, 0.3)', borderRadius: '8px', fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'flex-start', gap: '0.5rem', lineHeight: 1.45 }}>
-              <Info size={14} color="#f87171" style={{ flexShrink: 0, marginTop: '2px' }} />
+            <div style={{ padding: '0.65rem 0.85rem', background: 'rgba(15, 23, 42, 0.024)', borderRadius: '8px', fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'flex-start', gap: '0.5rem', lineHeight: 1.45 }}>
+              <Info size={14} color="#dc2626" style={{ flexShrink: 0, marginTop: '2px' }} />
               <div>
                 <strong>Expert Scenarios:</strong> Aggressive state breakthrough: 2029 (3 yrs); NSA CNSA 2.0 full mandate: 2030–2033 (4–7 yrs); NIST / BSI commercial consensus: 2035 (9 yrs).
               </div>
@@ -595,23 +595,23 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
             padding: '1.75rem',
             borderRadius: '14px',
             background: isAtRisk 
-              ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.15) 0%, rgba(15, 23, 42, 0.95) 100%)' 
+              ? 'linear-gradient(135deg, rgba(220, 38, 38, 0.135) 0%, #ffffff 100%)' 
               : 'linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(15, 23, 42, 0.95) 100%)',
             border: `1.5px solid ${badgeColor}60`,
             borderLeft: `6px solid ${badgeColor}`,
-            boxShadow: `0 10px 30px rgba(0, 0, 0, 0.5), 0 0 20px ${badgeColor}20`,
+            boxShadow: `0 10px 30px rgba(15, 23, 42, 0.12), 0 0 20px ${badgeColor}20`,
             display: 'flex',
             flexDirection: 'column',
             gap: '1rem'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                {isAtRisk ? <ShieldAlert size={24} color="#ef4444" /> : <CheckCircle2 size={24} color="#10b981" />}
+                {isAtRisk ? <ShieldAlert size={24} color="#dc2626" /> : <CheckCircle2 size={24} color="#059669" />}
                 <div>
                   <span style={{ fontSize: '0.74rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: badgeColor }}>
                     Mosca Inequality Evaluation
                   </span>
-                  <h4 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 900, color: '#ffffff', letterSpacing: '-0.015em' }}>
+                  <h4 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 900, color: '#0f172a', letterSpacing: '-0.015em' }}>
                     {statusText}
                   </h4>
                 </div>
@@ -628,11 +628,11 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
             <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
               {isAtRisk ? (
                 <>
-                  Your required secrecy (<code style={{ color: '#c084fc' }}>{shelfLifeX} yrs</code>) + migration transition (<code style={{ color: 'var(--accent-cyan)' }}>{migrationTimeY} yrs</code>) exceeds the arrival of a cryptanalytically relevant quantum computer (<code style={{ color: '#f87171' }}>{crqcHorizonZ} yrs / {crqcYear}</code>). <strong>Adversaries tapping network connections today can harvest your traffic now and decrypt it in {crqcYear} while your data is still sensitive!</strong>
+                  Your required secrecy (<code style={{ color: '#7c3aed', fontWeight: 600 }}>{shelfLifeX} yrs</code>) + migration transition (<code style={{ color: 'var(--accent-cyan)' }}>{migrationTimeY} yrs</code>) exceeds the arrival of a cryptanalytically relevant quantum computer (<code style={{ color: '#dc2626' }}>{crqcHorizonZ} yrs / {crqcYear}</code>). <strong>Adversaries tapping network connections today can harvest your traffic now and decrypt it in {crqcYear} while your data is still sensitive!</strong>
                 </>
               ) : (
                 <>
-                  Your migration schedule completes in <code style={{ color: 'var(--accent-cyan)' }}>{migrationCompletionYear}</code>, ahead of the projected quantum threat horizon (<code style={{ color: '#10b981' }}>{crqcYear}</code>). You possess a <strong style={{ color: '#10b981' }}>{Math.abs(deficitMargin)}-year security runway</strong>, provided your migration starts immediately.
+                  Your migration schedule completes in <code style={{ color: 'var(--accent-cyan)' }}>{migrationCompletionYear}</code>, ahead of the projected quantum threat horizon (<code style={{ color: '#059669' }}>{crqcYear}</code>). You possess a <strong style={{ color: '#059669' }}>{Math.abs(deficitMargin)}-year security runway</strong>, provided your migration starts immediately.
                 </>
               )}
             </p>
@@ -643,15 +643,15 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
               gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
               gap: '0.75rem',
               paddingTop: '0.5rem',
-              borderTop: '1px solid rgba(255, 255, 255, 0.08)'
+              borderTop: '1px solid #e2e8f0'
             }}>
               <div>
                 <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Current Year</div>
-                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#ffffff' }}>{currentYear}</div>
+                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>{currentYear}</div>
               </div>
               <div>
                 <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>CRQC Q-Day (Z)</div>
-                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#f87171' }}>{crqcYear}</div>
+                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#dc2626' }}>{crqcYear}</div>
               </div>
               <div>
                 <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>PQC Deployment (Y)</div>
@@ -659,7 +659,7 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
               </div>
               <div>
                 <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Secrecy End (X)</div>
-                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#c084fc' }}>{dataSecrecyEndYear}</div>
+                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#7c3aed' }}>{dataSecrecyEndYear}</div>
               </div>
             </div>
           </div>
@@ -668,8 +668,8 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
           <div className="glass-panel" style={{
             padding: '1.5rem',
             borderRadius: '14px',
-            background: 'rgba(10, 15, 28, 0.85)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
+            background: '#ffffff',
+            border: '1px solid #e2e8f0',
             display: 'flex',
             flexDirection: 'column',
             gap: '1.25rem'
@@ -703,13 +703,13 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
                     Complete by {migrationCompletionYear} ({migrationTimeY} yrs)
                   </span>
                 </div>
-                <div style={{ width: '100%', height: '14px', background: 'rgba(255, 255, 255, 0.06)', borderRadius: '50px', overflow: 'hidden', position: 'relative' }}>
+                <div style={{ width: '100%', height: '14px', background: 'rgba(15, 23, 42, 0.036)', borderRadius: '50px', overflow: 'hidden', position: 'relative' }}>
                   <div style={{
                     width: `${Math.min(100, (migrationTimeY / (Math.max(dataSecrecyEndYear, crqcYear + 5) - currentYear)) * 100)}%`,
                     height: '100%',
-                    background: 'linear-gradient(90deg, #00f2fe 0%, #2563eb 100%)',
+                    background: 'linear-gradient(90deg, #0284c7 0%, #2563eb 100%)',
                     borderRadius: '50px',
-                    boxShadow: '0 0 10px rgba(0, 242, 254, 0.4)'
+                    boxShadow: '0 0 10px rgba(2, 132, 199, 0.088)'
                   }} />
                 </div>
               </div>
@@ -717,20 +717,20 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
               {/* Bar 2: Data Shelf-Life X */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
-                  <span style={{ color: '#c084fc', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <span style={{ color: '#7c3aed', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                     <Lock size={12} /> Data Confidentiality Lifespan (X)
                   </span>
                   <span style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
                     Secret until {dataSecrecyEndYear} ({shelfLifeX} yrs)
                   </span>
                 </div>
-                <div style={{ width: '100%', height: '14px', background: 'rgba(255, 255, 255, 0.06)', borderRadius: '50px', overflow: 'hidden', position: 'relative' }}>
+                <div style={{ width: '100%', height: '14px', background: 'rgba(15, 23, 42, 0.036)', borderRadius: '50px', overflow: 'hidden', position: 'relative' }}>
                   <div style={{
                     width: `${Math.min(100, (shelfLifeX / (Math.max(dataSecrecyEndYear, crqcYear + 5) - currentYear)) * 100)}%`,
                     height: '100%',
-                    background: 'linear-gradient(90deg, #c084fc 0%, #7c3aed 100%)',
+                    background: 'linear-gradient(90deg, #7c3aed 0%, #7c3aed 100%)',
                     borderRadius: '50px',
-                    boxShadow: '0 0 10px rgba(168, 85, 247, 0.4)'
+                    boxShadow: '0 0 10px rgba(124, 58, 237, 0.088)'
                   }} />
                 </div>
               </div>
@@ -738,17 +738,17 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
               {/* Bar 3: CRQC Arrival Line (Z) */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginTop: '0.25rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
-                  <span style={{ color: '#f87171', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <span style={{ color: '#dc2626', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                     <AlertTriangle size={12} /> Quantum Threat Horizon (Z: {crqcYear})
                   </span>
-                  <span style={{ color: '#f87171', fontFamily: 'var(--font-mono)' }}>
+                  <span style={{ color: '#dc2626', fontFamily: 'var(--font-mono)' }}>
                     Q-Day: CRQC executes Shor&apos;s
                   </span>
                 </div>
                 
                 {/* Visual Position of Z marker */}
                 <div style={{ width: '100%', height: '18px', position: 'relative', display: 'flex', alignItems: 'center' }}>
-                  <div style={{ width: '100%', height: '2px', background: 'rgba(255, 255, 255, 0.1)' }} />
+                  <div style={{ width: '100%', height: '2px', background: 'rgba(15, 23, 42, 0.06)' }} />
                   <div style={{
                     position: 'absolute',
                     left: `${Math.min(95, (crqcHorizonZ / (Math.max(dataSecrecyEndYear, crqcYear + 5) - currentYear)) * 100)}%`,
@@ -758,8 +758,8 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
                     alignItems: 'center',
                     gap: '2px'
                   }}>
-                    <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#ef4444', border: '2px solid #ffffff', boxShadow: '0 0 12px #ef4444' }} />
-                    <span style={{ fontSize: '0.7rem', color: '#f87171', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                    <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#dc2626', border: '2px solid #e2e8f0', boxShadow: '0 0 12px rgba(220, 38, 38, 0.12)' }} />
+                    <span style={{ fontSize: '0.7rem', color: '#dc2626', fontWeight: 700, whiteSpace: 'nowrap' }}>
                       {crqcYear}
                     </span>
                   </div>
@@ -773,14 +773,14 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
               <div style={{
                 padding: '0.85rem 1rem',
                 borderRadius: '8px',
-                background: 'rgba(239, 68, 68, 0.1)',
-                border: '1px solid rgba(239, 68, 68, 0.3)',
+                background: 'rgba(220, 38, 38, 0.09)',
+                border: '1px solid rgba(220, 38, 38, 0.3)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '0.75rem'
               }}>
-                <ShieldAlert size={20} color="#ef4444" style={{ flexShrink: 0 }} />
-                <div style={{ fontSize: '0.82rem', color: '#fca5a5', lineHeight: 1.5 }}>
+                <ShieldAlert size={20} color="#dc2626" style={{ flexShrink: 0 }} />
+                <div style={{ fontSize: '0.82rem', color: '#dc2626', lineHeight: 1.5 }}>
                   <strong>HNDL Retroactive Decryption Exposure:</strong> Any encrypted data generated between <strong>{retroactiveExposureYear}</strong> and <strong>{migrationCompletionYear}</strong> will be decrypted by adversaries before its {shelfLifeX}-year confidentiality requirement expires!
                 </div>
               </div>
@@ -798,7 +798,7 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
             <div style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--accent-cyan)', letterSpacing: '0.04em', marginBottom: '0.2rem' }}>
               Step 3: Actionable Transition Milestones
             </div>
-            <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: '#ffffff' }}>
+            <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>
               Prioritized Post-Quantum Migration Milestones
             </h3>
           </div>
@@ -813,23 +813,23 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
           <div className="glass-panel" style={{
             padding: '1.35rem',
             borderRadius: '12px',
-            background: 'rgba(15, 23, 42, 0.65)',
-            border: '1px solid rgba(239, 68, 68, 0.3)',
-            borderTop: '4px solid #ef4444',
+            background: '#ffffff',
+            border: '1px solid rgba(220, 38, 38, 0.3)',
+            borderTop: '4px solid rgba(220, 38, 38, 0.4)',
             display: 'flex',
             flexDirection: 'column',
             gap: '0.75rem',
             minWidth: 0
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.74rem', fontWeight: 800, padding: '0.2rem 0.6rem', borderRadius: '4px', background: 'rgba(239, 68, 68, 0.15)', color: '#f87171' }}>
+              <span style={{ fontSize: '0.74rem', fontWeight: 800, padding: '0.2rem 0.6rem', borderRadius: '4px', background: 'rgba(220, 38, 38, 0.135)', color: '#dc2626' }}>
                 DAYS 0 – 90
               </span>
-              <span style={{ fontSize: '0.72rem', color: '#ef4444', fontWeight: 700 }}>
+              <span style={{ fontSize: '0.72rem', color: '#dc2626', fontWeight: 700 }}>
                 PRIORITY 1: CRITICAL
               </span>
             </div>
-            <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#ffffff' }}>
+            <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
               HNDL Perimeter Neutralization
             </h4>
             <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
@@ -844,8 +844,8 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
           <div className="glass-panel" style={{
             padding: '1.35rem',
             borderRadius: '12px',
-            background: 'rgba(15, 23, 42, 0.65)',
-            border: '1px solid rgba(0, 242, 254, 0.3)',
+            background: '#ffffff',
+            border: '1px solid rgba(2, 132, 199, 0.3)',
             borderTop: '4px solid var(--accent-cyan)',
             display: 'flex',
             flexDirection: 'column',
@@ -853,14 +853,14 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
             minWidth: 0
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.74rem', fontWeight: 800, padding: '0.2rem 0.6rem', borderRadius: '4px', background: 'rgba(0, 242, 254, 0.15)', color: 'var(--accent-cyan)' }}>
+              <span style={{ fontSize: '0.74rem', fontWeight: 800, padding: '0.2rem 0.6rem', borderRadius: '4px', background: 'rgba(2, 132, 199, 0.135)', color: 'var(--accent-cyan)' }}>
                 MONTHS 3 – 12
               </span>
               <span style={{ fontSize: '0.72rem', color: 'var(--accent-cyan)', fontWeight: 700 }}>
                 PRIORITY 2: DISCOVERY
               </span>
             </div>
-            <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#ffffff' }}>
+            <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
               Cryptographic BOM Baseline
             </h4>
             <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
@@ -875,29 +875,29 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
           <div className="glass-panel" style={{
             padding: '1.35rem',
             borderRadius: '12px',
-            background: 'rgba(15, 23, 42, 0.65)',
-            border: '1px solid rgba(168, 85, 247, 0.3)',
-            borderTop: '4px solid #c084fc',
+            background: '#ffffff',
+            border: '1px solid rgba(124, 58, 237, 0.3)',
+            borderTop: '4px solid rgba(124, 58, 237, 0.4)',
             display: 'flex',
             flexDirection: 'column',
             gap: '0.75rem',
             minWidth: 0
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.74rem', fontWeight: 800, padding: '0.2rem 0.6rem', borderRadius: '4px', background: 'rgba(168, 85, 247, 0.15)', color: '#c084fc' }}>
+              <span style={{ fontSize: '0.74rem', fontWeight: 800, padding: '0.2rem 0.6rem', borderRadius: '4px', background: 'rgba(124, 58, 237, 0.135)', color: '#7c3aed' }}>
                 YEARS 1 – 3
               </span>
-              <span style={{ fontSize: '0.72rem', color: '#c084fc', fontWeight: 700 }}>
+              <span style={{ fontSize: '0.72rem', color: '#7c3aed', fontWeight: 700 }}>
                 PRIORITY 3: INFRASTRUCTURE
               </span>
             </div>
-            <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#ffffff' }}>
+            <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
               PKI, CAs &amp; Identity Transition
             </h4>
             <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
               Transition internal Certificate Authorities to dual-signature roots using NIST FIPS 204 (ML-DSA) and FIPS 205 (SLH-DSA). Re-sign internal microservice mTLS identities, code-signing certificates, and corporate VPN profiles.
             </p>
-            <div style={{ marginTop: 'auto', paddingTop: '0.5rem', fontSize: '0.76rem', color: '#c084fc', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+            <div style={{ marginTop: 'auto', paddingTop: '0.5rem', fontSize: '0.76rem', color: '#7c3aed', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
               <Key size={13} /> Dual-Signature Root Trust
             </div>
           </div>
@@ -906,29 +906,29 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
           <div className="glass-panel" style={{
             padding: '1.35rem',
             borderRadius: '12px',
-            background: 'rgba(15, 23, 42, 0.65)',
-            border: '1px solid rgba(16, 185, 129, 0.3)',
-            borderTop: '4px solid #34d399',
+            background: '#ffffff',
+            border: '1px solid rgba(5, 150, 105, 0.3)',
+            borderTop: '4px solid rgba(5, 150, 105, 0.4)',
             display: 'flex',
             flexDirection: 'column',
             gap: '0.75rem',
             minWidth: 0
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.74rem', fontWeight: 800, padding: '0.2rem 0.6rem', borderRadius: '4px', background: 'rgba(16, 185, 129, 0.15)', color: '#34d399' }}>
+              <span style={{ fontSize: '0.74rem', fontWeight: 800, padding: '0.2rem 0.6rem', borderRadius: '4px', background: 'rgba(5, 150, 105, 0.135)', color: '#059669' }}>
                 YEARS 3 – {migrationTimeY}
               </span>
-              <span style={{ fontSize: '0.72rem', color: '#34d399', fontWeight: 700 }}>
+              <span style={{ fontSize: '0.72rem', color: '#059669', fontWeight: 700 }}>
                 PRIORITY 4: SUPPLY CHAIN
               </span>
             </div>
-            <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#ffffff' }}>
+            <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
               HSM Hardware &amp; Vendor SLAs
             </h4>
             <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
               Upgrade physical Hardware Security Modules (HSMs) to FIPS 140-3 lattice firmware. Enforce mandatory post-quantum compliance clauses in all third-party vendor procurement contracts to meet NSA CNSA 2.0 deadlines.
             </p>
-            <div style={{ marginTop: 'auto', paddingTop: '0.5rem', fontSize: '0.76rem', color: '#34d399', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+            <div style={{ marginTop: 'auto', paddingTop: '0.5rem', fontSize: '0.76rem', color: '#059669', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
               <Shield size={13} /> Full CNSA 2.0 Attestation
             </div>
           </div>
@@ -940,8 +940,8 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
       <div className="glass-panel" style={{
         padding: '1.75rem 2rem',
         borderRadius: '14px',
-        background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.85) 0%, rgba(10, 15, 28, 0.95) 100%)',
-        border: '1px solid rgba(0, 242, 254, 0.3)',
+        background: 'linear-gradient(135deg, #ffffff 0%, #ffffff 100%)',
+        border: '1px solid rgba(2, 132, 199, 0.3)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -949,7 +949,7 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
         gap: '1.25rem'
       }}>
         <div>
-          <h4 style={{ margin: '0 0 0.3rem 0', fontSize: '1.2rem', fontWeight: 800, color: '#ffffff' }}>
+          <h4 style={{ margin: '0 0 0.3rem 0', fontSize: '1.2rem', fontWeight: 800, color: '#0f172a' }}>
             Ready to accurately measure your organization&apos;s true migration runway?
           </h4>
           <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)', maxWidth: '680px', lineHeight: 1.55 }}>
@@ -972,7 +972,7 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '0.45rem',
-                  boxShadow: '0 0 20px rgba(0, 242, 254, 0.35)'
+                  boxShadow: '0 0 20px rgba(2, 132, 199, 0.077)'
                 }}
               >
                 <Download size={16} /> Download Desktop Scanner
@@ -980,9 +980,9 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
               <a
                 href="#probe"
                 style={{
-                  background: 'rgba(255, 255, 255, 0.06)',
-                  border: '1px solid rgba(255, 255, 255, 0.15)',
-                  color: '#ffffff',
+                  background: 'rgba(15, 23, 42, 0.036)',
+                  border: '1px solid #e2e8f0',
+                  color: '#0f172a',
                   padding: '0.75rem 1.35rem',
                   borderRadius: '8px',
                   fontSize: '0.92rem',
@@ -1021,9 +1021,9 @@ export const MoscaMigrationPlanner: React.FC<MoscaMigrationPlannerProps> = ({
                 type="button"
                 onClick={handleExportPlan}
                 style={{
-                  background: 'rgba(255, 255, 255, 0.06)',
-                  border: '1px solid rgba(255, 255, 255, 0.15)',
-                  color: '#ffffff',
+                  background: 'rgba(15, 23, 42, 0.036)',
+                  border: '1px solid #e2e8f0',
+                  color: '#0f172a',
                   padding: '0.75rem 1.35rem',
                   borderRadius: '8px',
                   fontSize: '0.92rem',

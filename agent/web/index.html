@@ -3562,6 +3562,7 @@
         var rows = [
           ['Version', 'v' + (d.version || '—')],
           ['Platform', (d.os || '—') + '/' + (d.arch || '—')],
+          ['FIPS 140-3 mode', d.fips140 || '—'],
           ['Host', d.computerName || d.hostname || '—'],
           ['License', tier],
           ['Fleet', d.isEnrolled ? ('Enrolled → ' + (d.serverUrl || 'fleet')) : 'Not enrolled (local-only)']

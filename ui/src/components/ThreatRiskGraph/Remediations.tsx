@@ -34,8 +34,8 @@ export const Remediations: React.FC<{ api: ThreatApi; items: any[]; onChanged: (
         const target = d.target_date ?? m.state.target_date ?? '';
         const dirty = d.owner !== undefined || d.target_date !== undefined;
         return (
-          <div key={m.id} style={{ padding: '0.6rem 0.7rem', borderRadius: 8, border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.02)' }}>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-primary, #f8fafc)', marginBottom: 4 }}>{m.action}</div>
+          <div key={m.id} style={{ padding: '0.6rem 0.7rem', borderRadius: 8, border: '1px solid #e2e8f0', background: 'transparent' }}>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-primary, #0f172a)', marginBottom: 4 }}>{m.action}</div>
             {m.command && <code style={{ display: 'block', fontSize: '0.72rem', color: 'var(--text-secondary)', marginBottom: 6, wordBreak: 'break-all' }}>{m.command}</code>}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
               <Chip>{m.action_type.replace(/_/g, ' ')}</Chip>
@@ -50,7 +50,7 @@ export const Remediations: React.FC<{ api: ThreatApi; items: any[]; onChanged: (
               <input aria-label="Target date" type="date" value={target} style={selectStyle}
                 onChange={e => setDrafts(p => ({ ...p, [m.id]: { ...p[m.id], target_date: e.target.value } }))} />
               {dirty && (
-                <button disabled={saving === m.id} style={{ ...selectStyle, cursor: 'pointer', color: 'var(--accent-cyan, #00f2fe)' }}
+                <button disabled={saving === m.id} style={{ ...selectStyle, cursor: 'pointer', color: 'var(--accent-cyan, #0284c7)' }}
                   onClick={async () => {
                     await save(m.id, { owner: owner || null, target_date: target || null });
                     setDrafts(p => { const n = { ...p }; delete n[m.id]; return n; });

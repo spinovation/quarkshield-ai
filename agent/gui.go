@@ -756,6 +756,7 @@ func StartGUI(preferredPort int, defaultServer string, defaultToken string) erro
 
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"version":         AgentReleaseVersion,
+			"fips140":         fipsModeValue(),
 			"hostname":        hostname,
 			"computerName":    compName,
 			"hardwareUuid":    hwUUID,

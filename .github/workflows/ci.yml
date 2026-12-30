@@ -34,6 +34,51 @@ jobs:
       - name: Unit tests
         run: npm test
 
+  # The CLM authority rules exist twice, in Go (agent/clm) and in the server. The Go
+  # tests also fail when the shared vector file the server tests read is out of date.
+  clm:
+    name: clm (go vet + tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          # agent/go.mod sets a godebug that Go 1.25 does not know. Releases are built
+          # with Go 1.27, so the check uses the same line.
+          go-version: '1.27.x'
+          cache: false
+      - name: Vet
+        run: go vet ./clm/... ./cmd/...
+      - name: Tests
+        run: go test ./clm/... ./cmd/...
+
+  # The agent's own cryptography must work in FIPS 140-3 mode. GOFIPS140 links the Go
+  # Cryptographic Module v1.26.0 (CMVP #5581), as release builds do. fips140=only is a
+  # strict TEST setting: any call that is not approved fails instead of passing quietly.
+  # The TLS prober is the documented exception and runs in a child process with
+  # fips140=off (agent/probe_isolation.go), which these tests exercise.
+  # Covers every agent package, the CLM tools included. Their key exchange probe is the
+  # same kind of exception (agent/clm/kex_child.go).
+  agent-fips:
+    name: agent-fips (strict mode)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - name: Vet
+        run: go vet ./...
+      - name: Tests in strict FIPS mode
+        run: GOFIPS140=v1.26.0 GODEBUG=fips140=only go test ./...
+
   ui:
     name: ui (tsc)
     runs-on: ubuntu-latest

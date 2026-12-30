@@ -1,35 +1,25 @@
-import crypto from 'crypto';
+import { atRestKeys, sealWith, openWith, isSealedValue, needsReseal as needsResealValue } from './atRestKey';
 
 /**
  * Symmetric encryption for secrets stored at rest (connector credentials that
  * cannot be keyless, e.g. a HashiCorp Vault token / AppRole secret_id or an
- * Azure service-principal client secret). AES-256-GCM with a key derived from
- * CONNECTOR_ENC_KEY (falls back to TWO_FACTOR_ENC_KEY / JWT_SECRET). Prefer
+ * Azure service-principal client secret). AES-256-GCM with a key derived by
+ * HKDF-SHA-256 from CONNECTOR_ENC_KEY (falls back to TWO_FACTOR_ENC_KEY /
+ * JWT_SECRET). Records written before the HKDF change (v1) still open. Prefer
  * keyless auth where the provider supports it and avoid storing secrets at all.
  */
 
-const key = (): Buffer => {
-  const raw = process.env.CONNECTOR_ENC_KEY || process.env.TWO_FACTOR_ENC_KEY || process.env.JWT_SECRET || 'dev-insecure-connector-key';
-  return crypto.createHash('sha256').update(raw).digest();
-};
+const keys = atRestKeys(
+  'connector',
+  ['CONNECTOR_ENC_KEY', 'TWO_FACTOR_ENC_KEY', 'JWT_SECRET'],
+  'dev-insecure-connector-key',
+);
 
-export const seal = (plain: string): string => {
-  const iv = crypto.randomBytes(12);
-  const c = crypto.createCipheriv('aes-256-gcm', key(), iv);
-  const enc = Buffer.concat([c.update(plain, 'utf8'), c.final()]);
-  return `v1:${iv.toString('base64')}:${c.getAuthTag().toString('base64')}:${enc.toString('base64')}`;
-};
+export const seal = (plain: string): string => sealWith(keys, plain);
 
-export const open = (stored: string | null | undefined): string | null => {
-  try {
-    if (!stored || !stored.startsWith('v1:')) return null;
-    const [, iv, tag, data] = stored.split(':');
-    const d = crypto.createDecipheriv('aes-256-gcm', key(), Buffer.from(iv, 'base64'));
-    d.setAuthTag(Buffer.from(tag, 'base64'));
-    return Buffer.concat([d.update(Buffer.from(data, 'base64')), d.final()]).toString('utf8');
-  } catch {
-    return null;
-  }
-};
+export const open = (stored: string | null | undefined): string | null => openWith(keys, stored);
 
-export const isSealed = (v: string | null | undefined): boolean => !!v && v.startsWith('v1:');
+export const isSealed = (v: string | null | undefined): boolean => isSealedValue(v);
+
+/** True when a stored value opens but should be written again in the current form. */
+export const needsReseal = (v: string | null | undefined): boolean => needsResealValue(v);

@@ -267,7 +267,12 @@ func checkServices(services []CertService) {
 			continue
 		}
 		checks++
-		served := servedCertificate(addrs, services[i].sni)
+		served, checked := servedCertificate(addrs, services[i].sni)
+		if !checked {
+			// The handshake could not be run at all (FIPS mode and no probe child).
+			// Leave "not_checked": the service was not found unreachable.
+			continue
+		}
 
 		var group []int
 		matched := false
@@ -292,7 +297,10 @@ func checkServices(services []CertService) {
 	}
 }
 
-func servedCertificate(addrs []string, sni string) *x509.Certificate {
+// servedCertificateInProcess makes the handshake in this process. Callers use
+// servedCertificate (probe_isolation.go), which moves it to a child process when this
+// process is in FIPS 140-3 mode.
+func servedCertificateInProcess(addrs []string, sni string) *x509.Certificate {
 	for _, addr := range addrs {
 		conn, err := tls.DialWithDialer(&net.Dialer{Timeout: serviceCheckTimeout}, "tcp", addr, &tls.Config{
 			ServerName: sni,

@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import pool from '../config/db';
 import { hasActiveSupportGrant, auditSupportEvent } from '../lib/supportAccess';
+import { getClmLicense, licenseProblem } from '../lib/clmLicense';
 
 /** Constant-time string compare for shared secrets / service tokens. */
 export const safeEqual = (a: string, b: string): boolean => {
@@ -189,7 +190,7 @@ export const requireTenantAdmin = (req: Request, res: Response, next: NextFuncti
 };
 
 export const signSession = (user: SessionUser): string =>
-  jwt.sign(user, getSecret(), { expiresIn: DEFAULT_TTL });
+  jwt.sign(user, getSecret(), { algorithm: 'HS256', expiresIn: DEFAULT_TTL });
 
 export const setSessionCookie = (res: Response, token: string): void => {
   const domain = process.env.COOKIE_DOMAIN || undefined; // undefined = host-only (localhost)
@@ -245,7 +246,7 @@ export const attachUser = async (req: Request, _res: Response, next: NextFunctio
   const token = extractToken(req);
   if (token) {
     try {
-      const decoded = jwt.verify(token, getSecret()) as SessionUser & { iat?: number };
+      const decoded = jwt.verify(token, getSecret(), { algorithms: ['HS256'] }) as SessionUser & { iat?: number };
       // Server-side liveness check: user must still exist, not be locked/disabled,
       // and the token must post-date any revocation.
       const state = await loadUserState(decoded.accountType, decoded.sub);
@@ -599,6 +600,12 @@ export const RISK_ASSURANCE_ADDON = 'risk_assurance';
  *  via a read-only service token. License-gated per tenant from the License Panel. */
 export const QSG_ADDON = 'qsg_posture';
 
+/** Certificate lifecycle automation. The certificate inventory and expiry alerts are in
+ *  the base product; approver keys, grants, devices and jobs need a CLM license
+ *  (lib/clmLicense.ts). 'clm' appears in a tenant's add-on list while that license is
+ *  active, so the console can show the feature; it cannot be switched on as an add-on. */
+export const CLM_ADDON = 'clm';
+
 /**
  * Risk Assurance is sold per tenant per month, ONLY to Enterprise-class tenants
  * (enterprise subscription, or corporate/corp/partner enterprise license keys). It is
@@ -644,7 +651,10 @@ export const localTenantEntitlement = async (tenant?: string | null): Promise<En
               WHERE (LOWER(tenant_name)=LOWER($1) OR LOWER(REPLACE(tenant_name,' ',''))=LOWER(REPLACE($1,' ','')))
                 AND status <> 'revoked' AND (expires_at IS NULL OR expires_at > NOW())
            ) s WHERE a IS NOT NULL
-         ) AS addons`,
+         ) AS addons,
+         EXISTS (SELECT 1 FROM clm_licenses
+                  WHERE (tenant_name=LOWER($1) OR REPLACE(tenant_name,'-','')=LOWER(REPLACE($1,'-','')))
+                    AND status = 'active' AND expires_at > NOW()) AS clm_active`,
       [tenant]
     );
     const row = r.rows[0] || {};
@@ -655,7 +665,9 @@ export const localTenantEntitlement = async (tenant?: string | null): Promise<En
     // Display the highest-ranked tier the tenant holds (so a panel-set 'enterprise' beats an older 'corp' license).
     const tier = [licTier, cliTier].filter(Boolean).sort((a, b) => (TIER_RANK[b] || 0) - (TIER_RANK[a] || 0))[0] || 'entry';
     const seats = Math.max(Number(row.lic_seats || 0), Number(row.cli_seats || 0)) || 0;
-    const addons: string[] = (row.addons || []).map((a: string) => String(a).toLowerCase());
+    // 'clm' comes only from an active CLM license, never from a stored add-on.
+    const addons: string[] = (row.addons || []).map((a: string) => String(a).toLowerCase()).filter((a: string) => a !== CLM_ADDON);
+    if (row.clm_active) addons.push(CLM_ADDON);
     const riskAssuranceEligible = isEnterpriseTier(licTier) || isEnterpriseTier(cliTier);
     return {
       integrations, tier, seats, addons, riskAssuranceEligible,
@@ -732,6 +744,46 @@ export const requireIntegrationsEntitlement = async (req: Request, res: Response
     code: 'UPGRADE_REQUIRED',
   });
 };
+
+/**
+ * Route guards for certificate lifecycle automation.
+ *
+ * requireClmEntitlement: the tenant's CLM license is active. Used for everything that
+ * starts or adds something.
+ * requireClmLicenseRecord: the tenant has, or had, a CLM license. Used for reading and
+ * for stopping things (pause, cancel, revoke), so a tenant whose license ended can still
+ * see its records, export its audit log and switch automation off.
+ *
+ * Platform roles pass both so that support can read (requireTenantAccess still applies
+ * the support-access gate); the CLM controllers refuse every change from a platform role.
+ */
+const clmGuard = (needActive: boolean) => async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Authentication required' });
+    return;
+  }
+  if (isSuperRole(req.user.role)) {
+    next();
+    return;
+  }
+  try {
+    // The same spelling the CLM controllers store rows under (requireTenantAccess has
+    // already checked and pinned ?tenant to the session's own tenant).
+    const named = typeof req.query.tenant === 'string' && req.query.tenant ? req.query.tenant : req.user.tenant;
+    const lic = await getClmLicense(named);
+    if (lic.state === 'active' || (!needActive && lic.state !== 'none')) {
+      next();
+      return;
+    }
+    res.status(403).json({ error: licenseProblem(lic), code: 'UPGRADE_REQUIRED', plan: CLM_ADDON, licenseState: lic.state });
+  } catch (err) {
+    // Fail closed.
+    console.error('Error reading the CLM license:', err);
+    res.status(503).json({ error: 'The certificate automation license could not be checked. Try again.' });
+  }
+};
+export const requireClmEntitlement = clmGuard(true);
+export const requireClmLicenseRecord = clmGuard(false);
 
 /**
  * Route guard for the Risk Assurance plan (Threat & Risk Graph, Continuous Monitoring,

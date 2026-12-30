@@ -892,7 +892,7 @@ async function ensureTenantSbomSeed(tenant: string) {
     }
 
     for (const comp of listToSeed) {
-      const id = 'sbom-' + crypto.createHash('md5').update(`${tenant}:${comp.name}:${comp.version}:${comp.file_path}`).digest('hex').substring(0, 16);
+      const id = 'sbom-' + crypto.createHash('sha256').update(`${tenant}:${comp.name}:${comp.version}:${comp.file_path}`).digest('hex').substring(0, 16);
       const sourceRef = (comp.source === 'endpoint_os' || comp.source === 'endpoint_agent') && normTenant !== 'quarkshield.ai'
         ? endpointHost
         : comp.source_ref;

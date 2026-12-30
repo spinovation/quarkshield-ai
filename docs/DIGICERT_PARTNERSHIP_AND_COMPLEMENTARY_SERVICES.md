@@ -55,7 +55,7 @@ However, DigiCert's architectural model is inherently **network-centric and clou
 │   • Local user SSH key auditing (~/.ssh/id_rsa, ed25519, authorized_keys)│
 │   • GitRepoAuditor: Static analysis of GitHub/GitLab/Bitbucket repos   │
 │   • 1-Click Automated Inoculation (OpenSSH 9.8+ ML-KEM, NGINX PQC)     │
-│   • CDXA Attestation Engine: Quantum-safe signed CBOM verification     │
+│   • CDXA Attestation Engine: CBOM compliance declarations (CDXA)      │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -98,7 +98,7 @@ Because DigiCert’s *Quantum Central* explicitly supports **ingesting third-par
 
 ### Service 4: CDXA Cryptographic Bill of Materials Attestation Engine
 * **Problem**: Regulatory frameworks require cryptographically verifiable proof that an enterprise’s cryptographic inventory has been audited and meets NIST standards.
-* **QuarkShield Complement**: QuarkShield synthesizes **CycloneDX 1.6 CBOMs** and signs them with **CDXA (Cryptographic Dependency & X.509 Attestation)** using NIST FIPS 204 (ML-DSA-65) post-quantum signatures. This tamper-evident attestation can be archived inside DigiCert’s compliance portal as an immutable audit record for external regulators.
+* **QuarkShield Complement**: QuarkShield synthesizes **CycloneDX 1.6 CBOMs** and adds **CDXA (CycloneDX Attestation)** declarations, with an HMAC-SHA384 integrity seal on server-generated exports (not a digital signature). The export can be archived inside DigiCert’s compliance portal as an immutable audit record for external regulators.
 
 ---
 

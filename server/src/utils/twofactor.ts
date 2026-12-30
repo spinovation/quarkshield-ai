@@ -1,54 +1,104 @@
 import crypto from 'crypto';
-import * as otplib from 'otplib';
+import { atRestKeys, sealWith, openWith, needsReseal } from './atRestKey';
 
 /**
- * TOTP two-factor authentication helpers.
+ * TOTP two-factor authentication helpers (RFC 6238 over RFC 4226).
  *
- * Secrets are encrypted at rest with AES-256-GCM using TWO_FACTOR_ENC_KEY
- * (any string; hashed to 32 bytes). Recovery codes are stored only as hashes.
+ * The code computation and the secret generation use node:crypto only, so they run
+ * in the platform's cryptographic module. Parameters are the authenticator-app
+ * defaults: HMAC-SHA-1, 6 digits, 30-second step, 160-bit secret. HMAC-SHA-1 is
+ * still an approved MAC; the 160-bit key is above the 112-bit minimum.
+ *
+ * Secrets are encrypted at rest with AES-256-GCM under a key derived from
+ * TWO_FACTOR_ENC_KEY. Recovery codes are stored only as hashes.
  */
 
-const encKey = (): Buffer => {
-  const raw = process.env.TWO_FACTOR_ENC_KEY || process.env.JWT_SECRET || 'dev-insecure-2fa-key';
-  return crypto.createHash('sha256').update(raw).digest();
+const keys = atRestKeys('two-factor', ['TWO_FACTOR_ENC_KEY', 'JWT_SECRET'], 'dev-insecure-2fa-key');
+
+const TOTP_STEP_SECONDS = 30;
+const TOTP_DIGITS = 6;
+const SECRET_BYTES = 20;
+// Steps accepted either side of the current one. 0 matches the previous behaviour
+// (the library this replaces defaulted to no tolerance).
+const TOTP_WINDOW = 0;
+
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+export const base32Encode = (buf: Buffer): string => {
+  let bits = 0, value = 0, out = '';
+  for (const byte of buf) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      out += B32[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+    value &= (1 << bits) - 1; // keep only the unread bits so the accumulator cannot overflow
+  }
+  if (bits > 0) out += B32[(value << (5 - bits)) & 31];
+  return out;
 };
 
-export const generateSecret = (): string => (otplib as any).generateSecret();
+export const base32Decode = (s: string): Buffer | null => {
+  const clean = (s || '').toUpperCase().replace(/[\s=-]/g, '');
+  if (!clean) return null;
+  let bits = 0, value = 0;
+  const out: number[] = [];
+  for (const ch of clean) {
+    const idx = B32.indexOf(ch);
+    if (idx < 0) return null;
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) {
+      out.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+    value &= (1 << bits) - 1;
+  }
+  return Buffer.from(out);
+};
+
+/** A new 160-bit secret, base32 (32 characters, no padding). */
+export const generateSecret = (): string => base32Encode(crypto.randomBytes(SECRET_BYTES));
 
 export const buildOtpauthUrl = (secret: string, account: string, issuer = 'QuarkShield'): string =>
-  (otplib as any).generateURI({ secret, label: account, issuer });
+  `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(account)}` +
+  `?secret=${encodeURIComponent(secret)}&issuer=${encodeURIComponent(issuer)}`;
 
-export const verifyTotp = (token: string, secret: string): boolean => {
+/** The TOTP code for a secret at a time (exported for tests). */
+export const totpAt = (secret: string, timeMs: number): string | null => {
+  const key = base32Decode(secret);
+  // 14 bytes = 112 bits, the smallest HMAC key an approved-mode module accepts.
+  if (!key || key.length < 14) return null;
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(timeMs / 1000 / TOTP_STEP_SECONDS)));
+  const mac = crypto.createHmac('sha1', key).update(counter).digest();
+  const offset = mac[mac.length - 1] & 0x0f;
+  const bin = ((mac[offset] & 0x7f) << 24) | (mac[offset + 1] << 16) | (mac[offset + 2] << 8) | mac[offset + 3];
+  return String(bin % 10 ** TOTP_DIGITS).padStart(TOTP_DIGITS, '0');
+};
+
+export const verifyTotp = (token: string, secret: string, nowMs: number = Date.now()): boolean => {
   try {
     const clean = (token || '').replace(/\s/g, '');
-    if (!clean) return false;
-    const r = (otplib as any).verifySync({ token: clean, secret });
-    return !!(r && r.valid);
+    if (!/^\d{6}$/.test(clean)) return false;
+    let ok = false;
+    for (let w = -TOTP_WINDOW; w <= TOTP_WINDOW; w++) {
+      const want = totpAt(secret, nowMs + w * TOTP_STEP_SECONDS * 1000);
+      if (want && crypto.timingSafeEqual(Buffer.from(want), Buffer.from(clean))) ok = true;
+    }
+    return ok;
   } catch {
     return false;
   }
 };
 
-export const encryptSecret = (secret: string): string => {
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', encKey(), iv);
-  const enc = Buffer.concat([cipher.update(secret, 'utf8'), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return `v1:${iv.toString('base64')}:${tag.toString('base64')}:${enc.toString('base64')}`;
-};
+export const encryptSecret = (secret: string): string => sealWith(keys, secret);
 
-export const decryptSecret = (stored: string): string | null => {
-  try {
-    if (!stored || !stored.startsWith('v1:')) return null;
-    const [, ivB64, tagB64, dataB64] = stored.split(':');
-    const decipher = crypto.createDecipheriv('aes-256-gcm', encKey(), Buffer.from(ivB64, 'base64'));
-    decipher.setAuthTag(Buffer.from(tagB64, 'base64'));
-    const dec = Buffer.concat([decipher.update(Buffer.from(dataB64, 'base64')), decipher.final()]);
-    return dec.toString('utf8');
-  } catch {
-    return null;
-  }
-};
+export const decryptSecret = (stored: string): string | null => openWith(keys, stored);
+
+/** True when a stored two-factor secret was written in the old form and should be re-encrypted. */
+export const secretNeedsReseal = (stored: string | null | undefined): boolean => needsReseal(stored);
 
 const hashRecoveryCode = (code: string): string =>
   crypto.createHash('sha256').update(code.replace(/[\s-]/g, '').toLowerCase()).digest('hex');

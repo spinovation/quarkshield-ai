@@ -156,6 +156,7 @@ body.qs-body { background: #F6F7F9; }
 .qs-header { position: sticky; top: 0; z-index: 50; background: var(--qs-surface); border-bottom: 1px solid var(--qs-line); }
 .qs-header-inner { display: flex; align-items: center; gap: 32px; min-height: 68px; }
 .qs-logo { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--qs-ink) !important; flex: none; }
+.qs-logo img { display: block; width: 290px; max-width: 100%; height: auto; }
 .qs-wordmark { font-family: var(--qs-wordmark); font-size: 23px; font-weight: 800; letter-spacing: -0.01em; line-height: 1; color: var(--qs-ink); }
 .qs-wordmark i { font-weight: 700; font-style: italic; }
 .qs-nav { display: flex; align-items: center; gap: 26px; font-size: 15px; font-weight: 500; }
@@ -434,11 +435,18 @@ body.qs-body { background: #F6F7F9; }
 .qs-site .chip .tick svg { color: #FFFFFF; }
 
 /* ---------- Responsive ---------- */
+@media (max-width: 1200px) {
+  .qs-header .qs-logo img { width: 236px; }
+}
 @media (max-width: 1080px) {
   /* Tighter spacing keeps Console sign in visible until the menu button takes over at 900px. */
   .qs-header-inner { gap: 22px; }
   .qs-nav { gap: 16px; }
   .qs-header-actions { gap: 14px; }
+}
+/* The full logo is wide: shrink it while the whole menu still shares the row. */
+@media (min-width: 901px) and (max-width: 1020px) {
+  .qs-header .qs-logo img { width: 164px; }
 }
 @media (max-width: 930px) {
   .qs-header-inner { gap: 18px; }
@@ -455,6 +463,7 @@ body.qs-body { background: #F6F7F9; }
 @media (max-width: 640px) {
   .qs-header-cta { display: none; }
   .qs-header-inner { gap: 12px; }
+  .qs-header .qs-logo img { width: min(236px, calc(100vw - 110px)); }
   .qs-hero { padding-block: 36px 32px; }
   .qs-section, .qs-band { padding-block: 44px; }
   .qs-integrations { grid-template-columns: 1fr; }

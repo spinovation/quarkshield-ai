@@ -318,7 +318,7 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
                   style={{
                     padding: '0.5rem 0.8rem',
                     borderRadius: '6px',
-                    background: 'rgba(255, 255, 255, 0.08)',
+                    background: 'rgba(15, 23, 42, 0.048)',
                     border: '1px solid var(--border-normal)',
                     color: 'var(--text-primary)',
                     fontSize: '0.88rem',
@@ -327,7 +327,7 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
                   }}
                 >
                   {tenantList.map(t => (
-                    <option key={t.name} value={t.name} style={{ background: '#0f172a' }}>
+                    <option key={t.name} value={t.name} style={{ background: '#ffffff' }}>
                       {t.display} ({t.name}.quarkshield.ai)
                     </option>
                   ))}
@@ -338,8 +338,8 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
                 <span style={{
                   padding: '0.45rem 0.85rem',
                   borderRadius: '6px',
-                  background: 'rgba(0, 242, 254, 0.1)',
-                  border: '1px solid rgba(0, 242, 254, 0.25)',
+                  background: 'rgba(2, 132, 199, 0.09)',
+                  border: '1px solid rgba(2, 132, 199, 0.25)',
                   color: 'var(--accent-cyan)',
                   fontSize: '0.82rem',
                   fontWeight: 600,
@@ -370,9 +370,9 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
 
       {actionSuccessMessage && (
         <div style={{
-          background: 'rgba(34, 197, 94, 0.12)',
-          border: '1px solid rgba(34, 197, 94, 0.4)',
-          color: '#4ade80',
+          background: 'rgba(5, 150, 105, 0.108)',
+          border: '1px solid rgba(5, 150, 105, 0.4)',
+          color: '#059669',
           padding: '0.75rem 1rem',
           borderRadius: '8px',
           display: 'flex',
@@ -403,7 +403,7 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
               padding: '1rem',
               borderRadius: '8px',
               border: twoFactorPolicy === 'optional' ? '2px solid var(--accent-cyan)' : '1px solid var(--border-normal)',
-              background: twoFactorPolicy === 'optional' ? 'rgba(6, 182, 212, 0.12)' : 'rgba(255, 255, 255, 0.02)',
+              background: twoFactorPolicy === 'optional' ? 'rgba(6, 182, 212, 0.12)' : 'transparent',
               cursor: 'pointer',
               transition: 'all 0.2s'
             }}
@@ -423,15 +423,15 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
             style={{
               padding: '1rem',
               borderRadius: '8px',
-              border: twoFactorPolicy === 'admins_only' ? '2px solid #c084fc' : '1px solid var(--border-normal)',
-              background: twoFactorPolicy === 'admins_only' ? 'rgba(168, 85, 247, 0.12)' : 'rgba(255, 255, 255, 0.02)',
+              border: twoFactorPolicy === 'admins_only' ? '2px solid rgba(124, 58, 237, 0.4)' : '1px solid var(--border-normal)',
+              background: twoFactorPolicy === 'admins_only' ? 'rgba(124, 58, 237, 0.108)' : 'transparent',
               cursor: 'pointer',
               transition: 'all 0.2s'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
               <input type="radio" checked={twoFactorPolicy === 'admins_only'} readOnly />
-              <strong style={{ color: '#c084fc', fontSize: '0.92rem' }}>Enforced for Admins & SecOps</strong>
+              <strong style={{ color: '#7c3aed', fontWeight: 600, fontSize: '0.92rem' }}>Enforced for Admins & SecOps</strong>
             </div>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', margin: 0 }}>
               Users with <code>admin</code> or <code>secops</code> roles must configure 2FA before accessing the CBOM or Admin tools.
@@ -444,15 +444,15 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
             style={{
               padding: '1rem',
               borderRadius: '8px',
-              border: twoFactorPolicy === 'mandatory' ? '2px solid #ef4444' : '1px solid var(--border-normal)',
-              background: twoFactorPolicy === 'mandatory' ? 'rgba(239, 68, 68, 0.12)' : 'rgba(255, 255, 255, 0.02)',
+              border: twoFactorPolicy === 'mandatory' ? '2px solid rgba(220, 38, 38, 0.4)' : '1px solid var(--border-normal)',
+              background: twoFactorPolicy === 'mandatory' ? 'rgba(220, 38, 38, 0.108)' : 'transparent',
               cursor: 'pointer',
               transition: 'all 0.2s'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
               <input type="radio" checked={twoFactorPolicy === 'mandatory'} readOnly />
-              <strong style={{ color: '#f87171', fontSize: '0.92rem' }}>Mandatory (Zero-Trust Enterprise)</strong>
+              <strong style={{ color: '#dc2626', fontSize: '0.92rem' }}>Mandatory (Zero-Trust Enterprise)</strong>
             </div>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', margin: 0 }}>
               All enterprise accounts in this tenant are required to bind an authenticator on initial login.
@@ -475,7 +475,7 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
         </div>
 
         {loadError && (
-          <div style={{ padding: '0.7rem 1rem', marginBottom: '1rem', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.35)', borderRadius: '8px', color: '#fca5a5', fontSize: '0.85rem' }}>
+          <div style={{ padding: '0.7rem 1rem', marginBottom: '1rem', background: 'rgba(220, 38, 38, 0.09)', border: '1px solid rgba(220, 38, 38, 0.35)', borderRadius: '8px', color: '#dc2626', fontSize: '0.85rem' }}>
             {loadError}
           </div>
         )}
@@ -494,7 +494,7 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
             </thead>
             <tbody>
               {users.map(u => (
-                <tr key={u.id} style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                <tr key={u.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
                   <td style={{ padding: '0.75rem' }}>
                     <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                       {u.firstName || ''} {u.lastName || ''}
@@ -510,28 +510,28 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
                       style={{
                         padding: '0.3rem 0.6rem',
                         borderRadius: '4px',
-                        background: 'rgba(255, 255, 255, 0.08)',
+                        background: 'rgba(15, 23, 42, 0.048)',
                         border: '1px solid var(--border-normal)',
-                        color: u.role === 'admin' ? 'var(--accent-cyan)' : (u.role === 'secops' ? '#c084fc' : 'var(--text-primary)'),
+                        color: u.role === 'admin' ? 'var(--accent-cyan)' : (u.role === 'secops' ? '#7c3aed' : 'var(--text-primary)'),
                         fontWeight: 600,
                         fontSize: '0.82rem',
                         outline: 'none',
                         cursor: 'pointer'
                       }}
                     >
-                      <option value="admin" style={{ background: '#0f172a' }}>Tenant Admin</option>
-                      <option value="secops" style={{ background: '#0f172a' }}>SecOps Engineer</option>
-                      <option value="auditor" style={{ background: '#0f172a' }}>Compliance Auditor</option>
-                      <option value="viewer" style={{ background: '#0f172a' }}>Viewer (Read-Only)</option>
+                      <option value="admin" style={{ background: '#ffffff' }}>Tenant Admin</option>
+                      <option value="secops" style={{ background: '#ffffff' }}>SecOps Engineer</option>
+                      <option value="auditor" style={{ background: '#ffffff' }}>Compliance Auditor</option>
+                      <option value="viewer" style={{ background: '#ffffff' }}>Viewer (Read-Only)</option>
                     </select>
                   </td>
                   <td style={{ padding: '0.75rem' }}>
                     {u.twoFactorEnabled ? (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem', color: '#4ade80', background: 'rgba(34, 197, 94, 0.15)', padding: '0.2rem 0.5rem', borderRadius: '4px', fontWeight: 600 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem', color: '#059669', background: 'rgba(5, 150, 105, 0.135)', padding: '0.2rem 0.5rem', borderRadius: '4px', fontWeight: 600 }}>
                         <ShieldCheck size={14} /> 2FA Active
                       </span>
                     ) : (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem', color: 'var(--text-muted)', background: 'rgba(255, 255, 255, 0.05)', padding: '0.2rem 0.5rem', borderRadius: '4px' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem', color: 'var(--text-muted)', background: 'rgba(15, 23, 42, 0.03)', padding: '0.2rem 0.5rem', borderRadius: '4px' }}>
                         Password Only
                       </span>
                     )}
@@ -542,9 +542,9 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
                       padding: '0.2rem 0.5rem',
                       borderRadius: '4px',
                       fontWeight: 600,
-                      background: u.status === 'active' ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-                      color: u.status === 'active' ? '#4ade80' : '#f87171',
-                      border: u.status === 'active' ? '1px solid rgba(34, 197, 94, 0.3)' : '1px solid rgba(239, 68, 68, 0.3)'
+                      background: u.status === 'active' ? 'rgba(5, 150, 105, 0.108)' : 'rgba(220, 38, 38, 0.108)',
+                      color: u.status === 'active' ? '#059669' : '#dc2626',
+                      border: u.status === 'active' ? '1px solid rgba(5, 150, 105, 0.3)' : '1px solid rgba(220, 38, 38, 0.3)'
                     }}>
                       {u.status.toUpperCase()}
                     </span>
@@ -558,9 +558,9 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
                         onClick={() => handleResetUserPassword(u)}
                         title={`Reset password and email temporary password to ${u.email}`}
                         style={{
-                          background: 'rgba(56, 189, 248, 0.1)',
-                          border: '1px solid rgba(56, 189, 248, 0.35)',
-                          color: '#38bdf8',
+                          background: 'rgba(2, 132, 199, 0.09)',
+                          border: '1px solid rgba(2, 132, 199, 0.35)',
+                          color: '#0284c7',
                           borderRadius: '4px',
                           padding: '0.25rem 0.5rem',
                           fontSize: '0.75rem',
@@ -578,8 +578,8 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
                           title="Emergency Reset 2FA Secret"
                           style={{
                             background: 'none',
-                            border: '1px solid rgba(245, 158, 11, 0.3)',
-                            color: '#fbbf24',
+                            border: '1px solid rgba(217, 119, 6, 0.3)',
+                            color: '#b45309', fontWeight: 600,
                             borderRadius: '4px',
                             padding: '0.25rem 0.5rem',
                             fontSize: '0.75rem',
@@ -612,8 +612,8 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
                         title="Remove User"
                         style={{
                           background: 'none',
-                          border: '1px solid rgba(239, 68, 68, 0.3)',
-                          color: '#f87171',
+                          border: '1px solid rgba(220, 38, 38, 0.3)',
+                          color: '#dc2626',
                           borderRadius: '4px',
                           padding: '0.25rem 0.4rem',
                           fontSize: '0.75rem',
@@ -636,7 +636,7 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
         <div style={{
           position: 'fixed',
           top: 0, left: 0, right: 0, bottom: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.75)',
+          backgroundColor: 'rgba(15, 23, 42, 0.06)',
           backdropFilter: 'blur(4px)',
           display: 'flex',
           justifyContent: 'center',
@@ -678,7 +678,7 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
                     width: '100%',
                     padding: '0.6rem',
                     borderRadius: '6px',
-                    background: 'rgba(255, 255, 255, 0.05)',
+                    background: 'rgba(15, 23, 42, 0.03)',
                     border: '1px solid var(--border-normal)',
                     color: 'var(--text-primary)',
                     fontSize: '0.9rem',
@@ -701,7 +701,7 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
                       width: '100%',
                       padding: '0.6rem',
                       borderRadius: '6px',
-                      background: 'rgba(255, 255, 255, 0.05)',
+                      background: 'rgba(15, 23, 42, 0.03)',
                       border: '1px solid var(--border-normal)',
                       color: 'var(--text-primary)',
                       fontSize: '0.9rem',
@@ -722,7 +722,7 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
                       width: '100%',
                       padding: '0.6rem',
                       borderRadius: '6px',
-                      background: 'rgba(255, 255, 255, 0.05)',
+                      background: 'rgba(15, 23, 42, 0.03)',
                       border: '1px solid var(--border-normal)',
                       color: 'var(--text-primary)',
                       fontSize: '0.9rem',
@@ -743,7 +743,7 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
                     width: '100%',
                     padding: '0.6rem',
                     borderRadius: '6px',
-                    background: 'rgba(255, 255, 255, 0.08)',
+                    background: 'rgba(15, 23, 42, 0.048)',
                     border: '1px solid var(--border-normal)',
                     color: 'var(--text-primary)',
                     fontSize: '0.9rem',
@@ -751,10 +751,10 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
                     cursor: 'pointer'
                   }}
                 >
-                  <option value="secops" style={{ background: '#0f172a' }}>SecOps Engineer (Scans, CBOM, Remediations)</option>
-                  <option value="admin" style={{ background: '#0f172a' }}>Tenant Admin (Full Organizational Authority)</option>
-                  <option value="auditor" style={{ background: '#0f172a' }}>Compliance Auditor (Read-Only CNSA 2.0 Reports)</option>
-                  <option value="viewer" style={{ background: '#0f172a' }}>Viewer (Read-Only Dashboards)</option>
+                  <option value="secops" style={{ background: '#ffffff' }}>SecOps Engineer (Scans, CBOM, Remediations)</option>
+                  <option value="admin" style={{ background: '#ffffff' }}>Tenant Admin (Full Organizational Authority)</option>
+                  <option value="auditor" style={{ background: '#ffffff' }}>Compliance Auditor (Read-Only CNSA 2.0 Reports)</option>
+                  <option value="viewer" style={{ background: '#ffffff' }}>Viewer (Read-Only Dashboards)</option>
                 </select>
               </div>
 
@@ -789,7 +789,7 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
           left: 0,
           right: 0,
           bottom: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.8)',
+          backgroundColor: 'rgba(15, 23, 42, 0.06)',
           backdropFilter: 'blur(5px)',
           display: 'flex',
           justifyContent: 'center',
@@ -802,16 +802,16 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
             width: '100%',
             padding: '1.75rem',
             background: 'var(--bg-card)',
-            border: '1px solid rgba(56, 189, 248, 0.4)',
+            border: '1px solid rgba(2, 132, 199, 0.4)',
             borderRadius: '12px',
-            boxShadow: '0 20px 50px rgba(0,0,0,0.7)',
+            boxShadow: '0 20px 50px rgba(15, 23, 42, 0.12)',
             display: 'flex',
             flexDirection: 'column',
             gap: '1rem'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '1.15rem', color: '#ffffff', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <CheckCircle2 size={20} color="#38bdf8" />
+              <h3 style={{ margin: 0, fontSize: '1.15rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <CheckCircle2 size={20} color="#0284c7" />
                 {noticeType === 'invite' ? 'Member Invitation Dispatched' : 'Password Reset Successfully'}
               </h3>
               <button
@@ -827,23 +827,23 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
             </div>
 
             <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-              An official credential email has been dispatched from <strong style={{ color: '#38bdf8' }}>Support@quarkshield.ai</strong> to <strong style={{ color: '#ffffff' }}>{noticeRecipient}</strong>.
+              An official credential email has been dispatched from <strong style={{ color: '#0284c7' }}>Support@quarkshield.ai</strong> to <strong style={{ color: '#0f172a' }}>{noticeRecipient}</strong>.
             </p>
 
             <div style={{
-              background: 'rgba(15, 23, 42, 0.8)',
-              border: '1px solid rgba(56, 189, 248, 0.3)',
+              background: '#ffffff',
+              border: '1px solid rgba(2, 132, 199, 0.3)',
               borderRadius: '8px',
               padding: '1rem',
               display: 'flex',
               flexDirection: 'column',
               gap: '0.5rem'
             }}>
-              <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.05em', fontWeight: 600 }}>
+              <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: '#475569', letterSpacing: '0.05em', fontWeight: 600 }}>
                 Generated Temporary Password
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
-                <span style={{ fontFamily: 'monospace', fontSize: '1.3rem', color: '#00f2fe', fontWeight: 700, letterSpacing: '0.08em' }}>
+                <span style={{ fontFamily: 'monospace', fontSize: '1.3rem', color: '#0284c7', fontWeight: 700, letterSpacing: '0.08em' }}>
                   {noticeTempPassword}
                 </span>
                 <button
@@ -854,9 +854,9 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
                     setTimeout(() => setCopiedNoticePassword(false), 2500);
                   }}
                   style={{
-                    background: copiedNoticePassword ? 'rgba(34, 197, 94, 0.2)' : 'rgba(56, 189, 248, 0.15)',
-                    border: `1px solid ${copiedNoticePassword ? '#22c55e' : 'rgba(56, 189, 248, 0.4)'}`,
-                    color: copiedNoticePassword ? '#4ade80' : '#38bdf8',
+                    background: copiedNoticePassword ? 'rgba(5, 150, 105, 0.16)' : 'rgba(2, 132, 199, 0.135)',
+                    border: `1px solid ${copiedNoticePassword ? 'rgba(5, 150, 105, 0.4)' : 'rgba(2, 132, 199, 0.4)'}`,
+                    color: copiedNoticePassword ? '#059669' : '#0284c7',
                     padding: '0.4rem 0.75rem',
                     borderRadius: '6px',
                     fontSize: '0.8rem',
@@ -874,17 +874,17 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
             </div>
 
             <div style={{
-              background: 'rgba(239, 68, 68, 0.1)',
-              border: '1px solid rgba(239, 68, 68, 0.25)',
+              background: 'rgba(220, 38, 38, 0.09)',
+              border: '1px solid rgba(220, 38, 38, 0.25)',
               borderRadius: '6px',
               padding: '0.65rem 0.85rem',
               fontSize: '0.8rem',
-              color: '#fca5a5',
+              color: '#dc2626',
               display: 'flex',
               alignItems: 'flex-start',
               gap: '0.5rem'
             }}>
-              <AlertTriangle size={16} color="#ef4444" style={{ flexShrink: 0, marginTop: '2px' }} />
+              <AlertTriangle size={16} color="#dc2626" style={{ flexShrink: 0, marginTop: '2px' }} />
               <div>
                 <strong>Mandatory Password Update Enforced:</strong> The member will be required to replace this temporary password with a personal password immediately upon first sign-in.
               </div>

@@ -6,6 +6,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/fips140"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
@@ -301,8 +302,10 @@ func TestAudit_postQuantumMaterial(t *testing.T) {
 }
 
 func TestAuditCertificate_derMatchesPEM(t *testing.T) {
+	// Strict FIPS 140-3 mode refuses to make an RSA key under 2048 bits, so the weak-key
+	// case runs in every other mode only.
 	rsa1024, err := rsa.GenerateKey(rand.Reader, 1024)
-	if err != nil {
+	if err != nil && !fips140.Enabled() {
 		t.Fatal(err)
 	}
 	_, ed, _ := ed25519.GenerateKey(rand.Reader)
@@ -316,6 +319,9 @@ func TestAuditCertificate_derMatchesPEM(t *testing.T) {
 		"rsa1024": {rsa1024, "RSA-1024", want{"certificate", "RSA", 1024, "critical", true}},
 	} {
 		t.Run(name, func(t *testing.T) {
+			if name == "rsa1024" && err != nil {
+				t.Skip("strict FIPS 140-3 mode:", err)
+			}
 			tc := makeCert(t, "x", c.key, nil, nil)
 			checkFinding(t, auditOne(t, pemText("CERTIFICATE", tc.cert.Raw)), c.w)
 			c.w.algo = c.derAlgo

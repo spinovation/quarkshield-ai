@@ -292,9 +292,9 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
 
   const getProviderIcon = (provider: string) => {
     switch (provider) {
-      case 'aws_kms': return <Cloud size={16} color="#f59e0b" />;
+      case 'aws_kms': return <Cloud size={16} color="#b45309" />;
       case 'azure_keyvault': return <Cloud size={16} color="#0284c7" />;
-      case 'hashicorp_vault': return <Lock size={16} color="#a855f7" />;
+      case 'hashicorp_vault': return <Lock size={16} color="#7c3aed" />;
       case 'gcp_kms': return <Cloud size={16} color="#34a853" />;
       case 'ad_cs': return <Server size={16} color="#3b82f6" />;
       default: return <Database size={16} color="var(--accent-cyan)" />;
@@ -315,16 +315,16 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       {/* Header Banner */}
-      <div className="glass-panel" style={{ padding: '1.5rem 1.75rem', border: '1px solid rgba(0, 242, 254, 0.2)', position: 'relative', overflow: 'hidden' }}>
+      <div className="glass-panel" style={{ padding: '1.5rem 1.75rem', border: '1px solid rgba(2, 132, 199, 0.2)', position: 'relative', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', top: 0, left: 0, bottom: 0, width: '4px', background: 'var(--accent-cyan)' }} />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.35rem' }}>
               <Server size={22} color="var(--accent-cyan)" />
-              <h2 style={{ margin: 0, fontSize: '1.35rem', color: '#ffffff', fontWeight: 700 }}>
+              <h2 style={{ margin: 0, fontSize: '1.35rem', color: '#0f172a', fontWeight: 700 }}>
                 Enterprise PKI &amp; Cloud Vault Connectors
               </h2>
-              <span style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem', borderRadius: '4px', background: 'rgba(0, 242, 254, 0.15)', color: 'var(--accent-cyan)', border: '1px solid rgba(0, 242, 254, 0.3)', fontWeight: 600 }}>
+              <span style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem', borderRadius: '4px', background: 'rgba(2, 132, 199, 0.135)', color: 'var(--accent-cyan)', border: '1px solid rgba(2, 132, 199, 0.3)', fontWeight: 600 }}>
                 AGENTLESS CRYPTO DISCOVERY
               </span>
             </div>
@@ -363,26 +363,26 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
         <div style={{
           padding: '0.75rem 1rem',
           borderRadius: '6px',
-          background: notification.type === 'success' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-          border: `1px solid ${notification.type === 'success' ? '#10b981' : '#ef4444'}`,
-          color: '#ffffff',
+          background: notification.type === 'success' ? 'rgba(5, 150, 105, 0.135)' : 'rgba(220, 38, 38, 0.135)',
+          border: `1px solid ${notification.type === 'success' ? 'rgba(5, 150, 105, 0.4)' : 'rgba(220, 38, 38, 0.4)'}`,
+          color: '#0f172a',
           fontSize: '0.85rem',
           display: 'flex',
           alignItems: 'center',
           gap: '0.5rem'
         }}>
-          {notification.type === 'success' ? <CheckCircle2 size={16} color="#10b981" /> : <AlertTriangle size={16} color="#ef4444" />}
+          {notification.type === 'success' ? <CheckCircle2 size={16} color="#059669" /> : <AlertTriangle size={16} color="#dc2626" />}
           {notification.msg}
         </div>
       )}
 
       {/* Top Metrics Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
-        <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+        <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid #e2e8f0' }}>
           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.05em' }}>
             Connected Vaults
           </div>
-          <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#ffffff', marginTop: '0.35rem' }}>
+          <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#0f172a', marginTop: '0.35rem' }}>
             {connectors.length}
           </div>
           <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
@@ -390,7 +390,7 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
           </div>
         </div>
 
-        <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+        <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid #e2e8f0' }}>
           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.05em' }}>
             Discovered Keys &amp; Certs
           </div>
@@ -402,23 +402,23 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
           </div>
         </div>
 
-        <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid rgba(239, 68, 68, 0.25)', background: 'rgba(239, 68, 68, 0.03)' }}>
-          <div style={{ fontSize: '0.75rem', color: '#f87171', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.05em' }}>
+        <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid rgba(220, 38, 38, 0.25)', background: 'rgba(220, 38, 38, 0.027)' }}>
+          <div style={{ fontSize: '0.75rem', color: '#dc2626', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.05em' }}>
             Quantum Vulnerable (Shor)
           </div>
-          <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#ef4444', marginTop: '0.35rem' }}>
+          <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#dc2626', marginTop: '0.35rem' }}>
             {totalVulnerable}
           </div>
-          <div style={{ fontSize: '0.76rem', color: '#fca5a5', marginTop: '0.3rem' }}>
+          <div style={{ fontSize: '0.76rem', color: '#dc2626', marginTop: '0.3rem' }}>
             Classical RSA/ECC breakable on CRQC
           </div>
         </div>
 
-        <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid rgba(16, 185, 129, 0.25)', background: 'rgba(16, 185, 129, 0.03)' }}>
-          <div style={{ fontSize: '0.75rem', color: '#34d399', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.05em' }}>
+        <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid rgba(5, 150, 105, 0.25)', background: 'rgba(5, 150, 105, 0.027)' }}>
+          <div style={{ fontSize: '0.75rem', color: '#059669', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.05em' }}>
             PQC Hybrid Resilient
           </div>
-          <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#10b981', marginTop: '0.35rem' }}>
+          <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#059669', marginTop: '0.35rem' }}>
             {totalPqc}
           </div>
           <div style={{ fontSize: '0.76rem', color: '#6ee7b7', marginTop: '0.3rem' }}>
@@ -429,13 +429,13 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
 
       {/* Connected Vaults Grid */}
       <div>
-        <h3 style={{ margin: '0 0 1rem 0', fontSize: '1.05rem', color: '#ffffff', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <h3 style={{ margin: '0 0 1rem 0', fontSize: '1.05rem', color: '#0f172a', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <Database size={17} color="var(--accent-cyan)" /> Configured Enterprise Connectors ({connectors.length})
         </h3>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '1rem' }}>
           {connectors.map(c => (
-            <div key={c.id} className="glass-panel" style={{ padding: '1.25rem', border: '1px solid rgba(255, 255, 255, 0.08)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+            <div key={c.id} className="glass-panel" style={{ padding: '1.25rem', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -449,33 +449,33 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
                     fontWeight: 700, 
                     padding: '0.15rem 0.5rem', 
                     borderRadius: '12px',
-                    background: c.sync_status === 'active' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                    color: c.sync_status === 'active' ? '#34d399' : '#f87171',
-                    border: `1px solid ${c.sync_status === 'active' ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`
+                    background: c.sync_status === 'active' ? 'rgba(5, 150, 105, 0.135)' : 'rgba(220, 38, 38, 0.135)',
+                    color: c.sync_status === 'active' ? '#059669' : '#dc2626',
+                    border: `1px solid ${c.sync_status === 'active' ? 'rgba(5, 150, 105, 0.3)' : 'rgba(220, 38, 38, 0.3)'}`
                   }}>
                     {c.sync_status.toUpperCase()}
                   </span>
                 </div>
 
-                <div style={{ fontSize: '1rem', fontWeight: 700, color: '#ffffff', marginBottom: '0.35rem' }}>
+                <div style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.35rem' }}>
                   {c.name}
                 </div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontFamily: 'monospace', wordBreak: 'break-all', marginBottom: '0.85rem' }}>
                   {c.endpoint_url || 'Cloud Default Endpoint'}
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.5rem', background: 'rgba(0,0,0,0.25)', padding: '0.65rem', borderRadius: '6px', marginBottom: '0.85rem', textAlign: 'center' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.5rem', background: 'rgba(15, 23, 42, 0.02)', padding: '0.65rem', borderRadius: '6px', marginBottom: '0.85rem', textAlign: 'center' }}>
                   <div>
                     <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>TOTAL KEYS</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#ffffff' }}>{c.total_keys_discovered}</div>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>{c.total_keys_discovered}</div>
                   </div>
                   <div>
-                    <div style={{ fontSize: '0.65rem', color: '#f87171' }}>VULNERABLE</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#ef4444' }}>{c.vulnerable_keys_count}</div>
+                    <div style={{ fontSize: '0.65rem', color: '#dc2626' }}>VULNERABLE</div>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#dc2626' }}>{c.vulnerable_keys_count}</div>
                   </div>
                   <div>
-                    <div style={{ fontSize: '0.65rem', color: '#34d399' }}>PQC READY</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#10b981' }}>{c.pqc_ready_count}</div>
+                    <div style={{ fontSize: '0.65rem', color: '#059669' }}>PQC READY</div>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#059669' }}>{c.pqc_ready_count}</div>
                   </div>
                 </div>
 
@@ -484,7 +484,7 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
                 </div>
 
                 {c.last_error && c.sync_status !== 'active' && (
-                  <div style={{ marginTop: '0.6rem', fontSize: '0.7rem', color: '#fca5a5', background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.25)', borderRadius: '5px', padding: '0.4rem 0.55rem', lineHeight: 1.45, display: 'flex', gap: '0.35rem', alignItems: 'flex-start', wordBreak: 'break-word' }}>
+                  <div style={{ marginTop: '0.6rem', fontSize: '0.7rem', color: '#dc2626', background: 'rgba(220, 38, 38, 0.072)', border: '1px solid rgba(220, 38, 38, 0.25)', borderRadius: '5px', padding: '0.4rem 0.55rem', lineHeight: 1.45, display: 'flex', gap: '0.35rem', alignItems: 'flex-start', wordBreak: 'break-word' }}>
                     <AlertTriangle size={12} style={{ flexShrink: 0, marginTop: '0.1rem' }} />
                     <span>{c.last_error}</span>
                   </div>
@@ -498,7 +498,7 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
                 )}
               </div>
 
-              <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem', borderTop: '1px solid rgba(255, 255, 255, 0.05)', paddingTop: '0.85rem' }}>
+              <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem', borderTop: '1px solid #e2e8f0', paddingTop: '0.85rem' }}>
                 <button
                   onClick={() => handleSync(c.id, c.name)}
                   disabled={syncingId === c.id}
@@ -511,7 +511,7 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
                 <button
                   onClick={() => handleDelete(c.id, c.name)}
                   className="btn btn-secondary"
-                  style={{ color: '#ef4444', borderColor: 'rgba(239, 68, 68, 0.3)', padding: '0.45rem 0.65rem' }}
+                  style={{ color: '#dc2626', borderColor: 'rgba(220, 38, 38, 0.3)', padding: '0.45rem 0.65rem' }}
                   title="Delete connector"
                 >
                   <Trash2 size={14} />
@@ -523,10 +523,10 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
       </div>
 
       {/* Discovered Cryptographic Inventory Table */}
-      <div className="glass-panel" style={{ padding: '1.5rem', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+      <div className="glass-panel" style={{ padding: '1.5rem', border: '1px solid #e2e8f0' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#ffffff', fontWeight: 600 }}>
+            <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a', fontWeight: 600 }}>
               Discovered Cryptographic Key &amp; Certificate Inventory ({filteredAssets.length})
             </h3>
             <p style={{ margin: '0.2rem 0 0 0', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
@@ -547,9 +547,9 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
                   padding: '0.45rem 0.75rem 0.45rem 2rem',
                   fontSize: '0.8rem',
                   borderRadius: '6px',
-                  background: 'rgba(0,0,0,0.3)',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  color: '#ffffff'
+                  background: 'rgba(15, 23, 42, 0.024)',
+                  border: '1px solid #e2e8f0',
+                  color: '#0f172a'
                 }}
               />
             </div>
@@ -561,9 +561,9 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
                 padding: '0.45rem 0.75rem',
                 fontSize: '0.8rem',
                 borderRadius: '6px',
-                background: 'rgba(0,0,0,0.3)',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                color: '#ffffff'
+                background: 'rgba(15, 23, 42, 0.024)',
+                border: '1px solid #e2e8f0',
+                color: '#0f172a'
               }}
             >
               <option value="all">All Vault Providers</option>
@@ -579,7 +579,7 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem', textAlign: 'left' }}>
             <thead>
-              <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.1)', color: 'var(--text-muted)' }}>
+              <tr style={{ borderBottom: '1px solid #e2e8f0', color: 'var(--text-muted)' }}>
                 <th style={{ padding: '0.75rem 0.5rem' }}>Asset / Key Name</th>
                 <th style={{ padding: '0.75rem 0.5rem' }}>Vault Source</th>
                 <th style={{ padding: '0.75rem 0.5rem' }}>Type</th>
@@ -598,8 +598,8 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
                 </tr>
               ) : (
                 filteredAssets.map(a => (
-                  <tr key={a.id} style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.04)' }}>
-                    <td style={{ padding: '0.75rem 0.5rem', fontWeight: 600, color: '#ffffff', fontFamily: 'monospace' }}>
+                  <tr key={a.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
+                    <td style={{ padding: '0.75rem 0.5rem', fontWeight: 600, color: '#0f172a', fontFamily: 'monospace' }}>
                       {a.asset_name}
                     </td>
                     <td style={{ padding: '0.75rem 0.5rem', color: 'var(--text-secondary)' }}>
@@ -611,7 +611,7 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
                     <td style={{ padding: '0.75rem 0.5rem', color: 'var(--text-muted)', textTransform: 'capitalize' }}>
                       {a.asset_type.replace('_', ' ')}
                     </td>
-                    <td style={{ padding: '0.75rem 0.5rem', fontWeight: 600, color: a.is_vulnerable ? '#f87171' : '#34d399' }}>
+                    <td style={{ padding: '0.75rem 0.5rem', fontWeight: 600, color: a.is_vulnerable ? '#dc2626' : '#059669' }}>
                       {a.algorithm} {a.key_size ? `(${a.key_size}-bit)` : ''}
                     </td>
                     <td style={{ padding: '0.75rem 0.5rem' }}>
@@ -620,9 +620,9 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
                         fontWeight: 700,
                         padding: '0.15rem 0.5rem',
                         borderRadius: '4px',
-                        background: a.is_vulnerable ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)',
-                        color: a.is_vulnerable ? '#ef4444' : '#10b981',
-                        border: `1px solid ${a.is_vulnerable ? 'rgba(239, 68, 68, 0.3)' : 'rgba(16, 185, 129, 0.3)'}`
+                        background: a.is_vulnerable ? 'rgba(220, 38, 38, 0.135)' : 'rgba(5, 150, 105, 0.135)',
+                        color: a.is_vulnerable ? '#dc2626' : '#059669',
+                        border: `1px solid ${a.is_vulnerable ? 'rgba(220, 38, 38, 0.3)' : 'rgba(5, 150, 105, 0.3)'}`
                       }}>
                         {a.is_vulnerable ? 'SHOR VULNERABLE' : 'PQC RESILIENT'}
                       </span>
@@ -630,7 +630,7 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
                     <td style={{ padding: '0.75rem 0.5rem', color: 'var(--text-secondary)', fontSize: '0.78rem', maxWidth: '340px' }}>
                       {a.quantum_threat}
                     </td>
-                    <td style={{ padding: '0.75rem 0.5rem', color: a.rotation_enabled ? '#34d399' : 'var(--text-muted)' }}>
+                    <td style={{ padding: '0.75rem 0.5rem', color: a.rotation_enabled ? '#059669' : 'var(--text-muted)' }}>
                       {a.rotation_enabled ? 'Enabled' : 'Disabled'}
                     </td>
                   </tr>
@@ -645,11 +645,11 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
       {showAddModal && (
         <div style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(5px)',
+          background: 'rgba(15, 23, 42, 0.06)', backdropFilter: 'blur(5px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000
         }}>
-          <div className="glass-panel" style={{ width: '540px', padding: '2rem', border: '1px solid rgba(0, 242, 254, 0.4)' }}>
-            <h3 style={{ margin: '0 0 0.5rem 0', color: '#ffffff', fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div className="glass-panel" style={{ width: '540px', padding: '2rem', border: '1px solid rgba(2, 132, 199, 0.4)' }}>
+            <h3 style={{ margin: '0 0 0.5rem 0', color: '#0f172a', fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <Plus size={18} color="var(--accent-cyan)" /> Add Enterprise Vault Connector
             </h3>
             <p style={{ margin: '0 0 1.5rem 0', color: 'var(--text-secondary)', fontSize: '0.84rem' }}>
@@ -678,9 +678,9 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
                         borderRadius: '6px',
                         fontSize: '0.8rem',
                         fontWeight: 600,
-                        background: connProvider === p.id ? 'rgba(0, 242, 254, 0.15)' : 'rgba(255, 255, 255, 0.03)',
-                        border: `1px solid ${connProvider === p.id ? 'var(--accent-cyan)' : 'rgba(255, 255, 255, 0.08)'}`,
-                        color: connProvider === p.id ? '#ffffff' : 'var(--text-secondary)',
+                        background: connProvider === p.id ? 'rgba(2, 132, 199, 0.135)' : 'rgba(15, 23, 42, 0.018)',
+                        border: `1px solid ${connProvider === p.id ? 'var(--accent-cyan)' : '#e2e8f0'}`,
+                        color: connProvider === p.id ? '#0f172a' : 'var(--text-secondary)',
                         cursor: 'pointer'
                       }}
                     >
@@ -700,7 +700,7 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
                   placeholder="e.g., Production AWS KMS (us-east-1)"
                   value={connName}
                   onChange={e => setConnName(e.target.value)}
-                  style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff' }}
+                  style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a' }}
                 />
               </div>
 
@@ -709,21 +709,21 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.75rem' }}>
                     <div>
                       <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>AWS Region</label>
-                      <input type="text" placeholder="ap-south-1" value={awsRegion} onChange={e => setAwsRegion(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff' }} />
+                      <input type="text" placeholder="ap-south-1" value={awsRegion} onChange={e => setAwsRegion(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a' }} />
                     </div>
                     <div>
                       <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>IAM Role ARN (Optional)</label>
-                      <input type="text" placeholder="arn:aws:iam::123456789012:role/... (leave blank to use keys directly)" value={awsRoleArn} onChange={e => setAwsRoleArn(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff' }} />
+                      <input type="text" placeholder="arn:aws:iam::123456789012:role/... (leave blank to use keys directly)" value={awsRoleArn} onChange={e => setAwsRoleArn(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a' }} />
                     </div>
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                     <div>
                       <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>Access Key ID</label>
-                      <input type="text" autoComplete="off" placeholder="AKIA..." value={awsAccessKeyId} onChange={e => setAwsAccessKeyId(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff', fontFamily: 'monospace' }} />
+                      <input type="text" autoComplete="off" placeholder="AKIA..." value={awsAccessKeyId} onChange={e => setAwsAccessKeyId(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a', fontFamily: 'monospace' }} />
                     </div>
                     <div>
                       <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>Secret Access Key</label>
-                      <input type="password" autoComplete="new-password" placeholder="••••••••••••••••••••" value={awsSecretAccessKey} onChange={e => setAwsSecretAccessKey(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff', fontFamily: 'monospace' }} />
+                      <input type="password" autoComplete="new-password" placeholder="••••••••••••••••••••" value={awsSecretAccessKey} onChange={e => setAwsSecretAccessKey(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a', fontFamily: 'monospace' }} />
                     </div>
                   </div>
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', lineHeight: 1.5, display: 'flex', gap: '0.4rem' }}>
@@ -737,21 +737,21 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
                 <>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>Vault URL</label>
-                    <input type="text" placeholder="https://my-prod-vault.vault.azure.net" value={connEndpoint} onChange={e => setConnEndpoint(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff' }} />
+                    <input type="text" placeholder="https://my-prod-vault.vault.azure.net" value={connEndpoint} onChange={e => setConnEndpoint(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a' }} />
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                     <div>
                       <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>Tenant ID</label>
-                      <input type="text" placeholder="Azure Directory UUID" value={azureTenantId} onChange={e => setAzureTenantId(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff' }} />
+                      <input type="text" placeholder="Azure Directory UUID" value={azureTenantId} onChange={e => setAzureTenantId(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a' }} />
                     </div>
                     <div>
                       <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>Client ID</label>
-                      <input type="text" placeholder="Service Principal App ID" value={azureClientId} onChange={e => setAzureClientId(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff' }} />
+                      <input type="text" placeholder="Service Principal App ID" value={azureClientId} onChange={e => setAzureClientId(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a' }} />
                     </div>
                   </div>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>Client Secret</label>
-                    <input type="password" autoComplete="new-password" placeholder="Service Principal secret value" value={azureClientSecret} onChange={e => setAzureClientSecret(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff', fontFamily: 'monospace' }} />
+                    <input type="password" autoComplete="new-password" placeholder="Service Principal secret value" value={azureClientSecret} onChange={e => setAzureClientSecret(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a', fontFamily: 'monospace' }} />
                   </div>
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', lineHeight: 1.5, display: 'flex', gap: '0.4rem' }}>
                     <Info size={13} style={{ flexShrink: 0, marginTop: '0.1rem' }} />
@@ -764,11 +764,11 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
                 <>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>Vault Server URL</label>
-                    <input type="text" placeholder="https://vault.example.com:8200" value={connEndpoint} onChange={e => setConnEndpoint(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff' }} />
+                    <input type="text" placeholder="https://vault.example.com:8200" value={connEndpoint} onChange={e => setConnEndpoint(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a' }} />
                   </div>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>Vault Token</label>
-                    <input type="password" autoComplete="new-password" placeholder="hvs.••••••••••••••••" value={vaultToken} onChange={e => setVaultToken(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff', fontFamily: 'monospace' }} />
+                    <input type="password" autoComplete="new-password" placeholder="hvs.••••••••••••••••" value={vaultToken} onChange={e => setVaultToken(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a', fontFamily: 'monospace' }} />
                   </div>
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
                     — or authenticate with AppRole instead of a static token —
@@ -776,16 +776,16 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                     <div>
                       <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>AppRole Role ID (Optional)</label>
-                      <input type="text" autoComplete="off" placeholder="role_id" value={vaultRoleId} onChange={e => setVaultRoleId(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff', fontFamily: 'monospace' }} />
+                      <input type="text" autoComplete="off" placeholder="role_id" value={vaultRoleId} onChange={e => setVaultRoleId(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a', fontFamily: 'monospace' }} />
                     </div>
                     <div>
                       <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>AppRole Secret ID (Optional)</label>
-                      <input type="password" autoComplete="new-password" placeholder="secret_id" value={vaultSecretId} onChange={e => setVaultSecretId(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff', fontFamily: 'monospace' }} />
+                      <input type="password" autoComplete="new-password" placeholder="secret_id" value={vaultSecretId} onChange={e => setVaultSecretId(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a', fontFamily: 'monospace' }} />
                     </div>
                   </div>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>PKI Mount (Optional)</label>
-                    <input type="text" placeholder="pki (classifies issuer CA certs — drives trust arrows)" value={vaultPkiMount} onChange={e => setVaultPkiMount(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff', fontFamily: 'monospace' }} />
+                    <input type="text" placeholder="pki (classifies issuer CA certs — drives trust arrows)" value={vaultPkiMount} onChange={e => setVaultPkiMount(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a', fontFamily: 'monospace' }} />
                   </div>
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', lineHeight: 1.5, display: 'flex', gap: '0.4rem' }}>
                     <Info size={13} style={{ flexShrink: 0, marginTop: '0.1rem' }} />
@@ -799,11 +799,11 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                     <div>
                       <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>Project ID (Optional)</label>
-                      <input type="text" autoComplete="off" placeholder="taken from the key file if blank" value={gcpProjectId} onChange={e => setGcpProjectId(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff' }} />
+                      <input type="text" autoComplete="off" placeholder="taken from the key file if blank" value={gcpProjectId} onChange={e => setGcpProjectId(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a' }} />
                     </div>
                     <div>
                       <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>Locations (Optional)</label>
-                      <input type="text" autoComplete="off" placeholder="us-east1, global (blank = all)" value={gcpLocations} onChange={e => setGcpLocations(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff' }} />
+                      <input type="text" autoComplete="off" placeholder="us-east1, global (blank = all)" value={gcpLocations} onChange={e => setGcpLocations(e.target.value)} style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a' }} />
                     </div>
                   </div>
                   <div>
@@ -825,7 +825,7 @@ export const EnterprisePkiVaults: React.FC<{ tenantName?: string; onAssetsChange
                       placeholder='…or paste the key file contents: {"type": "service_account", ...}'
                       value={gcpServiceAccountJson}
                       onChange={e => setGcpServiceAccountJson(e.target.value)}
-                      style={{ ...{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff' }, fontFamily: 'monospace', fontSize: '0.72rem', resize: 'vertical' }}
+                      style={{ ...{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a' }, fontFamily: 'monospace', fontSize: '0.72rem', resize: 'vertical' }}
                     />
                   </div>
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', lineHeight: 1.5, display: 'flex', gap: '0.4rem' }}>

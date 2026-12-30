@@ -10,17 +10,17 @@ import { TenantAggregate, formatExpiry } from '../lib/supportScope';
 export const SupportAccessRequired: React.FC<{ tenantLabel?: string | null; what?: string; compact?: boolean }> = ({ tenantLabel, what = 'host and asset detail', compact }) => (
   <div data-testid="support-access-required" style={{
     display: 'flex', gap: '0.85rem', alignItems: 'flex-start',
-    background: 'rgba(245, 158, 11, 0.07)', border: '1px solid rgba(245, 158, 11, 0.35)',
+    background: 'rgba(217, 119, 6, 0.063)', border: '1px solid rgba(217, 119, 6, 0.35)',
     borderRadius: '10px', padding: compact ? '0.8rem 1rem' : '1.1rem 1.25rem',
   }}>
-    <Lock size={18} color="#fbbf24" style={{ flexShrink: 0, marginTop: '0.1rem' }} />
+    <Lock size={18} color="#b45309" style={{ flexShrink: 0, marginTop: '0.1rem' }} />
     <div>
-      <div style={{ fontWeight: 700, color: '#fde68a', fontSize: '0.92rem', marginBottom: '0.25rem' }}>
+      <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.92rem', marginBottom: '0.25rem' }}>
         Support access required
       </div>
-      <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary, #cbd5e1)', lineHeight: 1.55, maxWidth: '760px' }}>
+      <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary, #0f172a)', lineHeight: 1.55, maxWidth: '760px' }}>
         {tenantLabel
-          ? <>Tenant data belongs to the tenant. <strong style={{ color: '#fff' }}>{tenantLabel}</strong> has not opened a support-access window, so {what} is not available to platform administrators — only the aggregate metrics shown here.</>
+          ? <>Tenant data belongs to the tenant. <strong style={{ color: '#0f172a' }}>{tenantLabel}</strong> has not opened a support-access window, so {what} is not available to platform administrators — only the aggregate metrics shown here.</>
           : <>Tenant data belongs to each tenant. Across the fleet you see aggregate metrics only. To view {what}, select one tenant that has opened a support-access window.</>}
         {' '}A tenant administrator enables it from the <em>QuarkShield Support Access</em> card in their own portal (24–72 hours, revocable, every access audit-logged).
       </div>
@@ -32,16 +32,16 @@ export const SupportAccessRequired: React.FC<{ tenantLabel?: string | null; what
 export const SupportAccessActive: React.FC<{ tenantLabel: string; expiresAt: string | null }> = ({ tenantLabel, expiresAt }) => (
   <div style={{
     display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap',
-    background: 'rgba(34, 197, 94, 0.07)', border: '1px solid rgba(34, 197, 94, 0.35)',
-    borderRadius: '10px', padding: '0.65rem 1rem', fontSize: '0.82rem', color: '#bbf7d0',
+    background: 'rgba(5, 150, 105, 0.063)', border: '1px solid rgba(5, 150, 105, 0.35)',
+    borderRadius: '10px', padding: '0.65rem 1rem', fontSize: '0.82rem', color: '#0f172a',
   }}>
-    <ShieldCheck size={16} color="#4ade80" />
-    <span><strong style={{ color: '#fff' }}>{tenantLabel}</strong> has granted support access — detail is visible until <strong>{formatExpiry(expiresAt)}</strong>. Every request you make is audit-logged.</span>
+    <ShieldCheck size={16} color="#059669" />
+    <span><strong style={{ color: '#0f172a' }}>{tenantLabel}</strong> has granted support access — detail is visible until <strong>{formatExpiry(expiresAt)}</strong>. Every request you make is audit-logged.</span>
   </div>
 );
 
-const th: React.CSSProperties = { textAlign: 'left', padding: '0.6rem 0.75rem', fontSize: '0.7rem', color: 'var(--text-muted, #94a3b8)', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 700, whiteSpace: 'nowrap' };
-const td: React.CSSProperties = { padding: '0.65rem 0.75rem', fontSize: '0.84rem', color: 'var(--text-primary, #e2e8f0)', borderTop: '1px solid rgba(255,255,255,0.06)', verticalAlign: 'top' };
+const th: React.CSSProperties = { textAlign: 'left', padding: '0.6rem 0.75rem', fontSize: '0.7rem', color: 'var(--text-muted, #475569)', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 700, whiteSpace: 'nowrap' };
+const td: React.CSSProperties = { padding: '0.65rem 0.75rem', fontSize: '0.84rem', color: 'var(--text-primary, #0f172a)', borderTop: '1px solid #e2e8f0', verticalAlign: 'top' };
 
 /** Per-tenant aggregates: counts, risk, seats, last-seen, agent versions. No host rows. */
 export const TenantAggregateTable: React.FC<{
@@ -73,7 +73,7 @@ export const TenantAggregateTable: React.FC<{
               <td style={td}>
                 <span
                   onClick={onSelect ? () => onSelect(t.tenantName) : undefined}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, color: '#fff', cursor: onSelect ? 'pointer' : 'default' }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, color: '#0f172a', cursor: onSelect ? 'pointer' : 'default' }}
                 >
                   <Building size={14} color="var(--accent-cyan)" /> {t.tenantName}
                 </span>
@@ -89,11 +89,11 @@ export const TenantAggregateTable: React.FC<{
               </td>
               <td style={td}>
                 {t.supportAccess.active ? (
-                  <span style={{ color: '#4ade80', fontWeight: 600, fontSize: '0.78rem' }}>
+                  <span style={{ color: '#059669', fontWeight: 600, fontSize: '0.78rem' }}>
                     Granted · until {formatExpiry(t.supportAccess.expiresAt)}
                   </span>
                 ) : (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: '#fbbf24', fontSize: '0.78rem' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: '#b45309', fontWeight: 600, fontSize: '0.78rem' }}>
                     <Lock size={11} /> Not granted
                   </span>
                 )}

@@ -19,9 +19,13 @@ import (
 	"testing"
 )
 
-// TestMain lets the tests below run the real command line: the test binary re-runs
-// itself as the agent when QS_TEST_CLI is set.
+// TestMain lets the tests run this binary as the agent. The probe child is this same
+// binary, so it answers the child flag the way main does; and the test binary re-runs
+// itself as the real command line when QS_TEST_CLI is set.
 func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == probeChildFlag {
+		os.Exit(probeChildMain(os.Stdin, os.Stdout))
+	}
 	if os.Getenv("QS_TEST_CLI") == "1" {
 		main()
 		os.Exit(0)
@@ -88,10 +92,14 @@ func TestCheckScanPath(t *testing.T) {
 }
 
 func TestCLI_version(t *testing.T) {
-	for _, arg := range []string{"--version", "--agent-version"} {
-		if stdout, _, code := runCLI(t, arg); code != 0 || stdout != AgentReleaseVersion+"\n" {
-			t.Errorf("%s: code %d, stdout %q", arg, code, stdout)
-		}
+	// --agent-version is read by the updater, so it is the bare version. --version is
+	// for people: the product name, the version and the FIPS 140-3 mode.
+	if stdout, _, code := runCLI(t, "--agent-version"); code != 0 || stdout != AgentReleaseVersion+"\n" {
+		t.Errorf("--agent-version: code %d, stdout %q", code, stdout)
+	}
+	want := "QuarkShield Post-Quantum Guard " + AgentReleaseVersion + "\n" + fipsModeLine() + "\n"
+	if stdout, _, code := runCLI(t, "--version"); code != 0 || stdout != want {
+		t.Errorf("--version: code %d, stdout %q", code, stdout)
 	}
 }
 

@@ -21,14 +21,14 @@ type Mode = 'architecture' | 'threat' | 'dataflow';
 
 const TYPE_META: Record<string, { label: string; plural: string; Icon: React.ElementType; color: string; tier: number }> = {
   // tier = column: 1 users & sources · 2 edge · 3 servers · 4 services · 5 data stores
-  endpoint: { label: 'User endpoint', plural: 'User endpoints', Icon: Users, color: '#38bdf8', tier: 1 },
+  endpoint: { label: 'User endpoint', plural: 'User endpoints', Icon: Users, color: '#0284c7', tier: 1 },
   repo: { label: 'Repository', plural: 'Repositories', Icon: GitBranch, color: '#a78bfa', tier: 1 },
-  proxy: { label: 'PQC proxy', plural: 'PQC proxies', Icon: Shield, color: '#22d3ee', tier: 2 },
+  proxy: { label: 'PQC proxy', plural: 'PQC proxies', Icon: Shield, color: '#0284c7', tier: 2 },
   tls_endpoint: { label: 'TLS endpoint', plural: 'TLS endpoints', Icon: Globe, color: '#60a5fa', tier: 2 },
-  server: { label: 'Server', plural: 'Servers', Icon: Server, color: '#34d399', tier: 3 },
-  service: { label: 'Service', plural: 'Services', Icon: Boxes, color: '#c084fc', tier: 4 },
+  server: { label: 'Server', plural: 'Servers', Icon: Server, color: '#059669', tier: 3 },
+  service: { label: 'Service', plural: 'Services', Icon: Boxes, color: '#7c3aed', tier: 4 },
   database: { label: 'Database', plural: 'Databases', Icon: Database, color: '#60a5fa', tier: 5 },
-  kms: { label: 'PKI / KMS', plural: 'PKI / KMS', Icon: KeyRound, color: '#fbbf24', tier: 5 },
+  kms: { label: 'PKI / KMS', plural: 'PKI / KMS', Icon: KeyRound, color: '#b45309', tier: 5 },
 };
 
 const THREAT_SOURCES: Record<string, { label: string; Icon: React.ElementType }> = {
@@ -53,19 +53,19 @@ const AssetNode: React.FC<NodeProps> = ({ data }) => {
       <Handle type="target" position={Position.Left} style={{ opacity: 0 }} />
       <div style={{
         width: 52, height: 52, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative',
-        background: `${d.color}22`, border: d.focus ? '2.5px solid #00f2fe' : `1.5px solid ${d.threatened ? '#ff3366' : d.color}`,
-        boxShadow: d.focus ? '0 0 18px rgba(0,242,254,0.85)' : d.exposed ? `0 0 14px ${d.color}66` : 'none',
+        background: `${d.color}22`, border: d.focus ? '2.5px solid rgba(2, 132, 199, 0.4)' : `1.5px solid ${d.threatened ? 'rgba(220, 38, 38, 0.4)' : d.color}`,
+        boxShadow: d.focus ? '0 0 18px rgba(2, 132, 199, 0.12)' : d.exposed ? `0 0 14px ${d.color}66` : 'none',
       }}>
         <Icon size={24} color={d.color} />
         {d.badge > 0 && (
           <span style={{
             position: 'absolute', top: -7, right: -9, minWidth: 18, height: 18, borderRadius: 9, padding: '0 4px',
-            background: '#ff3366', color: '#fff', fontSize: 10, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center',
+            background: '#dc2626', color: '#ffffff', fontSize: 10, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}>{d.badge}</span>
         )}
       </div>
-      <div style={{ fontSize: 11, color: '#eef1fa', lineHeight: 1.2, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.label}</div>
-      <div style={{ fontSize: 9, color: '#94a3b8' }}>{d.sub}</div>
+      <div style={{ fontSize: 11, color: '#0f172a', lineHeight: 1.2, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.label}</div>
+      <div style={{ fontSize: 9, color: '#475569' }}>{d.sub}</div>
       <Handle type="source" position={Position.Right} style={{ opacity: 0 }} />
     </div>
   );
@@ -80,11 +80,11 @@ const ListBox: React.FC<NodeProps> = ({ data }) => {
     }}>
       {d.side === 'right' && <Handle type="target" position={Position.Left} style={{ opacity: 0 }} />}
       <div style={{ fontSize: 11, fontWeight: 700, color: d.color, marginBottom: 6 }}>{d.title}</div>
-      {d.items.length === 0 && <div style={{ fontSize: 10, color: '#94a3b8' }}>None derived</div>}
+      {d.items.length === 0 && <div style={{ fontSize: 10, color: '#475569' }}>None derived</div>}
       {d.items.map((it: any) => {
         const Icon = it.Icon as React.ElementType;
         return (
-          <div key={it.label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: '#e2e8f0', padding: '3px 0' }}>
+          <div key={it.label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: '#0f172a', padding: '3px 0' }}>
             <Icon size={13} color={d.color} /> <span>{it.label}</span>
           </div>
         );
@@ -205,7 +205,7 @@ export const ArchitectureView: React.FC<Props> = ({ api, data, onOpenAsset, focu
     if ((data.riskByThreatType || []).some((c: any) => c.category === 'cryptographic_compromise')) keyData.push({ label: 'Encrypted traffic (HNDL)', Icon: Lock });
     if (mode !== 'dataflow') {
       rfNodes.push({ id: 'threats', type: 'box', position: { x: 0, y: H / 2 - 30 - uniqSources.length * 11 }, data: {
-        title: 'External Threats', color: '#ff3366', side: 'left', items: uniqSources,
+        title: 'External Threats', color: '#dc2626', side: 'left', items: uniqSources,
       } });
     }
     rfNodes.push({ id: 'keydata', type: 'box', position: { x: keyX, y: H / 2 - 30 - keyData.length * 11 }, data: {
@@ -230,17 +230,17 @@ export const ArchitectureView: React.FC<Props> = ({ api, data, onOpenAsset, focu
       const hot = mode === 'threat' && d.onPath;
       ed.animated = hot;
       ed.label = mode === 'dataflow' ? (REL_LABEL[d.kind] || d.kind) : undefined;
-      ed.labelStyle = { fill: '#cbd5e1', fontSize: 9 };
-      ed.labelBgStyle = { fill: '#0c1122' };
-      ed.style = { stroke: hot ? '#ff3366' : '#38bdf8', strokeWidth: hot ? 2 : 1.3, strokeDasharray: hot ? '5 4' : undefined, opacity: mode === 'threat' && !hot ? 0.35 : 1 };
-      ed.markerEnd = { type: MarkerType.ArrowClosed, color: hot ? '#ff3366' : '#38bdf8' };
+      ed.labelStyle = { fill: '#0f172a', fontSize: 9 };
+      ed.labelBgStyle = { fill: '#0f172a' };
+      ed.style = { stroke: hot ? '#dc2626' : '#0284c7', strokeWidth: hot ? 2 : 1.3, strokeDasharray: hot ? '5 4' : undefined, opacity: mode === 'threat' && !hot ? 0.35 : 1 };
+      ed.markerEnd = { type: MarkerType.ArrowClosed, color: hot ? '#dc2626' : '#0284c7' };
     }
     // Threat entry edges and data edges.
     if (mode !== 'dataflow') {
       const entries = new Set((data.attackPaths || []).map((p: any) => memberOf.get(p.hops[0].asset_id)).filter(Boolean));
       for (const id of entries as Set<string>) rfEdges.push({
         id: `threats>${id}`, source: 'threats', target: id, animated: true,
-        style: { stroke: '#ff3366', strokeDasharray: '5 4', strokeWidth: 1.6 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#ff3366' },
+        style: { stroke: '#dc2626', strokeDasharray: '5 4', strokeWidth: 1.6 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#dc2626' },
       });
     }
     for (const v of vnodes.filter(v => v.tier === 5)) rfEdges.push({
@@ -291,8 +291,8 @@ export const ArchitectureView: React.FC<Props> = ({ api, data, onOpenAsset, focu
   const tab = (m: Mode, label: string) => (
     <button key={m} onClick={() => setMode(m)} style={{
       padding: '0.3rem 0.7rem', fontSize: '0.75rem', borderRadius: 6, cursor: 'pointer',
-      background: mode === m ? 'rgba(56,189,248,0.18)' : 'transparent', color: mode === m ? '#e0f2fe' : 'var(--text-muted, #94a3b8)',
-      border: mode === m ? '1px solid rgba(56,189,248,0.5)' : '1px solid transparent',
+      background: mode === m ? 'rgba(2, 132, 199, 0.16)' : 'transparent', color: mode === m ? '#0f172a' : 'var(--text-muted, #475569)',
+      border: mode === m ? '1px solid rgba(2, 132, 199, 0.45)' : '1px solid transparent',
     }}>{label}</button>
   );
 
@@ -302,12 +302,12 @@ export const ArchitectureView: React.FC<Props> = ({ api, data, onOpenAsset, focu
         <h3 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
           Threat Model Overview <InfoTip tip={EXPLAIN.architecture} />
         </h3>
-        <div style={{ display: 'flex', gap: 2, padding: 2, borderRadius: 8, border: '1px solid rgba(255,255,255,0.08)' }}>
+        <div style={{ display: 'flex', gap: 2, padding: 2, borderRadius: 8, border: '1px solid #e2e8f0' }}>
           {tab('architecture', 'Architecture View')}{tab('threat', 'Threat View')}{tab('dataflow', 'Data Flow')}
         </div>
       </div>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', flex: 1 }}>
-      <div ref={wrapRef} style={{ flex: '1 1 520px', minHeight: 330, borderRadius: 8, background: 'rgba(0,0,0,0.15)', position: 'relative' }}>
+      <div ref={wrapRef} style={{ flex: '1 1 520px', minHeight: 330, borderRadius: 8, background: 'rgba(15, 23, 42, 0.012)', position: 'relative' }}>
         {!graph && !error && <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Loader2 size={18} className="spin" /></div>}
         {error && <div style={{ ...muted, padding: 12 }}>{error}</div>}
         {graph && (
@@ -340,9 +340,9 @@ export const ArchitectureView: React.FC<Props> = ({ api, data, onOpenAsset, focu
 const LineagePanel: React.FC<{ node: any | null }> = ({ node }) => {
   const box: React.CSSProperties = {
     flex: '0 1 250px', minWidth: 220, maxHeight: 360, overflowY: 'auto', borderRadius: 8, padding: '10px 12px',
-    background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.08)', fontSize: '0.76rem', lineHeight: 1.45,
+    background: 'rgba(15, 23, 42, 0.015)', border: '1px solid #e2e8f0', fontSize: '0.76rem', lineHeight: 1.45,
   };
-  const h = (t: string) => <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#7dd3fc', margin: '8px 0 2px' }}>{t}</div>;
+  const h = (t: string) => <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#0284c7', margin: '8px 0 2px' }}>{t}</div>;
   if (!node) return <div style={{ ...box, ...muted }}>Hover any box to see what it is, where its data comes from and which correlation rules connected it.</div>;
   if (node.id === 'threats') return (
     <div style={box}>
@@ -406,9 +406,9 @@ const SourcePanel: React.FC<{ sourceId: string; label?: string; nodes: Node[]; o
   const hits = nodes.filter(n => (n.data as any).focus);
   const box: React.CSSProperties = {
     flex: '0 1 250px', minWidth: 220, maxHeight: 360, overflowY: 'auto', borderRadius: 8, padding: '10px 12px',
-    background: 'rgba(0,242,254,0.05)', border: '1px solid rgba(0,242,254,0.35)', fontSize: '0.76rem', lineHeight: 1.45,
+    background: 'rgba(2, 132, 199, 0.045)', border: '1px solid rgba(2, 132, 199, 0.35)', fontSize: '0.76rem', lineHeight: 1.45,
   };
-  const h = (t: string) => <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#7dd3fc', margin: '8px 0 2px' }}>{t}</div>;
+  const h = (t: string) => <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#0284c7', margin: '8px 0 2px' }}>{t}</div>;
   return (
     <div style={box}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>

@@ -20,10 +20,10 @@ const token = () => sessionStorage.getItem('quarkshield_token') || localStorage.
 const H = () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${token()}` });
 
 const STATUS_META: Record<string, { label: string; color: string; bg: string }> = {
-  compliant:      { label: 'Compliant',     color: '#4ade80', bg: 'rgba(34,197,94,0.12)' },
-  in_progress:    { label: 'In Progress',   color: '#fbbf24', bg: 'rgba(251,191,36,0.12)' },
-  non_compliant:  { label: 'Non-Compliant', color: '#f87171', bg: 'rgba(239,68,68,0.12)' },
-  not_applicable: { label: 'N/A',           color: '#94a3b8', bg: 'rgba(148,163,184,0.12)' },
+  compliant:      { label: 'Compliant',     color: '#059669', bg: 'rgba(34,197,94,0.12)' },
+  in_progress:    { label: 'In Progress',   color: '#b45309', bg: 'rgba(251,191,36,0.12)' },
+  non_compliant:  { label: 'Non-Compliant', color: '#dc2626', bg: 'rgba(239,68,68,0.12)' },
+  not_applicable: { label: 'N/A',           color: '#475569', bg: 'rgba(148,163,184,0.12)' },
 };
 
 export const ComplianceProjects: React.FC<{ tenantName?: string }> = ({ tenantName }) => {
@@ -150,9 +150,9 @@ export const ComplianceProjects: React.FC<{ tenantName?: string }> = ({ tenantNa
   };
 
   const fwLabel = (id: string) => frameworks.find(f => f.id === id)?.short || id;
-  const card: React.CSSProperties = { background: 'rgba(15,23,42,0.5)', border: '1px solid var(--border-normal, rgba(148,163,184,0.2))', borderRadius: '12px' };
-  const btn = (primary = false): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 600, padding: '0.45rem 0.8rem', borderRadius: '8px', cursor: 'pointer', background: primary ? '#7c3aed' : 'rgba(56,189,248,0.1)', border: `1px solid ${primary ? '#8b5cf6' : 'rgba(56,189,248,0.3)'}`, color: primary ? '#fff' : 'var(--accent-cyan,#38bdf8)' });
-  const input: React.CSSProperties = { width: '100%', padding: '0.5rem 0.65rem', borderRadius: '8px', background: 'rgba(15,23,42,0.8)', border: '1px solid rgba(148,163,184,0.3)', color: '#e2e8f0', fontSize: '0.84rem' };
+  const card: React.CSSProperties = { background: '#ffffff', border: '1px solid var(--border-normal, #e2e8f0)', borderRadius: '12px' };
+  const btn = (primary = false): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 600, padding: '0.45rem 0.8rem', borderRadius: '8px', cursor: 'pointer', background: primary ? '#7c3aed' : 'rgba(2, 132, 199, 0.09)', border: `1px solid ${primary ? 'rgba(124, 58, 237, 0.4)' : 'rgba(2, 132, 199, 0.3)'}`, color: primary ? '#0f172a' : 'var(--accent-cyan,#0284c7)' });
+  const input: React.CSSProperties = { width: '100%', padding: '0.5rem 0.65rem', borderRadius: '8px', background: '#ffffff', border: '1px solid #e2e8f0', color: '#0f172a', fontSize: '0.84rem' };
   const cell: React.CSSProperties = { padding: '0.4rem 0.5rem', verticalAlign: 'top', fontSize: '0.78rem' };
 
   return (
@@ -160,7 +160,7 @@ export const ComplianceProjects: React.FC<{ tenantName?: string }> = ({ tenantNa
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h2 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0 }}><ShieldCheck size={22} color="var(--accent-cyan,#38bdf8)" /> Compliance (OSCAL)</h2>
-          <p style={{ color: 'var(--text-secondary,#94a3b8)', fontSize: '0.86rem', marginTop: '0.35rem', maxWidth: '760px' }}>
+          <p style={{ color: 'var(--text-secondary,#475569)', fontSize: '0.86rem', marginTop: '0.35rem', maxWidth: '760px' }}>
             Create a project against a NIST standard (800‑53 r5 / 800‑171 r2 / r3). QuarkShield seeds the quantum‑relevant
             controls and auto‑assesses each from {tenantName ? `${tenantName}'s` : 'your'} CBOM. Assess, then export OSCAL <strong>SSP</strong> + <strong>POA&amp;M</strong>.
           </p>
@@ -168,7 +168,7 @@ export const ComplianceProjects: React.FC<{ tenantName?: string }> = ({ tenantNa
         <button style={btn(true)} onClick={() => setShowForm(s => !s)}><Plus size={16} /> New Project</button>
       </div>
 
-      {error && <div style={{ ...card, padding: '0.75rem 1rem', borderColor: 'rgba(239,68,68,0.4)', color: '#fca5a5', fontSize: '0.84rem' }}>{error}</div>}
+      {error && <div style={{ ...card, padding: '0.75rem 1rem', borderColor: 'rgba(220, 38, 38, 0.4)', color: '#dc2626', fontSize: '0.84rem' }}>{error}</div>}
 
       {showForm && (
         <div style={{ ...card, padding: '1.1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -212,20 +212,20 @@ export const ComplianceProjects: React.FC<{ tenantName?: string }> = ({ tenantNa
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', padding: '0.9rem 1.1rem', cursor: 'pointer' }} onClick={() => toggle(p.id)}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
                 {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                <span style={{ fontWeight: 600, color: '#e2e8f0' }}>{p.name}</span>
-                <span style={{ fontSize: '0.68rem', padding: '0.1rem 0.45rem', borderRadius: '4px', background: 'rgba(124,58,237,0.15)', color: '#c084fc', border: '1px solid rgba(124,58,237,0.3)' }}>{fwLabel(p.framework)}</span>
+                <span style={{ fontWeight: 600, color: '#0f172a' }}>{p.name}</span>
+                <span style={{ fontSize: '0.68rem', padding: '0.1rem 0.45rem', borderRadius: '4px', background: 'rgba(124, 58, 237, 0.135)', color: '#7c3aed', fontWeight: 600, border: '1px solid rgba(124, 58, 237, 0.3)' }}>{fwLabel(p.framework)}</span>
                 <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{p.compliantCount ?? 0}/{p.controlCount ?? 0} compliant</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }} onClick={e => e.stopPropagation()}>
                 <button style={btn()} onClick={() => download(p.id, 'ssp', p.name)} disabled={downloading === `${p.id}-ssp`}>{downloading === `${p.id}-ssp` ? <Loader2 size={14} className="spin" /> : <FileDown size={14} />} SSP</button>
                 <button style={btn()} onClick={() => download(p.id, 'poam', p.name)} disabled={downloading === `${p.id}-poam`}>{downloading === `${p.id}-poam` ? <Loader2 size={14} className="spin" /> : <FileDown size={14} />} POA&amp;M</button>
                 <button style={btn()} onClick={() => downloadExcel(p.id, p.name)} disabled={downloading === `${p.id}-xlsx`} title="POA&M as FedRAMP/eMASS-style Excel">{downloading === `${p.id}-xlsx` ? <Loader2 size={14} className="spin" /> : <FileDown size={14} />} POA&amp;M (xlsx)</button>
-                <button style={{ ...btn(), background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#fca5a5' }} onClick={() => remove(p.id, p.name)}><Trash2 size={14} /></button>
+                <button style={{ ...btn(), background: 'rgba(220, 38, 38, 0.09)', border: '1px solid rgba(220, 38, 38, 0.3)', color: '#dc2626' }} onClick={() => remove(p.id, p.name)}><Trash2 size={14} /></button>
               </div>
             </div>
 
             {isOpen && (
-              <div style={{ borderTop: '1px solid rgba(148,163,184,0.15)', padding: '0.75rem 1.1rem 1.1rem' }}>
+              <div style={{ borderTop: '1px solid #e2e8f0', padding: '0.75rem 1.1rem 1.1rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.5rem' }}>
                   <button style={btn()} onClick={() => reassess(p.id)} title="Re-run CBOM auto-assessment"><RefreshCw size={13} /> Reassess from CBOM</button>
                 </div>
@@ -245,19 +245,19 @@ export const ComplianceProjects: React.FC<{ tenantName?: string }> = ({ tenantNa
                           const needs = needsAction(ct.status);
                           // Required-field styling: red when empty & required; dimmed when not applicable.
                           const req = (empty: boolean): React.CSSProperties => needs
-                            ? (empty ? { border: '1px solid #f87171', background: 'rgba(239,68,68,0.07)' } : {})
+                            ? (empty ? { border: '1px solid rgba(220, 38, 38, 0.4)', background: 'rgba(220, 38, 38, 0.063)' } : {})
                             : { opacity: 0.4 };
                           return (
-                            <tr key={ct.controlKey} style={{ borderBottom: '1px solid rgba(148,163,184,0.1)' }}>
+                            <tr key={ct.controlKey} style={{ borderBottom: '1px solid #e2e8f0' }}>
                               <td style={{ ...cell, fontFamily: 'var(--font-mono)', color: 'var(--accent-cyan)', whiteSpace: 'nowrap', fontWeight: 600 }}>{ct.controlId}</td>
                               <td style={{ ...cell, maxWidth: '260px' }}>
-                                <div style={{ fontWeight: 500, color: '#e2e8f0' }}>{ct.title}</div>
+                                <div style={{ fontWeight: 500, color: '#0f172a' }}>{ct.title}</div>
                                 {ct.fips && <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.2rem', lineHeight: 1.35 }}>{ct.fips}</div>}
                               </td>
                               <td style={cell}>
                                 <select value={ct.status} onChange={e => patchControl(p.id, ct.controlKey, { status: e.target.value })}
                                   style={{ ...input, padding: '0.25rem 0.4rem', fontWeight: 600, color: m.color, background: m.bg, border: `1px solid ${m.color}55` }}>
-                                  {Object.entries(STATUS_META).map(([v, meta]) => <option key={v} value={v} style={{ color: '#e2e8f0', background: '#0f172a' }}>{meta.label}</option>)}
+                                  {Object.entries(STATUS_META).map(([v, meta]) => <option key={v} value={v} style={{ color: '#0f172a', background: '#ffffff' }}>{meta.label}</option>)}
                                 </select>
                               </td>
                               <td style={cell}><input type="number" min={0} max={100} value={ct.percentComplete ?? 0} disabled={!needs} onChange={e => patchControl(p.id, ct.controlKey, { percentComplete: Number(e.target.value) })} style={{ ...input, width: '56px', padding: '0.25rem 0.35rem', ...(needs ? {} : { opacity: 0.4 }) }} /></td>

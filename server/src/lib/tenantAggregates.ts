@@ -11,8 +11,16 @@ export interface TenantAggregate {
   tenantName: string;
   machineCount: number;
   onlineCount: number;          // seen in the last 24h
-  assetCount: number;
+  assetCount: number;           // TRUE total: every row in the central `assets` table for
+                                // this tenant (endpoints + git repos + connector/proxy-synced),
+                                // so the fleet roll-up is a genuine superset of each tenant's
+                                // own portal count — not the per-endpoint denormalized tally.
   vulnerableCount: number;
+  /** Where this tenant's assets came from — for the console's composition tooltip. */
+  assetSources: Record<string, number>;
+  /** Per-endpoint `fleet_machines.asset_count` roll-up (post trust-store collapse); kept as a
+   * fallback for tenants that have machines but no rows in `assets` yet. */
+  endpointAssetCount: number;
   avgRiskScore: number;
   lastSeen: string | null;
   agentVersions: Record<string, number>;
@@ -38,7 +46,8 @@ export const foldTenantAggregates = (
     if (!a) {
       a = {
         tenantName: String(r.tenant_name || 'Default Fleet'),
-        machineCount: 0, onlineCount: 0, assetCount: 0, vulnerableCount: 0, avgRiskScore: 0,
+        machineCount: 0, onlineCount: 0, assetCount: 0, vulnerableCount: 0,
+        assetSources: {}, endpointAssetCount: 0, avgRiskScore: 0,
         lastSeen: null, agentVersions: {}, osCounts: {}, seatsByLicense: {},
         supportAccess: { active: false, expiresAt: null },
         _riskSum: 0, _riskN: 0,
@@ -48,6 +57,9 @@ export const foldTenantAggregates = (
     const n = Number(r.machines) || 0;
     a.machineCount += n;
     a.onlineCount += Number(r.online) || 0;
+    // Endpoint-only, denormalized per-machine tally (post trust-store collapse). This is the
+    // fallback; mergeAssetTableCounts() overrides assetCount with the true `assets`-table count.
+    a.endpointAssetCount += Number(r.assets) || 0;
     a.assetCount += Number(r.assets) || 0;
     a.vulnerableCount += Number(r.vulnerable) || 0;
     a._riskSum += Number(r.risk_sum) || 0;
@@ -67,6 +79,7 @@ export const foldTenantAggregates = (
     if (!byKey.has(k)) {
       byKey.set(k, {
         tenantName: g.tenant_name, machineCount: 0, onlineCount: 0, assetCount: 0, vulnerableCount: 0,
+        assetSources: {}, endpointAssetCount: 0,
         avgRiskScore: 0, lastSeen: null, agentVersions: {}, osCounts: {}, seatsByLicense: {},
         supportAccess: { active: false, expiresAt: null }, _riskSum: 0, _riskN: 0,
       });
@@ -100,8 +113,72 @@ export async function getTenantAggregates(tenant?: string | null): Promise<Tenan
      GROUP BY 1, 2, 3, 4
   `);
   const all = foldTenantAggregates(r.rows, await listActiveGrants());
+  await mergeAssetTableCounts(all);
   const k = keyOf(tenant);
   return k ? all.filter(a => keyOf(a.tenantName) === k) : all;
+}
+
+/**
+ * Overlay the TRUE per-tenant asset totals from the central `assets` table so the console's
+ * fleet roll-up is a genuine superset of what each tenant sees in its own portal. The
+ * per-endpoint `fleet_machines.asset_count` roll-up (fold's `assetCount`) counts only endpoint
+ * machines and post trust-store collapse, so it silently undercounts git-repository and
+ * connector/proxy-synced assets — which made the super-admin total smaller than a single
+ * data-rich tenant. Tenant scoping mirrors getTenantPortalData's assets query exactly
+ * (COALESCE(a.tenant_name, m.tenant_name)). Returns ONLY counts — no hostnames / asset rows —
+ * so the aggregate stays within the support-access privacy boundary.
+ *
+ * Mutates each aggregate in place: a tenant WITH rows in `assets` gets its assetCount,
+ * vulnerableCount and assetSources from that table; a tenant with none keeps the endpoint
+ * fallback. Tenants that exist only in `assets` (assets but no enrolled machine yet) are added.
+ */
+export async function mergeAssetTableCounts(aggs: TenantAggregate[]): Promise<void> {
+  const r = await pool.query(`
+    SELECT COALESCE(NULLIF(a.tenant_name, ''), m.tenant_name, '') AS tenant_name,
+           COALESCE(NULLIF(a.source, ''), 'endpoint') AS source,
+           COUNT(*)::int AS assets,
+           (COUNT(*) FILTER (WHERE a.is_vulnerable))::int AS vulnerable
+      FROM assets a
+      LEFT JOIN fleet_machines m ON a.machine_id = m.id
+     GROUP BY 1, 2
+  `);
+  // Fold raw (source, tenant) rows into one entry per normalized tenant key.
+  const byKey = new Map<string, { tenantName: string; assets: number; vulnerable: number; sources: Record<string, number> }>();
+  for (const row of r.rows) {
+    const key = keyOf(row.tenant_name);
+    if (!key) continue; // assets with no resolvable tenant are not attributable to one
+    let e = byKey.get(key);
+    if (!e) { e = { tenantName: String(row.tenant_name), assets: 0, vulnerable: 0, sources: {} }; byKey.set(key, e); }
+    const n = Number(row.assets) || 0;
+    e.assets += n;
+    e.vulnerable += Number(row.vulnerable) || 0;
+    const src = String(row.source || 'endpoint');
+    e.sources[src] = (e.sources[src] || 0) + n;
+  }
+  const seen = new Set<string>();
+  for (const a of aggs) {
+    const e = byKey.get(keyOf(a.tenantName));
+    seen.add(keyOf(a.tenantName));
+    if (e) {
+      a.assetCount = e.assets;
+      a.vulnerableCount = e.vulnerable;
+      a.assetSources = e.sources;
+    } else {
+      // No rows in `assets` yet — fall back to the endpoint roll-up (already in assetCount).
+      a.assetSources = a.endpointAssetCount > 0 ? { endpoint: a.endpointAssetCount } : {};
+    }
+  }
+  // A tenant discovered only through connector / git-repo assets (no enrolled endpoint) still
+  // belongs in the fleet roll-up, so add it.
+  for (const [key, e] of byKey) {
+    if (seen.has(key)) continue;
+    aggs.push({
+      tenantName: e.tenantName, machineCount: 0, onlineCount: 0,
+      assetCount: e.assets, vulnerableCount: e.vulnerable, assetSources: e.sources, endpointAssetCount: 0,
+      avgRiskScore: 0, lastSeen: null, agentVersions: {}, osCounts: {}, seatsByLicense: {},
+      supportAccess: { active: false, expiresAt: null },
+    });
+  }
 }
 
 /** Fleet-wide totals across a set of tenant aggregates. */

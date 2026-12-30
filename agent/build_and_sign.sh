@@ -14,6 +14,11 @@ GO_LDFLAGS="-s -w -X main.LicenseSigningSecret=${LICENSE_SIGNING_SECRET}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
+# FIPS 140-3: exports GOFIPS140 (Go Cryptographic Module v1.26.0, CMVP #5581) for the
+# "go build" below, and stops here if this Go cannot do it.
+# shellcheck source=fips_build_env.sh
+. "$SCRIPT_DIR/fips_build_env.sh"
+
 echo "======================================================================"
 echo " 🛡️ Building QuarkShield Windows Agent with Azure Trusted Signing"
 echo "======================================================================"

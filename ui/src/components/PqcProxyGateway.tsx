@@ -154,16 +154,16 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       {/* Header Banner */}
-      <div className="glass-panel" style={{ padding: '1.5rem 1.75rem', border: '1px solid rgba(0, 242, 254, 0.2)', position: 'relative', overflow: 'hidden' }}>
+      <div className="glass-panel" style={{ padding: '1.5rem 1.75rem', border: '1px solid rgba(2, 132, 199, 0.2)', position: 'relative', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', top: 0, left: 0, bottom: 0, width: '4px', background: 'var(--accent-cyan)' }} />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.35rem' }}>
               <Network size={22} color="var(--accent-cyan)" />
-              <h2 style={{ margin: 0, fontSize: '1.35rem', color: '#ffffff', fontWeight: 700 }}>
+              <h2 style={{ margin: 0, fontSize: '1.35rem', color: '#0f172a', fontWeight: 700 }}>
                 Hybrid Quantum TLS Proxy Gateway
               </h2>
-              <span style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem', borderRadius: '4px', background: 'rgba(0, 242, 254, 0.15)', color: 'var(--accent-cyan)', border: '1px solid rgba(0, 242, 254, 0.3)', fontWeight: 600 }}>
+              <span style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem', borderRadius: '4px', background: 'rgba(2, 132, 199, 0.135)', color: 'var(--accent-cyan)', border: '1px solid rgba(2, 132, 199, 0.3)', fontWeight: 600 }}>
                 ZERO CODE MODIFICATIONS
               </span>
             </div>
@@ -173,7 +173,7 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
           </div>
 
           <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-            <div style={{ display: 'flex', background: 'rgba(0,0,0,0.3)', padding: '0.2rem', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.08)' }}>
+            <div style={{ display: 'flex', background: 'rgba(15, 23, 42, 0.024)', padding: '0.2rem', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
               <button
                 onClick={() => setActiveSubTab('gateways')}
                 style={{
@@ -181,7 +181,7 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
                   borderRadius: '4px',
                   fontSize: '0.8rem',
                   fontWeight: 600,
-                  background: activeSubTab === 'gateways' ? 'rgba(0, 242, 254, 0.15)' : 'transparent',
+                  background: activeSubTab === 'gateways' ? 'rgba(2, 132, 199, 0.135)' : 'transparent',
                   border: 'none',
                   color: activeSubTab === 'gateways' ? 'var(--accent-cyan)' : 'var(--text-secondary)',
                   cursor: 'pointer'
@@ -196,7 +196,7 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
                   borderRadius: '4px',
                   fontSize: '0.8rem',
                   fontWeight: 600,
-                  background: activeSubTab === 'templates' ? 'rgba(0, 242, 254, 0.15)' : 'transparent',
+                  background: activeSubTab === 'templates' ? 'rgba(2, 132, 199, 0.135)' : 'transparent',
                   border: 'none',
                   color: activeSubTab === 'templates' ? 'var(--accent-cyan)' : 'var(--text-secondary)',
                   cursor: 'pointer'
@@ -221,11 +221,11 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
         <>
           {/* Top Metrics Cards */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
-            <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+            <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid #e2e8f0' }}>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.05em' }}>
                 Marked as Deployed
               </div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#ffffff', marginTop: '0.35rem' }}>
+              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#0f172a', marginTop: '0.35rem' }}>
                 {deployedCount} <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 500 }}>/ {proxies.length}</span>
               </div>
               <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
@@ -233,7 +233,7 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
               </div>
             </div>
 
-            <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid rgba(0, 242, 254, 0.25)' }}>
+            <div className="glass-panel" style={{ padding: '1.25rem', border: '1px solid rgba(2, 132, 199, 0.25)' }}>
               <div style={{ fontSize: '0.75rem', color: 'var(--accent-cyan)', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.05em' }}>
                 Upstream Checks Run
               </div>
@@ -250,7 +250,7 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
           {/* Gateways Grid */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '1rem' }}>
             {proxies.map(p => (
-              <div key={p.id} className="glass-panel" style={{ padding: '1.35rem', border: '1px solid rgba(255, 255, 255, 0.08)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+              <div key={p.id} className="glass-panel" style={{ padding: '1.35rem', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
                     <span style={{
@@ -261,46 +261,46 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
                       fontWeight: 700,
                       padding: '0.2rem 0.55rem',
                       borderRadius: '12px',
-                      background: p.status === 'deployed' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(148, 163, 184, 0.15)',
-                      color: p.status === 'deployed' ? '#34d399' : '#94a3b8',
-                      border: `1px solid ${p.status === 'deployed' ? 'rgba(16, 185, 129, 0.3)' : 'rgba(148, 163, 184, 0.3)'}`
+                      background: p.status === 'deployed' ? 'rgba(5, 150, 105, 0.135)' : '#e2e8f0',
+                      color: p.status === 'deployed' ? '#059669' : '#475569',
+                      border: `1px solid ${p.status === 'deployed' ? 'rgba(5, 150, 105, 0.3)' : '#e2e8f0'}`
                     }}>
-                      <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: p.status === 'deployed' ? '#10b981' : '#94a3b8' }} />
+                      <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: p.status === 'deployed' ? '#059669' : '#e2e8f0' }} />
                       {p.status.toUpperCase()}
                     </span>
 
-                    <span style={{ fontSize: '0.72rem', fontFamily: 'monospace', color: 'var(--accent-cyan)', background: 'rgba(0, 242, 254, 0.1)', padding: '0.15rem 0.45rem', borderRadius: '4px' }}>
+                    <span style={{ fontSize: '0.72rem', fontFamily: 'monospace', color: 'var(--accent-cyan)', background: 'rgba(2, 132, 199, 0.09)', padding: '0.15rem 0.45rem', borderRadius: '4px' }}>
                       {p.tls_curve}
                     </span>
                   </div>
 
-                  <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#ffffff', marginBottom: '0.35rem' }}>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.35rem' }}>
                     {p.name}
                   </div>
 
                   {/* Visual Traffic Diagram */}
-                  <div style={{ background: 'rgba(0,0,0,0.3)', padding: '0.75rem', borderRadius: '6px', margin: '0.85rem 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.75rem' }}>
+                  <div style={{ background: 'rgba(15, 23, 42, 0.024)', padding: '0.75rem', borderRadius: '6px', margin: '0.85rem 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.75rem' }}>
                     <div style={{ textAlign: 'center' }}>
                       <div style={{ color: 'var(--accent-cyan)', fontWeight: 700 }}>:{p.listen_port}</div>
                       <div style={{ color: 'var(--text-muted)', fontSize: '0.65rem' }}>PQC HTTPS</div>
                     </div>
                     <ArrowRight size={14} color="var(--accent-cyan)" />
-                    <div style={{ background: 'rgba(0, 242, 254, 0.15)', padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid rgba(0, 242, 254, 0.3)', color: '#ffffff', fontWeight: 600, fontSize: '0.7rem' }}>
+                    <div style={{ background: 'rgba(2, 132, 199, 0.135)', padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid rgba(2, 132, 199, 0.3)', color: '#0f172a', fontWeight: 600, fontSize: '0.7rem' }}>
                       Your Proxy
                     </div>
                     <ArrowRight size={14} color="var(--text-muted)" />
                     <div style={{ textAlign: 'center', maxWidth: '110px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      <div style={{ color: '#ffffff', fontWeight: 600 }}>{p.upstream_url.replace(/^https?:\/\//, '')}</div>
+                      <div style={{ color: '#0f172a', fontWeight: 600 }}>{p.upstream_url.replace(/^https?:\/\//, '')}</div>
                       <div style={{ color: 'var(--text-muted)', fontSize: '0.65rem' }}>Legacy Backend</div>
                     </div>
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                    <div>Upstream checks: <strong style={{ color: '#ffffff' }}>{p.handshake_count}</strong></div>
+                    <div>Upstream checks: <strong style={{ color: '#0f172a' }}>{p.handshake_count}</strong></div>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1.25rem', borderTop: '1px solid rgba(255, 255, 255, 0.05)', paddingTop: '0.85rem' }}>
+                <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1.25rem', borderTop: '1px solid #e2e8f0', paddingTop: '0.85rem' }}>
                   <button
                     onClick={() => handleTestHandshake(p.id)}
                     className="btn btn-secondary"
@@ -312,7 +312,7 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
                   <button
                     onClick={() => handleToggle(p.id, p.status)}
                     className="btn btn-secondary"
-                    style={{ fontSize: '0.78rem', padding: '0.45rem 0.65rem', color: p.status === 'deployed' ? '#f59e0b' : '#10b981' }}
+                    style={{ fontSize: '0.78rem', padding: '0.45rem 0.65rem', color: p.status === 'deployed' ? '#b45309' : '#059669' }}
                     title={p.status === 'deployed' ? 'Mark as planned' : 'Mark as deployed'}
                   >
                     {p.status === 'deployed' ? <RefreshCw size={13} /> : <Check size={13} />}
@@ -321,7 +321,7 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
                   <button
                     onClick={() => handleDelete(p.id)}
                     className="btn btn-secondary"
-                    style={{ fontSize: '0.78rem', padding: '0.45rem 0.65rem', color: '#ef4444' }}
+                    style={{ fontSize: '0.78rem', padding: '0.45rem 0.65rem', color: '#dc2626' }}
                     title="Delete Gateway"
                   >
                     <Trash2 size={13} />
@@ -335,16 +335,16 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
           {diagnosticResult && (
             <div style={{
               position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-              background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(5px)',
+              background: 'rgba(15, 23, 42, 0.06)', backdropFilter: 'blur(5px)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000
             }}>
               <div className="glass-panel" style={{ width: '500px', padding: '2rem', border: '1px solid var(--accent-cyan)' }}>
-                <h3 style={{ margin: '0 0 1rem 0', color: '#ffffff', fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <h3 style={{ margin: '0 0 1rem 0', color: '#0f172a', fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <Zap size={18} color="var(--accent-cyan)" /> Upstream Check Result
                 </h3>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.85rem' }}>
-                  <p style={{ margin: 0, color: '#ffffff', lineHeight: 1.5 }}>{diagnosticResult.message}</p>
+                  <p style={{ margin: 0, color: '#0f172a', lineHeight: 1.5 }}>{diagnosticResult.message}</p>
 
                   {diagnosticResult.reachable && (
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
@@ -355,9 +355,9 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
                           ['Cipher', diagnosticResult.cipherSuite],
                           ['Response time', `${diagnosticResult.latencyMs} ms`],
                         ] as const).map(([label, value]) => (
-                          <tr key={label} style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                          <tr key={label} style={{ borderBottom: '1px solid #e2e8f0' }}>
                             <td style={{ padding: '6px 0', color: 'var(--text-muted)' }}>{label}</td>
-                            <td style={{ padding: '6px 0', color: '#ffffff', fontWeight: 600, textAlign: 'right' }}>{value || 'Not reported'}</td>
+                            <td style={{ padding: '6px 0', color: '#0f172a', fontWeight: 600, textAlign: 'right' }}>{value || 'Not reported'}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -381,10 +381,10 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
       )}
 
       {activeSubTab === 'templates' && (
-        <div className="glass-panel" style={{ padding: '1.75rem', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+        <div className="glass-panel" style={{ padding: '1.75rem', border: '1px solid #e2e8f0' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#ffffff', fontWeight: 600 }}>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a', fontWeight: 600 }}>
                 Transparent Sidecar &amp; Ingress Configurations
               </h3>
               <p style={{ margin: '0.2rem 0 0 0', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
@@ -402,9 +402,9 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
                     borderRadius: '6px',
                     fontSize: '0.8rem',
                     fontWeight: 600,
-                    background: selectedTemplateFormat === fmt ? 'rgba(0, 242, 254, 0.15)' : 'rgba(255, 255, 255, 0.03)',
-                    border: `1px solid ${selectedTemplateFormat === fmt ? 'var(--accent-cyan)' : 'rgba(255, 255, 255, 0.1)'}`,
-                    color: selectedTemplateFormat === fmt ? '#ffffff' : 'var(--text-secondary)',
+                    background: selectedTemplateFormat === fmt ? 'rgba(2, 132, 199, 0.135)' : 'rgba(15, 23, 42, 0.018)',
+                    border: `1px solid ${selectedTemplateFormat === fmt ? 'var(--accent-cyan)' : '#e2e8f0'}`,
+                    color: selectedTemplateFormat === fmt ? '#0f172a' : 'var(--text-secondary)',
                     cursor: 'pointer',
                     textTransform: 'uppercase'
                   }}
@@ -418,20 +418,20 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
                 className="btn btn-secondary"
                 style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem', padding: '0.45rem 0.85rem' }}
               >
-                {copied ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
+                {copied ? <Check size={14} color="#059669" /> : <Copy size={14} />}
                 {copied ? 'Copied' : 'Copy'}
               </button>
             </div>
           </div>
 
           <pre style={{
-            background: '#030712',
+            background: '#ffffff',
             padding: '1.25rem',
             borderRadius: '8px',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
+            border: '1px solid #e2e8f0',
             fontSize: '0.82rem',
             fontFamily: 'monospace',
-            color: '#38bdf8',
+            color: '#0284c7',
             overflowX: 'auto',
             lineHeight: 1.5,
             maxHeight: '480px'
@@ -445,11 +445,11 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
       {showAddModal && (
         <div style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(5px)',
+          background: 'rgba(15, 23, 42, 0.06)', backdropFilter: 'blur(5px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000
         }}>
-          <div className="glass-panel" style={{ width: '500px', padding: '2rem', border: '1px solid rgba(0, 242, 254, 0.4)' }}>
-            <h3 style={{ margin: '0 0 0.5rem 0', color: '#ffffff', fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div className="glass-panel" style={{ width: '500px', padding: '2rem', border: '1px solid rgba(2, 132, 199, 0.4)' }}>
+            <h3 style={{ margin: '0 0 0.5rem 0', color: '#0f172a', fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <Plus size={18} color="var(--accent-cyan)" /> Add PQC Proxy Gateway
             </h3>
             <p style={{ margin: '0 0 1.5rem 0', color: 'var(--text-secondary)', fontSize: '0.84rem' }}>
@@ -467,7 +467,7 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
                   placeholder="e.g., Core Banking Hybrid Ingress"
                   value={name}
                   onChange={e => setName(e.target.value)}
-                  style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff' }}
+                  style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a' }}
                 />
               </div>
 
@@ -481,7 +481,7 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
                     required
                     value={listenPort}
                     onChange={e => setListenPort(Number(e.target.value))}
-                    style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff' }}
+                    style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a' }}
                   />
                 </div>
 
@@ -495,7 +495,7 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
                     placeholder="http://127.0.0.1:8080"
                     value={upstreamUrl}
                     onChange={e => setUpstreamUrl(e.target.value)}
-                    style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff' }}
+                    style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a' }}
                   />
                 </div>
               </div>
@@ -507,7 +507,7 @@ export const PqcProxyGateway: React.FC<{ onAssetsChanged?: () => void }> = ({ on
                 <select
                   value={tlsCurve}
                   onChange={e => setTlsCurve(e.target.value)}
-                  style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff' }}
+                  style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem', borderRadius: '6px', background: 'rgba(15, 23, 42, 0.024)', border: '1px solid #e2e8f0', color: '#0f172a' }}
                 >
                   <option value="X25519MLKEM768">X25519MLKEM768 (NIST FIPS 203 Hybrid - Recommended)</option>
                   <option value="SecP256r1MLKEM768">SecP256r1MLKEM768 (NIST P-256 + ML-KEM)</option>
