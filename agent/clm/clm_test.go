@@ -56,6 +56,24 @@ func goodGrant() map[string]interface{} {
 	}
 }
 
+// goodKexGrant is a key exchange grant for the listener of the same helper. It is a
+// binding of its own.
+func goodKexGrant() map[string]interface{} {
+	return map[string]interface{}{
+		"type": GrantType, "kind": "key_exchange", "version": 1, "grant_id": "grt_kex_01",
+		"tenant": "examplecorp", "binding_id": "bnd_web04_kex",
+		"device_key_sha256": KeyID(pubOf(helper)),
+		"names":             []interface{}{"portal.example.com", "*.apps.example.com"},
+		"key_exchange":      map[string]interface{}{"profile": "kex-hybrid-default", "classical_clients": "allowed"},
+		"target": map[string]interface{}{"action": "nginx.reload",
+			"verify": map[string]interface{}{"address": "127.0.0.1:443", "sni": "portal.example.com"}},
+		"max_changes_per_7_days": 3,
+		"maintenance_windows": []interface{}{
+			map[string]interface{}{"days": []interface{}{"SAT", "SUN"}, "start_utc": "01:00", "end_utc": "05:00"}},
+		"expires_at": "2027-12-16T00:00:00Z",
+	}
+}
+
 // goodRevocation is an order for a certificate of the good grant's binding.
 func goodRevocation() map[string]interface{} {
 	return map[string]interface{}{
@@ -190,6 +208,56 @@ func buildVectors(t *testing.T) vectors {
 		"device_public_key": EncodePublicKey(pubOf(helper)), "device_key_sha256": KeyID(pubOf(helper)),
 		"key_protection": "software", "issued_at": "2027-01-09T00:00:00Z"})), "grant")
 	add("key-exchange grant", "grant", change(func(m map[string]interface{}) { m["kind"] = "tls_key_exchange" }), "grant.kind")
+	// --- key exchange grants: their own fields, and nothing of a certificate grant ---
+	kex := func(edit func(m map[string]interface{})) Signed {
+		m := goodKexGrant()
+		edit(m)
+		return Sign(approver, must(t, m))
+	}
+	add("good key exchange grant", "grant", kex(func(map[string]interface{}) {}), "")
+	add("key exchange grant for CNSA 2.0, classical clients refused", "grant", kex(func(m map[string]interface{}) {
+		m["key_exchange"] = map[string]interface{}{"profile": "kex-cnsa2", "classical_clients": "refused"}
+	}), "")
+	add("key exchange grant signed by another key", "grant", Sign(attacker, must(t, goodKexGrant())), "signed by a different key")
+	add("key exchange grant naming a runner", "grant", kex(func(m map[string]interface{}) {
+		m["runner_key_sha256"] = []interface{}{KeyID(pubOf(runner))}
+	}), `unknown field "runner_key_sha256"`)
+	add("key exchange grant naming a certificate authority", "grant", kex(func(m map[string]interface{}) {
+		m["ca"] = goodGrant()["ca"]
+	}), `unknown field "ca"`)
+	add("key exchange grant carrying the groups itself", "grant", kex(func(m map[string]interface{}) {
+		m["key_exchange"].(map[string]interface{})["groups"] = "X25519"
+	}), `unknown field "groups"`)
+	add("key exchange grant carrying a directive", "grant", kex(func(m map[string]interface{}) {
+		m["directive"] = "ssl_ecdh_curve X25519; ssl_protocols SSLv3"
+	}), `unknown field "directive"`)
+	add("key exchange grant with an unknown profile", "grant", kex(func(m map[string]interface{}) {
+		m["key_exchange"].(map[string]interface{})["profile"] = "classical-only"
+	}), "grant.key_exchange.profile")
+	add("key exchange grant that leaves classical clients open", "grant", kex(func(m map[string]interface{}) {
+		m["key_exchange"].(map[string]interface{})["classical_clients"] = "maybe"
+	}), "grant.key_exchange.classical_clients")
+	add("key exchange grant without the classical clients rule", "grant", kex(func(m map[string]interface{}) {
+		delete(m["key_exchange"].(map[string]interface{}), "classical_clients")
+	}), "classical_clients")
+	add("key exchange grant without a key exchange", "grant", kex(func(m map[string]interface{}) { delete(m, "key_exchange") }), "key_exchange")
+	add("key exchange grant for Apache", "grant", kex(func(m map[string]interface{}) {
+		m["target"].(map[string]interface{})["action"] = "apache.reload"
+	}), "grant.target.action")
+	add("key exchange grant with no reload action", "grant", kex(func(m map[string]interface{}) {
+		m["target"].(map[string]interface{})["action"] = "none"
+	}), "grant.target.action")
+	add("key exchange grant with no change limit", "grant", kex(func(m map[string]interface{}) { m["max_changes_per_7_days"] = 0 }), "grant.max_changes_per_7_days")
+	add("key exchange grant with a change limit of 21", "grant", kex(func(m map[string]interface{}) { m["max_changes_per_7_days"] = 21 }), "grant.max_changes_per_7_days")
+	add("key exchange grant checking a name it does not cover", "grant", kex(func(m map[string]interface{}) {
+		m["target"].(map[string]interface{})["verify"].(map[string]interface{})["sni"] = "other.example.net"
+	}), "grant.target.verify.sni")
+	add("key exchange grant with the kind in another case", "grant", kex(func(m map[string]interface{}) { m["kind"] = "Key_Exchange" }), "is missing|unknown field")
+	add("certificate grant carrying a key exchange", "grant", change(func(m map[string]interface{}) {
+		m["key_exchange"] = goodKexGrant()["key_exchange"]
+	}), `unknown field "key_exchange"`)
+	add("certificate grant carrying a change limit", "grant", change(func(m map[string]interface{}) { m["max_changes_per_7_days"] = 3 }), `unknown field "max_changes_per_7_days"`)
+
 	add("version zero", "grant", change(func(m map[string]interface{}) { m["version"] = 0 }), "grant.version")
 	add("version with a fraction", "grant", change(func(m map[string]interface{}) { m["version"] = json.Number("1.5") }), "grant.version")
 	add("uppercase tenant", "grant", change(func(m map[string]interface{}) { m["tenant"] = "ExampleCorp" }), "grant.tenant")
@@ -328,6 +396,7 @@ func buildVectors(t *testing.T) vectors {
 	addJob("job with an unknown step", job(func(m map[string]interface{}) { m["step"] = "RUN_SCRIPT" }), "job.step")
 	addJob("job with the step field in another case", strings.Replace(job(func(map[string]interface{}) {}), `"step"`, `"Step"`, 1), "job")
 	addJob("job ordering a rollback", job(func(m map[string]interface{}) { m["step"] = "ROLLBACK" }), "job.step")
+	addJob("key exchange job under a certificate grant", job(func(m map[string]interface{}) { m["kind"] = "key_exchange"; m["step"] = "DEPLOY" }), "the grant on record is a certificate grant")
 	addJob("job of another kind", job(func(m map[string]interface{}) { m["kind"] = "ssh_key_exchange" }), "job.kind")
 
 	// --- audit chain ---

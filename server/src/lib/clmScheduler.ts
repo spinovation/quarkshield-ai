@@ -47,6 +47,7 @@ export const bindingSchedules = async (tenant: string, now = new Date(), license
     let problem: string | null = null;
     let fraction = 0, maxOrders = 0, useAri = false;
     let windows: Window[] | null = null;
+    let kind = 'certificate';
     if (row.version === null) problem = 'the binding has no grant yet';
     else if (row.revoked_at) problem = 'the grant was revoked';
     else if (new Date(row.expires_at).getTime() <= now.getTime()) problem = 'the grant has expired';
@@ -54,7 +55,7 @@ export const bindingSchedules = async (tenant: string, now = new Date(), license
     else {
       try {
         const g = parseGrant(Buffer.from(row.body, 'latin1'));
-        useAri = g.renewal.useAri; fraction = g.renewal.fallbackFraction; maxOrders = g.renewal.maxOrdersPerSevenDays; windows = g.windows;
+        useAri = g.renewal.useAri; fraction = g.renewal.fallbackFraction; maxOrders = g.renewal.maxOrdersPerSevenDays; windows = g.windows; kind = g.kind;
       } catch (e) {
         if (!(e instanceof ClmError)) throw e;
         problem = 'the stored grant cannot be read';
@@ -70,7 +71,7 @@ export const bindingSchedules = async (tenant: string, now = new Date(), license
       : null;
     const facts: ScheduleFacts = {
       ari: renewalInfo ? { windowStart: renewalInfo.windowStart, windowEnd: renewalInfo.windowEnd, checkedAt: renewalInfo.checkedAt, seed: row.id } : null,
-      licensed: isLicensed, paused: row.paused, managedBy: row.managed_by, deviceActive: row.device_status === 'active',
+      kind, licensed: isLicensed, paused: row.paused, managedBy: row.managed_by, deviceActive: row.device_status === 'active',
       grantProblem: problem, fraction, maxOrdersPerSevenDays: maxOrders, runnerActive: row.runner_active, installed,
       activeJobId: row.active_job, recentJobs: row.recent,
       ended: (row.ended as { state: string; closed_at: string | null }[]).map(e => ({ state: e.state, closedAt: e.closed_at ? new Date(e.closed_at) : null })),

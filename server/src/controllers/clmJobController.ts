@@ -21,7 +21,7 @@ const BINDING_ID_RE = /^bnd_[a-z0-9_]{1,40}_[0-9a-f]{6}$/;
 const JOB_ID_RE = /^job_[0-9a-f]{20}$/;
 
 const jobView = (r: any) => ({
-  id: r.id, bindingId: r.binding_id, grantId: r.grant_id, grantVersion: r.grant_version, trigger: r.trigger,
+  id: r.id, bindingId: r.binding_id, grantId: r.grant_id, grantVersion: r.grant_version, trigger: r.trigger, kind: r.kind || 'certificate',
   state: r.state, inProgress: r.active, attempts: r.attempts,
   leasedBy: r.lease_expires_at && new Date(r.lease_expires_at).getTime() > Date.now() ? r.lease_device_id : null,
   leaseExpiresAt: r.lease_expires_at, retryAt: r.state === 'RETRY_WAIT' ? r.not_before : null,
@@ -99,7 +99,7 @@ export const cancelClmJob = async (req: Request, res: Response) => {
     const upd = await client.query(
       `UPDATE clm_jobs SET state = 'CANCELLED', resume_state = NULL, active = false, lease_device_id = NULL, lease_expires_at = NULL, not_before = NULL,
               updated_at = $2::timestamptz, closed_at = $2::timestamptz WHERE id = $1 RETURNING *`, [id, now]);
-    await appendClmEvent(client, tenant, { eventType: 'JOB_CANCELLED', actor: actorOf(req), jobId: id, details: { binding_id: j.binding_id, from_state: j.state } }, now);
+    await appendClmEvent(client, tenant, { eventType: 'JOB_CANCELLED', actor: actorOf(req), jobId: id, details: { binding_id: j.binding_id, from_state: j.state, ...(j.kind === 'key_exchange' ? { kind: j.kind } : {}) } }, now);
     await client.query('COMMIT');
     res.json({ tenant, job: jobView(upd.rows[0]) });
   } catch (err) {

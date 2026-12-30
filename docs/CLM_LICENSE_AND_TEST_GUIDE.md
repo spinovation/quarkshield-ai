@@ -120,7 +120,7 @@ The tab has three pages:
 | Page | What it shows |
 |---|---|
 | **Overview** | Counts (certificates under automation, ending within 7, 30 and 90 days, renewals due or running, devices), a **Needs attention** list, the next 90 days of renewals against maintenance windows, renewals in progress by step, the key types of the certificates the scanner found in use, and the devices with their last contact. Until an approver key, a helper, a runner, a certificate and a grant all exist, it opens with a **Getting started** list. |
-| **Automation** | The license, its limits and its use, and five sections: Managed certificates, Renewals, Revocations, Devices and Approver keys. |
+| **Automation** | The license, its limits and its use, and five sections: Managed certificates (certificates and listeners with a key exchange grant), Renewals, Revocations, Devices and Approver keys. |
 | **Activity** | The latest 100 events, newest first. The complete log with its hashes is still the audit export on the Automation page. |
 
 **Needs attention** lists a renewal that failed, was rolled back, is waiting to retry or needs someone; a certificate that has expired or ends within 7 days; a certificate with no grant, or a grant that has run out or runs out within 30 days; automatic renewal on hold; a maintenance window that opens after the certificate ends; a device with no contact for a day; no runner enrolled; and certificates the scanner found that end within 30 days and are not under automation.
@@ -708,6 +708,13 @@ Programs are looked for only in the system directories (`/usr/sbin`, `/usr/bin`,
 }
 ```
 
+A key exchange change (Step 15) uses two more commands of the `nginx.reload` action: `version` (built in: `nginx -V`), which says which OpenSSL the web server uses, and `dump` (built in: `nginx -T`), which prints the whole configuration. If you name your own commands for `nginx.reload`, add both:
+
+```json
+"version": ["/opt/nginx/sbin/nginx", "-V"],
+"dump":    ["/opt/nginx/sbin/nginx", "-T"]
+```
+
 Each command is a program given by its full path and its arguments. No shell is used. Whoever can write this file chooses what the helper runs, so the helper refuses the file if other users can change it. Set its mode to `0600`.
 
 ### Step 12e. Helper: install, verify and clean up
@@ -912,6 +919,115 @@ Limits:
 - The runner must still hold the ACME account that ordered the certificate. Revoking with the certificate's own private key is not built.
 - One approver signs. A second approver for revocation is not built.
 
+### Step 15. Turn on hybrid key exchange for a listener
+
+A certificate proves who the server is. The key exchange decides whether traffic recorded today can be read later by a quantum computer. A hybrid key exchange (a classical group together with ML-KEM) protects that traffic. It is a setting of the web server, not of the certificate, so it has its own binding, its own grant and its own jobs. The certificate in use is not touched.
+
+| Who | Does what |
+|---|---|
+| Approver | Signs a key exchange grant for one listener: which profile, and whether older clients may still connect. |
+| Tenant administrator | Creates a binding for the listener, uploads the grant, and starts the change with **Apply now**. |
+| Helper | Writes one line into a file of its own, tests and reloads the web server, makes two test handshakes, and puts the old setting back if a check fails. |
+| Runner | Nothing. No certificate authority is involved, and the grant names no runner. |
+
+What a key exchange grant can ask for:
+
+| Profile | Classical clients | The helper writes |
+|---|---|---|
+| `kex-hybrid-default` | `allowed` | `ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;` |
+| `kex-hybrid-default` | `refused` | `ssl_ecdh_curve X25519MLKEM768;` |
+| `kex-cnsa2` | `allowed` | `ssl_ecdh_curve SecP384r1MLKEM1024:secp384r1;` |
+| `kex-cnsa2` | `refused` | `ssl_ecdh_curve SecP384r1MLKEM1024;` |
+
+A grant names a profile. It cannot carry groups, a directive or a path of its own: such a grant is refused by the approver tool, by the server and by the helper.
+
+With `refused`, a client that does not support the hybrid group cannot connect at all. Use `allowed` unless you know every client.
+
+Requirements on the web server: Nginx, built against OpenSSL 3.5 or later. The helper checks this and changes nothing on an older one. CLM does not upgrade system libraries. Apache, HAProxy, Envoy and SSH are not built.
+
+**1. Tenant administrator: create a binding for the listener.** Managed certificates, **Add a certificate**, on the helper of that web server. Give it a name that says what it is, for example "portal listener key exchange". A binding is for a certificate or for a key exchange, never both: a listener that also has its certificate under automation has two bindings. A key exchange binding counts against the license like any other.
+
+**2. Approver: write and sign the grant.**
+
+```bash
+quarkshield-approver example-grant --kind key-exchange > kex-grant.json
+```
+
+Fill in `tenant`, `binding_id` and `device_key_sha256` from **Copy details for the approver**, every host name served on the listener in `names`, the listener's address and one of its names under `target.verify`, the profile, and `classical_clients`. Then:
+
+```bash
+quarkshield-approver sign-grant --key approver.key --in kex-grant.json --out kex-grant.signed.json
+```
+
+The tool shows what is being authorized, including the exact groups and what happens to older clients, and asks before it signs.
+
+**3. Tenant administrator: upload the grant** (Managed certificates, **Upload a signed grant**). The binding then shows **Hybrid key exchange** and **Not applied yet**. No runner has to be enrolled.
+
+**4. Helper: fetch the grant and prepare the file.**
+
+```bash
+sudo quarkshield-clm sync-grants --dir /etc/quarkshield-clm
+sudo quarkshield-clm kex-setup --dir /etc/quarkshield-clm --binding <binding id>
+```
+
+`kex-setup` creates `/etc/quarkshield-clm/kex/<binding id>/nginx.conf`, which sets nothing yet, and prints one line:
+
+```text
+include /etc/quarkshield-clm/kex/<binding id>/nginx.conf;
+```
+
+Add that line once, inside the `server` block of the listener. Remove any `ssl_ecdh_curve` line, and any `ssl_conf_command Groups` or `Curves` line, from your own configuration. Then run `nginx -t` and reload Nginx yourself. This is the only time you edit your configuration: the helper never does.
+
+To see what the listener does today, without changing anything:
+
+```bash
+sudo quarkshield-clm kex-status --dir /etc/quarkshield-clm --binding <binding id>
+```
+
+**5. Tenant administrator: start the change.** Open the binding, **Apply now**, then confirm. A key exchange change never starts by itself. It waits for a maintenance window of the grant, like the install step of a renewal.
+
+**6. Helper: apply, check, clean up.** With `quarkshield-clm run` running, or three runs of `run --once`:
+
+| Run | Expected line | Job state |
+|---|---|---|
+| 1 | `done     job job_… (DEPLOY): key exchange groups written and the web server reloaded, hybrid group …` | `DEPLOYED` |
+| 2 | `done     job job_… (VERIFY): the listener negotiates the hybrid group, and classical clients are treated as the grant says, hybrid group …` | `VERIFIED` |
+| 3 | `done     job job_… (CLEANUP): record of the previous setting removed, job closed, hybrid group …` | `CLOSED` |
+
+The check is two real TLS handshakes with the listener named in the grant. One offers only the hybrid group and must end with that group. The other offers only classical groups: it must connect when the grant allows classical clients, and must be turned away when the grant refuses them.
+
+Check it yourself from another machine with OpenSSL 3.5 or later:
+
+```bash
+openssl s_client -connect portal.example.com:443 -groups X25519MLKEM768 </dev/null 2>/dev/null | grep "Negotiated TLS1.3 group"
+```
+
+What the helper does when something is wrong:
+
+| What is wrong | What the helper does | Job state, reason |
+|---|---|---|
+| `kex-setup` was never run | Changes nothing | `ROLLED_BACK`, `kex_file_missing` |
+| The file is not included in the configuration | Changes nothing | `ROLLED_BACK`, `kex_file_not_included` |
+| The groups are also set somewhere else in the configuration | Changes nothing, and names the file and line | `ROLLED_BACK`, `kex_set_elsewhere` |
+| The web server's OpenSSL is older than 3.5 | Changes nothing | `ROLLED_BACK`, `openssl_too_old` |
+| The configuration test fails with the new line | Writes the old content back. The server was never reloaded. | `ROLLED_BACK`, `config_test_failed` |
+| The reload fails | Writes the old content back and reloads | `ROLLED_BACK`, `reload_failed`, or `NEEDS_ATTENTION` if that reload fails too |
+| The listener does not negotiate the hybrid group, or treats classical clients differently from the grant | Writes the old content back and reloads | `ROLLED_BACK`, `kex_not_as_granted` |
+
+In this table `ROLLED_BACK` means the listener is as it was before the job. The console shows the reason on the change and under **Needs attention**.
+
+To change the profile, or to stop turning older clients away, the approver signs a grant with the next version number for the same binding, and an administrator chooses **Apply now** again. To go back to your own setting, pause the binding, remove the include line and reload Nginx.
+
+The audit log gets `JOB_SCHEDULED`, `KEX_APPLIED`, `KEX_VERIFIED` and `JOB_CLOSED` (or `JOB_ROLLED_BACK`, `JOB_NEEDS_ATTENTION`), with the profile and the group.
+
+Limits:
+
+- Nginx only, and only the groups of the two profiles above.
+- The check is made from the helper's own host, to the address in the grant. It does not show what a client sees through a load balancer or a CDN in front of the web server.
+- With several `server` blocks on one address and port, Nginx may take this setting only from the default server of that address. This was not tried on a real Nginx. If the include is in a block that has no effect, the check fails and the change is rolled back; put the include in the default server and start the change again.
+- The helper refuses when `ssl_ecdh_curve` (or `ssl_conf_command Groups` or `Curves`) appears anywhere else in the configuration, even in the block of another listener. One web server therefore has one key exchange setting under CLM.
+- The scanner's own TLS probe (Fleet, network probe) reports the group a listener negotiates. It is separate from this check and is not updated by it.
+
 ---
 
 ## 5. License checks to run
@@ -967,6 +1083,10 @@ The Certificates tab was checked in a browser on a local server with a throwaway
 
 Revocation was tested in four parts. The runner's side ran against the pretend certificate authority, which accepts a revocation only from the account that ordered the certificate: a first request, a second one answered "already revoked", an unknown reason, a certificate that is not the one ordered, and a private authority, which is refused. The helper's side ran with real files on the test machine: with the previous certificate on the revoked list, a failed check after the switch and a failed configuration test both ended in "needs attention" and the revoked certificate was not put back. The server's side ran against a throwaway PostgreSQL database with a real signature: the eight refusals at upload, one lease among eight runners asking at once, a retry, the report, a withdrawal, an order that expired, and the audit events. The signed order's rules are checked with the same 13 cases on the server and in the tools. Then Step 14 was run on a local server with the real `quarkshield-approver` and `quarkshield-clm` tools and the pretend certificate authority: two renewals, an order for the replaced certificate signed, uploaded and carried out, a second order answered "already revoked", the helper's revoked list, an order for the certificate in service refused without `--even-if-in-use` and accepted and withdrawn with it, an order changed after signing, another tenant, a user who is not an administrator, a runner set up for another address, and the audit log checked with `verify-audit`. The console's Revocations section was clicked through in a browser on the same server: the list, a file that is not a signed order, a refused order, an accepted order, Withdraw, and the Activity page. It was **not** tested against Let's Encrypt or any other real certificate authority, with a helper that rolls back on a real web server while its previous certificate is on the revoked list (that part ran in the automated tests only), or with the read-only view and a stopped license in the browser.
 
+Hybrid key exchange was tested in three parts. The helper's steps ran in automated tests against a real TLS listener (Go's own TLS library, which does X25519MLKEM768 and SecP384r1MLKEM1024) that takes its groups from the helper's file: all four profile and client combinations, every refusal before a change, a failing configuration test, a failing reload, a listener that does not take the setting, and a retry of the same job. The server's side ran against a throwaway database: a job that starts at the host step, waits for a window, is never handed to a runner, takes a group and never a certificate, and is recorded under its own event names. Then the whole path ran on a local server with the real tools and a real OpenSSL 3.6.4 TLS server (`openssl s_server`) standing in for the web server, with its groups read from the helper's file at each reload: 57 checks, among them the approver tool refusing a grant that carries its own groups, a change to each profile confirmed with OpenSSL's own client (`Negotiated TLS1.3 group: X25519MLKEM768`, then `SecP384r1MLKEM1024`), older clients turned away under a `refused` grant, a roll back when the server ignored the new setting, the refusals for a missing include and for groups set elsewhere, and a certificate grant refused for a key exchange binding. The console pages were clicked through in a browser on the same local server: the binding card, **Apply now**, **Cancel**, the list of changes and the Activity page.
+
+**Hybrid key exchange was not run against Nginx itself.** No Nginx is installed on the test machine. The reading of `nginx -V` and `nginx -T` output was tested with sample text only, and the built-in `nginx` commands were not run. Before a customer uses it, run Step 15 once on a real Nginx built against OpenSSL 3.5 or later.
+
 Not tested:
 
 - The switch and the details dialog were clicked through on a local server only, not on production.
@@ -980,6 +1100,8 @@ Not tested:
 | Not built | Effect on testing |
 |---|---|
 | Windows and IIS | The helper installs only on Nginx and Apache, on Linux. |
+| Hybrid key exchange on Apache, HAProxy, Envoy or SSH, and on a load balancer or CDN | Step 15 works on Nginx only. For anything else the scanner reports the group in use, and a person changes it. |
+| Starting a key exchange change by itself, or checking afterwards that the setting is still in place | A change starts only with **Apply now**. If someone later removes the include line, nothing notices until the next change or `kex-status`. |
 | Confirming a revocation from the authority's revocation list (CRL) or OCSP answer | `REQUESTED` means the authority accepted the request. Whether it then published the revocation is not checked. |
 | A roll back check for certificates revoked outside QuarkShield | The helper knows only the revocations your approver ordered through QuarkShield. A certificate revoked directly at the authority can still be put back by a roll back. |
 | Revocation at a private authority, revocation with the certificate's own key, a second approver for revocation | The runner refuses an order for Vault, AWS Private CA or AD CS. Revoke there with the authority's own tools. |

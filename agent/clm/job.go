@@ -78,7 +78,7 @@ func ParseJob(data []byte) (*Job, error) {
 	if j.GrantVersion, err = f.integer("grant_version", 1, 999999999); err != nil {
 		return nil, err
 	}
-	if j.Kind, err = f.oneOf("kind", "certificate"); err != nil {
+	if j.Kind, err = f.oneOf("kind", KindCertificate, KindKeyExchange); err != nil {
 		return nil, err
 	}
 	if j.Step, err = f.oneOf("step", JobSteps...); err != nil {
@@ -105,6 +105,14 @@ func CheckJob(j *Job, g *Grant, now time.Time) error {
 	}
 	if j.GrantID != g.GrantID {
 		return errors.New("the job names a different grant")
+	}
+	// A job cannot make a grant mean something else: a certificate job under a key
+	// exchange grant, or the other way round, is refused.
+	if j.Kind != g.Kind {
+		return fmt.Errorf("the job is a %s job, but the grant on record is a %s grant", j.Kind, g.Kind)
+	}
+	if g.Kind == KindKeyExchange && (j.Step == "GENERATE_KEY_AND_CSR" || j.Step == "ORDER") {
+		return fmt.Errorf("a key exchange job has no step %s", j.Step)
 	}
 	if j.GrantVersion != g.Version {
 		return fmt.Errorf("the job names grant version %d, but version %d is on record", j.GrantVersion, g.Version)

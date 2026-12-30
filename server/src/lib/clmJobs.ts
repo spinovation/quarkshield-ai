@@ -141,8 +141,14 @@ const MAX_CHAIN = 64 * 1024;
 const MAX_CHAIN_CERTS = 8;
 const HEX64_RE = /^[0-9a-f]{64}$/;
 
+/** What a key exchange job is called in the record, where a certificate job has another name. */
+const KEX_EVENTS: Record<string, string> = { CERT_DEPLOYED: 'KEX_APPLIED', CERT_VERIFIED: 'KEX_VERIFIED' };
+export const eventForKind = (kind: string, event: string): string => (kind === 'key_exchange' && KEX_EVENTS[event]) || event;
+
+const GROUP_RE = /^[A-Za-z0-9-]{1,40}$/;
+
 export interface ResultInput {
-  step: JobStep; outcome: Outcome;
+  step: JobStep; outcome: Outcome; keyExchangeGroup?: string;
   csrPem?: string; certificatePem?: string; fingerprintSha256?: string;
   errorCode?: string; message?: string; retryAfterSeconds?: number;
 }
@@ -155,7 +161,7 @@ const cleanText = (v: unknown, max: number): string => String(v ?? '').replace(/
 export const parseResult = (body: unknown): ResultInput => {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) return refuse('the result must be an object');
   const b = body as Record<string, unknown>;
-  const allowed = ['step', 'outcome', 'csr_pem', 'certificate_pem', 'fingerprint_sha256', 'error_code', 'message', 'retry_after_seconds'];
+  const allowed = ['step', 'outcome', 'csr_pem', 'certificate_pem', 'fingerprint_sha256', 'key_exchange_group', 'error_code', 'message', 'retry_after_seconds'];
   for (const k of Object.keys(b)) if (!allowed.includes(k)) refuse(`the result has an unknown field ${JSON.stringify(k)}`);
   const step = b.step as JobStep;
   const outcome = b.outcome as Outcome;
@@ -167,6 +173,10 @@ export const parseResult = (body: unknown): ResultInput => {
   if (b.fingerprint_sha256 !== undefined) {
     if (typeof b.fingerprint_sha256 !== 'string' || !HEX64_RE.test(b.fingerprint_sha256)) refuse('fingerprint_sha256 must be 64 hex characters');
     out.fingerprintSha256 = b.fingerprint_sha256 as string;
+  }
+  if (b.key_exchange_group !== undefined) {
+    if (typeof b.key_exchange_group !== 'string' || !GROUP_RE.test(b.key_exchange_group)) refuse('key_exchange_group must be the short name of a TLS group');
+    out.keyExchangeGroup = b.key_exchange_group as string;
   }
   if (b.error_code !== undefined) {
     if (typeof b.error_code !== 'string' || !ERROR_CODE_RE.test(b.error_code)) refuse('error_code must be a short lowercase code');

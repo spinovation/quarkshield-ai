@@ -239,7 +239,29 @@ export const verifySigned = (s: Signed, rawPublicKey: Buffer): Buffer => {
 
 // ---- Grant -----------------------------------------------------------------------------
 
+/** The two kinds of grant. A certificate grant lets CLM renew one certificate. A key
+ *  exchange grant lets the helper set the TLS key exchange groups of one listener. Each
+ *  kind has its own fields, so one can never be read as the other. */
+export const GRANT_KINDS = ['certificate', 'key_exchange'] as const;
+export type GrantKind = typeof GRANT_KINDS[number];
+export const KEX_PROFILES = ['kex-cnsa2', 'kex-hybrid-default'] as const;
+export const KEX_CLASSICAL = ['allowed', 'refused'] as const;
+// The helper writes a directive only for web servers it can check afterwards.
+const KEX_ACTIONS = ['nginx.reload'] as const;
+
+/** The groups a key exchange grant asks for, in order, as the web server takes them. */
+export const kexGroupList = (k: { profile: typeof KEX_PROFILES[number]; classicalClients: typeof KEX_CLASSICAL[number] }): string => {
+  const [hybrid, classical] = k.profile === 'kex-cnsa2'
+    ? ['SecP384r1MLKEM1024', ['secp384r1']] as const
+    : ['X25519MLKEM768', ['X25519', 'prime256v1']] as const;
+  return [hybrid, ...(k.classicalClients === 'allowed' ? classical : [])].join(':');
+};
+
 export interface Grant {
+  kind: GrantKind;
+  /** Set for a key exchange grant only. Such a grant names no runner and no CA, and
+   *  renewal.maxOrdersPerSevenDays holds its max_changes_per_7_days. */
+  kex?: { profile: typeof KEX_PROFILES[number]; classicalClients: typeof KEX_CLASSICAL[number] };
   version: number;
   grantId: string;
   tenant: string;
@@ -268,14 +290,84 @@ const hexList = (f: Fields, k: string, min: number, max: number): string[] => {
   return raw as string[];
 };
 
+const grantNames = (f: Fields): string[] => {
+  const names = list(f, 'names', 1, 100);
+  const seen = new Set<string>();
+  for (const e of names) {
+    if (typeof e !== 'string' || e.length > 253 || !DNS_NAME_RE.test(e) || seen.has(e)) refuse('grant.names must hold distinct lowercase DNS names');
+    seen.add(e as string);
+  }
+  return names as string[];
+};
+
+const grantTarget = <A extends string>(f: Fields, names: string[], actions: readonly A[]) => {
+  const targetF = objectAt('grant.target', f.m.target, ['action', 'verify']);
+  const action = oneOf(targetF, 'action', actions);
+  const verifyF = objectAt('grant.target.verify', targetF.m.verify, ['address', 'sni']);
+  const verifyAddress = str(verifyF, 'address', ADDRESS_RE);
+  if (!validPort(ADDRESS_RE.exec(verifyAddress)![3])) refuse('grant.target.verify.address has a value that is not allowed');
+  const verifySni = str(verifyF, 'sni', DNS_NAME_RE);
+  if (verifySni.startsWith('*.') || !names.some(n => nameCovers(n, verifySni))) {
+    refuse('grant.target.verify.sni must be a host name covered by grant.names');
+  }
+  return { action, verifyAddress, verifySni };
+};
+
+const grantWindows = (f: Fields) => list(f, 'maintenance_windows', 0, 14).map((w, i) => {
+  const wf = objectAt(`grant.maintenance_windows[${i}]`, w, ['days', 'start_utc', 'end_utc']);
+  const days = list(wf, 'days', 1, 7);
+  const daySeen = new Set<string>();
+  for (const d of days) {
+    if (typeof d !== 'string' || !WEEKDAYS.includes(d) || daySeen.has(d)) refuse(`${path(wf, 'days')} must hold distinct days from MON to SUN`);
+    daySeen.add(d as string);
+  }
+  const startUtc = str(wf, 'start_utc', CLOCK_RE);
+  const endUtc = str(wf, 'end_utc', CLOCK_RE);
+  if (startUtc === endUtc) refuse(`${path(wf, 'end_utc')} must differ from the start`);
+  return { days: days as string[], startUtc, endUtc };
+});
+
+/** Reads a key exchange grant. It has no certificate authority, no runner and no
+ *  renewal rule: the helper alone changes one setting of one listener. */
+const parseKexGrant = (obj: unknown, body: Buffer): Grant => {
+  const f = objectAt('grant', obj, ['type', 'kind', 'version', 'grant_id', 'tenant', 'binding_id',
+    'device_key_sha256', 'names', 'key_exchange', 'target', 'max_changes_per_7_days', 'maintenance_windows', 'expires_at']);
+  oneOf(f, 'type', [GRANT_TYPE]);
+  const version = integer(f, 'version', 1, 999999999);
+  const grantId = str(f, 'grant_id', ID_RE);
+  const tenant = str(f, 'tenant', TENANT_RE);
+  const bindingId = str(f, 'binding_id', ID_RE);
+  const deviceKeySha256 = str(f, 'device_key_sha256', HEX64_RE);
+  // The setting applies to a whole listener, so the grant names every host name on it.
+  const names = grantNames(f);
+  const kx = objectAt('grant.key_exchange', f.m.key_exchange, ['profile', 'classical_clients']);
+  const profile = oneOf(kx, 'profile', KEX_PROFILES);
+  const classicalClients = oneOf(kx, 'classical_clients', KEX_CLASSICAL);
+  const target = grantTarget(f, names, KEX_ACTIONS);
+  const maxChanges = integer(f, 'max_changes_per_7_days', 1, 20);
+  const windows = grantWindows(f);
+  const expiresAt = time(f, 'expires_at');
+  return {
+    kind: 'key_exchange', kex: { profile, classicalClients }, version, grantId, tenant, bindingId, deviceKeySha256,
+    runnerKeySha256: [], names, ca: { connector: '', directoryUrl: '', backupConnector: null },
+    cryptoProfile: profile, newKeyEachRenewal: false, target,
+    renewal: { useAri: false, fallbackFraction: 0, maxOrdersPerSevenDays: maxChanges },
+    windows, expiresAt, bodySha256: sha256Hex(body),
+  };
+};
+
 /** Validates a grant body. The body must already be verified as signed. */
 export const parseGrant = (body: Buffer): Grant => {
-  const f = objectAt('grant', parseCanonical(body), ['type', 'kind', 'version', 'grant_id', 'tenant', 'binding_id',
+  const obj = parseCanonical(body);
+  // The kind decides which fields the grant must have, so it is read first.
+  if (obj !== null && typeof obj === 'object' && !Array.isArray(obj) && (obj as Record<string, unknown>).kind === 'key_exchange') {
+    return parseKexGrant(obj, body);
+  }
+  const f = objectAt('grant', obj, ['type', 'kind', 'version', 'grant_id', 'tenant', 'binding_id',
     'device_key_sha256', 'runner_key_sha256', 'names', 'ca', 'crypto_profile', 'new_key_each_renewal',
     'target', 'renewal', 'maintenance_windows', 'expires_at']);
   oneOf(f, 'type', [GRANT_TYPE]);
-  // Key-exchange grants are part of the design but have no checks yet, so they are refused.
-  oneOf(f, 'kind', ['certificate']);
+  oneOf(f, 'kind', GRANT_KINDS);
   const version = integer(f, 'version', 1, 999999999);
   const grantId = str(f, 'grant_id', ID_RE);
   const tenant = str(f, 'tenant', TENANT_RE);
@@ -283,12 +375,7 @@ export const parseGrant = (body: Buffer): Grant => {
   const deviceKeySha256 = str(f, 'device_key_sha256', HEX64_RE);
   const runnerKeySha256 = hexList(f, 'runner_key_sha256', 1, 8);
 
-  const names = list(f, 'names', 1, 100);
-  const seen = new Set<string>();
-  for (const e of names) {
-    if (typeof e !== 'string' || e.length > 253 || !DNS_NAME_RE.test(e) || seen.has(e)) refuse('grant.names must hold distinct lowercase DNS names');
-    seen.add(e as string);
-  }
+  const names = grantNames(f);
 
   const caF = objectAt('grant.ca', f.m.ca, ['connector', 'directory_url', 'backup_connector']);
   const connector = str(caF, 'connector', ID_RE);
@@ -304,15 +391,7 @@ export const parseGrant = (body: Buffer): Grant => {
   const cryptoProfile = str(f, 'crypto_profile', ID_RE);
   const newKeyEachRenewal = bool(f, 'new_key_each_renewal');
 
-  const targetF = objectAt('grant.target', f.m.target, ['action', 'verify']);
-  const action = oneOf(targetF, 'action', TARGET_ACTIONS);
-  const verifyF = objectAt('grant.target.verify', targetF.m.verify, ['address', 'sni']);
-  const verifyAddress = str(verifyF, 'address', ADDRESS_RE);
-  if (!validPort(ADDRESS_RE.exec(verifyAddress)![3])) refuse('grant.target.verify.address has a value that is not allowed');
-  const verifySni = str(verifyF, 'sni', DNS_NAME_RE);
-  if (verifySni.startsWith('*.') || !(names as string[]).some(n => nameCovers(n, verifySni))) {
-    refuse('grant.target.verify.sni must be a host name covered by grant.names');
-  }
+  const target = grantTarget(f, names, TARGET_ACTIONS);
 
   const renewalF = objectAt('grant.renewal', f.m.renewal, ['use_ari', 'fallback_lifetime_fraction_remaining', 'max_orders_per_7_days']);
   const useAri = bool(renewalF, 'use_ari');
@@ -323,25 +402,12 @@ export const parseGrant = (body: Buffer): Grant => {
   }
   const maxOrdersPerSevenDays = integer(renewalF, 'max_orders_per_7_days', 1, 20);
 
-  const windows = list(f, 'maintenance_windows', 0, 14).map((w, i) => {
-    const wf = objectAt(`grant.maintenance_windows[${i}]`, w, ['days', 'start_utc', 'end_utc']);
-    const days = list(wf, 'days', 1, 7);
-    const daySeen = new Set<string>();
-    for (const d of days) {
-      if (typeof d !== 'string' || !WEEKDAYS.includes(d) || daySeen.has(d)) refuse(`${path(wf, 'days')} must hold distinct days from MON to SUN`);
-      daySeen.add(d as string);
-    }
-    const startUtc = str(wf, 'start_utc', CLOCK_RE);
-    const endUtc = str(wf, 'end_utc', CLOCK_RE);
-    if (startUtc === endUtc) refuse(`${path(wf, 'end_utc')} must differ from the start`);
-    return { days: days as string[], startUtc, endUtc };
-  });
+  const windows = grantWindows(f);
 
   const expiresAt = time(f, 'expires_at');
   return {
-    version, grantId, tenant, bindingId, deviceKeySha256, runnerKeySha256, names: names as string[],
-    ca: { connector, directoryUrl, backupConnector }, cryptoProfile, newKeyEachRenewal,
-    target: { action, verifyAddress, verifySni },
+    kind: 'certificate', version, grantId, tenant, bindingId, deviceKeySha256, runnerKeySha256, names,
+    ca: { connector, directoryUrl, backupConnector }, cryptoProfile, newKeyEachRenewal, target,
     renewal: { useAri, fallbackFraction: frac as number, maxOrdersPerSevenDays },
     windows, expiresAt, bodySha256: sha256Hex(body),
   };
@@ -364,14 +430,19 @@ export const checkGrantDevice = (g: Grant, tenant: string, role: string, keySha2
   refuse('the grant does not name this device');
 };
 
-export interface GrantRecord { version: number; bodySha256: string }
+/** kind is that of the grant on record; absent means a certificate grant. */
+export interface GrantRecord { version: number; bodySha256: string; kind?: GrantKind }
 
 /**
  * Refuses a replayed grant. A newer version replaces the one on record. The same
  * version is accepted only when it is the same signed bytes.
  */
 export const checkGrantSuccession = (g: Grant, last: GrantRecord | null): void => {
-  if (!last || g.version > last.version) return;
+  if (!last) return;
+  // A binding is for a certificate or for a key exchange, for good.
+  const lastKind = last.kind || 'certificate';
+  if (g.kind !== lastKind) refuse(`the binding has a ${lastKind} grant on record, and a ${g.kind} grant was presented for it; use a binding of its own`);
+  if (g.version > last.version) return;
   if (g.version === last.version && g.bodySha256 === last.bodySha256) return;
   if (g.version === last.version) refuse('a different grant already uses this version number');
   refuse(`an older grant (version ${g.version}) was presented after version ${last.version}`);
@@ -487,7 +558,7 @@ export const stepRole = (step: JobStep): 'helper' | 'runner' => (step === 'ORDER
 export const JOB_TRIGGERS = ['expiry', 'ari', 'policy', 'manual', 'emergency'] as const;
 
 export interface Job {
-  jobId: string; bindingId: string; grantId: string; grantVersion: number; kind: 'certificate';
+  jobId: string; bindingId: string; grantId: string; grantVersion: number; kind: GrantKind;
   step: typeof JOB_STEPS[number]; trigger: typeof JOB_TRIGGERS[number]; leaseExpiresAt: Date;
 }
 
@@ -499,7 +570,7 @@ export const parseJob = (text: string): Job => {
     bindingId: str(f, 'binding_id', ID_RE),
     grantId: str(f, 'grant_id', ID_RE),
     grantVersion: integer(f, 'grant_version', 1, 999999999),
-    kind: oneOf(f, 'kind', ['certificate'] as const),
+    kind: oneOf(f, 'kind', GRANT_KINDS),
     step: oneOf(f, 'step', JOB_STEPS),
     trigger: oneOf(f, 'trigger', JOB_TRIGGERS),
     leaseExpiresAt: time(f, 'lease_expires_at'),
@@ -513,6 +584,10 @@ export const parseJob = (text: string): Job => {
 export const checkJob = (j: Job, g: Grant, now: Date): void => {
   if (j.bindingId !== g.bindingId) refuse('the job is for a different binding than the grant');
   if (j.grantId !== g.grantId) refuse('the job names a different grant');
+  // A job cannot make a grant mean something else: a certificate job under a key
+  // exchange grant, or the other way round, is refused.
+  if (j.kind !== g.kind) refuse(`the job is a ${j.kind} job, but the grant on record is a ${g.kind} grant`);
+  if (g.kind === 'key_exchange' && (j.step === 'GENERATE_KEY_AND_CSR' || j.step === 'ORDER')) refuse(`a key exchange job has no step ${j.step}`);
   if (j.grantVersion !== g.version) refuse(`the job names grant version ${j.grantVersion}, but version ${g.version} is on record`);
   if (j.trigger === 'emergency') refuse('an emergency job needs an order signed by the approver');
   if (g.expiresAt.getTime() <= now.getTime()) refuse('the grant has expired');
