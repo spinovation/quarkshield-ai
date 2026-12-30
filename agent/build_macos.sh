@@ -14,6 +14,11 @@ GO_LDFLAGS="-s -w -X main.LicenseSigningSecret=${LICENSE_SIGNING_SECRET}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
+# FIPS 140-3: exports GOFIPS140 (Go Cryptographic Module v1.26.0, CMVP #5581) for the
+# "go build" lines below, and stops here if this Go cannot do it.
+# shellcheck source=fips_build_env.sh
+. "$SCRIPT_DIR/fips_build_env.sh"
+
 # Clean up any leftover staging directories from prior builds
 rm -rf dmg_stage_* zip_stage_*
 STAGE_DIR=""
@@ -28,6 +33,8 @@ echo "======================================================================"
 echo "⚙️ [1/6] Compiling darwin-arm64 binary..."
 GOOS=darwin GOARCH=arm64 go build -ldflags="$GO_LDFLAGS" -o quarkshield-scanner-darwin-arm64 .
 
+# macOS on Intel (darwin/amd64) is not a listed operating environment for CMVP #5581:
+# built the same way, but no FIPS claim is made for this binary.
 echo "⚙️ [2/6] Compiling darwin-amd64 binary..."
 GOOS=darwin GOARCH=amd64 go build -ldflags="$GO_LDFLAGS" -o quarkshield-scanner-darwin-amd64 .
 

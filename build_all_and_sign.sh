@@ -15,6 +15,11 @@ GO_LDFLAGS="-s -w -X main.LicenseSigningSecret=${LICENSE_SIGNING_SECRET}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AGENT_DIR="$SCRIPT_DIR/agent"
 
+# FIPS 140-3: exports GOFIPS140 (Go Cryptographic Module v1.26.0, CMVP #5581) for every
+# "go build" and "go run ./tools/relsign" below, and stops here if this Go cannot do it.
+# shellcheck source=agent/fips_build_env.sh
+. "$AGENT_DIR/fips_build_env.sh"
+
 # Release version: single source of truth = the AgentReleaseVersion constant in
 # agent/client.go (shown in the GUI header chip + reported in telemetry). An
 # explicit APP_VERSION env var overrides it; only falls back to 1.0.0 if neither.
@@ -152,6 +157,8 @@ fi
 # ------------------------------------------------------------------------------
 echo "🍏 [2/4] Building macOS Universal Agent (.app, .dmg, .zip)..."
 GOOS=darwin GOARCH=arm64 go build -ldflags="$GO_LDFLAGS" -o quarkshield-scanner-darwin-arm64 .
+# macOS on Intel (darwin/amd64) is not a listed operating environment for CMVP #5581:
+# built the same way, but no FIPS claim is made for this binary.
 GOOS=darwin GOARCH=amd64 go build -ldflags="$GO_LDFLAGS" -o quarkshield-scanner-darwin-amd64 .
 lipo -create -output quarkshield-scanner-darwin-universal quarkshield-scanner-darwin-amd64 quarkshield-scanner-darwin-arm64
 
