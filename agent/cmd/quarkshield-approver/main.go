@@ -14,8 +14,14 @@
 //	quarkshield-approver example-grant
 //	quarkshield-approver sign-grant      --key approver.key --in grant.json --out grant.signed.json
 //	quarkshield-approver sign-enrollment --key approver.key --tenant acme --role helper --host web04 --device-key <base64>
+//	quarkshield-approver sign-revocation --key approver.key --grant grant.signed.json --cert cert.pem \\
+//	                                     --reason key_compromise [--even-if-in-use] [--valid-days 7]
 //	quarkshield-approver verify          --key approver.key --in grant.signed.json
 //	quarkshield-approver verify-audit    --in clm-audit.json
+//
+// sign-revocation orders one certificate revoked. It reads the tenant, the binding and
+// the certificate authority from the binding's signed grant, and the fingerprint and
+// serial number from the certificate file. A revocation cannot be undone.
 //
 // The passphrase is read from the terminal, or from QS_APPROVER_PASSPHRASE.
 package main
@@ -161,7 +167,7 @@ const exampleGrant = `{
 
 func main() {
 	if len(os.Args) < 2 {
-		die("a command is required: keygen, pubkey, register, example-grant, sign-grant, sign-enrollment, verify, verify-audit")
+		die("a command is required: keygen, pubkey, register, example-grant, sign-grant, sign-enrollment, sign-revocation, verify, verify-audit")
 	}
 	fs := flag.NewFlagSet(os.Args[1], flag.ExitOnError)
 	key := fs.String("key", "", "approver key file")
@@ -174,6 +180,11 @@ func main() {
 	deviceKey := fs.String("device-key", "", "the device's base64 Ed25519 public key")
 	protection := fs.String("key-protection", "software", "how the device key is stored: software, tpm or pkcs11")
 	yes := fs.Bool("yes", false, "sign without asking for confirmation")
+	grantFile := fs.String("grant", "", "sign-revocation: the binding's signed grant")
+	certFile := fs.String("cert", "", "sign-revocation: the certificate to revoke, PEM")
+	reason := fs.String("reason", "", "sign-revocation: unspecified, key_compromise, superseded or cessation_of_operation")
+	inUse := fs.Bool("even-if-in-use", false, "sign-revocation: revoke even when the service presents this certificate today")
+	validDays := fs.Int("valid-days", 7, "sign-revocation: how many days the order may wait to be carried out, 1 to 30")
 	_ = fs.Parse(os.Args[2:])
 	now := time.Now().UTC().Truncate(time.Second)
 
@@ -260,6 +271,50 @@ func main() {
 		confirm("Sign this enrollment?", *yes)
 		writeOut(*out, clm.Sign(priv, body).JSON())
 
+	case "sign-revocation":
+		if *grantFile == "" || *certFile == "" || *reason == "" {
+			die("--grant, --cert and --reason are required")
+		}
+		if *validDays < 1 || *validDays > 30 {
+			die("--valid-days must be from 1 to 30")
+		}
+		gdata, err := os.ReadFile(*grantFile)
+		if err != nil {
+			die("%v", err)
+		}
+		gsigned, err := clm.ParseSigned(gdata)
+		if err != nil {
+			die("--grant: %v", err)
+		}
+		certPEM, err := os.ReadFile(*certFile)
+		if err != nil {
+			die("%v", err)
+		}
+		fingerprint, serial, summary, err := clm.DescribeCertificate(string(certPEM))
+		if err != nil {
+			die("--cert: %v", err)
+		}
+		priv := openKey(*key)
+		g, err := clm.VerifyGrant(gsigned, priv.Public().(ed25519.PublicKey))
+		if err != nil {
+			die("--grant is not a grant signed by this key: %v", err)
+		}
+		order := clm.Revocation{OrderID: clm.NewRevocationID(), Tenant: g.Tenant, BindingID: g.BindingID,
+			FingerprintSHA256: fingerprint, Serial: serial, Reason: *reason,
+			CA:          clm.GrantCA{Connector: g.CA.Connector, DirectoryURL: g.CA.DirectoryURL},
+			RevokeInUse: *inUse, IssuedAt: now, ExpiresAt: now.Add(time.Duration(*validDays) * 24 * time.Hour)}
+		body, err := order.Body()
+		if err != nil {
+			die("%v", err)
+		}
+		checked, err := clm.ParseRevocation(body)
+		if err != nil {
+			die("the revocation order was refused: %v", err)
+		}
+		fmt.Fprintf(os.Stderr, "You are about to order this certificate REVOKED. This cannot be undone.\n\n  %s\n%s\n", summary, clm.DescribeRevocation(checked))
+		confirm("Sign this revocation order?", *yes)
+		writeOut(*out, clm.Sign(priv, body).JSON())
+
 	case "verify":
 		data, err := os.ReadFile(*in)
 		if err != nil {
@@ -294,6 +349,15 @@ func main() {
 				die("NOT VALID: %v", err)
 			}
 			fmt.Printf("Valid enrollment, signed by this key: %s %s on %s, device key %s.\n", e.Tenant, e.Role, e.Host, e.DeviceKeySHA256)
+		case clm.RevocationType:
+			r, err := clm.ParseRevocation(body)
+			if err != nil {
+				die("NOT VALID: %v", err)
+			}
+			fmt.Printf("Valid revocation order, signed by this key.\n\n%s", clm.DescribeRevocation(r))
+			if err := r.CheckTime(now); err != nil {
+				fmt.Printf("\nWarning: %v.\n", err)
+			}
 		case clm.ApproverKeyType:
 			a, _, err := clm.VerifyApproverKey(signed)
 			if err != nil {

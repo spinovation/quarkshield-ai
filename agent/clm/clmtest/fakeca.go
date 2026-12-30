@@ -20,6 +20,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -118,6 +119,13 @@ type FakeCA struct {
 	Replaced       map[string]int // ARI ID -> orders that said they replace it
 	ARIRequests    int
 	issuedByARI    map[string]*x509.Certificate
+	// Revocation. NoRevoke leaves it out of the directory. Revoked holds the reason code
+	// each certificate was revoked with, by the hex SHA-256 of the certificate.
+	// RevokeRequests counts the requests that reached the handler.
+	NoRevoke       bool
+	Revoked        map[string]int
+	RevokeRequests int
+	issuedTo       map[string]string // certificate SHA-256 -> the account that ordered it
 
 	nonces   map[string]bool
 	accounts map[string]*ecdsa.PublicKey // by account address
@@ -379,6 +387,11 @@ func (ca *FakeCA) issue(o *order, csr *x509.CertificateRequest) error {
 	if leaf, err := x509.ParseCertificate(der); err == nil {
 		ca.issuedByARI[ARIID(leaf)] = leaf
 	}
+	sum := sha256.Sum256(der)
+	if ca.issuedTo == nil {
+		ca.issuedTo = map[string]string{}
+	}
+	ca.issuedTo[hex.EncodeToString(sum[:])] = o.account
 	o.chain = string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})) +
 		string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.inter.Raw}))
 	ca.Issued++
@@ -418,6 +431,9 @@ func (ca *FakeCA) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		if !ca.NoARI {
 			dir["renewalInfo"] = ca.Server.URL + "/renewal-info"
+		}
+		if !ca.NoRevoke {
+			dir["revokeCert"] = ca.Server.URL + "/revoke"
 		}
 		_ = json.NewEncoder(w).Encode(dir)
 		return
@@ -648,6 +664,46 @@ func (ca *FakeCA) serve(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Replay-Nonce", ca.newNonce())
 		w.Header().Set("Content-Type", "application/pem-certificate-chain")
 		_, _ = io.WriteString(w, o.chain)
+	case "revoke":
+		ca.RevokeRequests++
+		var q struct {
+			Certificate string `json:"certificate"`
+			Reason      *int   `json:"reason"`
+		}
+		der, derr := b64.DecodeString("")
+		if json.Unmarshal(payload, &q) == nil {
+			der, derr = b64.DecodeString(q.Certificate)
+		}
+		if ca.NoRevoke || derr != nil || len(der) == 0 {
+			ca.problem(w, 400, "malformed", "no certificate in the request")
+			return
+		}
+		sum := sha256.Sum256(der)
+		id := hex.EncodeToString(sum[:])
+		owner, known := ca.issuedTo[id]
+		switch {
+		case !known:
+			ca.problem(w, 404, "malformed", "this CA did not issue that certificate")
+		case owner != account:
+			ca.problem(w, 403, "unauthorized", "the certificate was ordered by another account")
+		case q.Reason != nil && (*q.Reason < 0 || *q.Reason > 10 || *q.Reason == 7):
+			ca.problem(w, 400, "badRevocationReason", "that reason code is not accepted")
+		default:
+			if _, done := ca.Revoked[id]; done {
+				ca.problem(w, 400, "alreadyRevoked", "the certificate is already revoked")
+				return
+			}
+			if ca.Revoked == nil {
+				ca.Revoked = map[string]int{}
+			}
+			reason := 0
+			if q.Reason != nil {
+				reason = *q.Reason
+			}
+			ca.Revoked[id] = reason
+			w.Header().Set("Replay-Nonce", ca.newNonce())
+			w.WriteHeader(200)
+		}
 	default:
 		ca.problem(w, 404, "malformed", "no such address")
 	}

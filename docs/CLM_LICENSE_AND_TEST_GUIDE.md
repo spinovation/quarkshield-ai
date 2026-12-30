@@ -45,9 +45,9 @@ The plan sets the defaults only. It does not change what the software does. In p
 "Read and stop only" means the customer can still:
 
 - see its approver keys, devices, bindings and jobs, and export its audit log;
-- pause a binding, cancel a job, revoke a device, revoke an approver key.
+- pause a binding, cancel a job, withdraw a revocation order that is still waiting, revoke a device, revoke an approver key.
 
-It cannot register an approver key, create an enrollment code, enroll a device, create a binding, upload a grant or start a renewal.
+It cannot register an approver key, create an enrollment code, enroll a device, create a binding, upload a grant, upload a revocation order or start a renewal.
 
 **A renewal that has already started is allowed to finish** after the license ends or is stopped, so that no web server is left half way through a certificate switch. Once no renewal is running, devices are refused.
 
@@ -120,7 +120,7 @@ The tab has three pages:
 | Page | What it shows |
 |---|---|
 | **Overview** | Counts (certificates under automation, ending within 7, 30 and 90 days, renewals due or running, devices), a **Needs attention** list, the next 90 days of renewals against maintenance windows, renewals in progress by step, the key types of the certificates the scanner found in use, and the devices with their last contact. Until an approver key, a helper, a runner, a certificate and a grant all exist, it opens with a **Getting started** list. |
-| **Automation** | The license, its limits and its use, and four sections: Managed certificates, Renewals, Devices and Approver keys. |
+| **Automation** | The license, its limits and its use, and five sections: Managed certificates, Renewals, Revocations, Devices and Approver keys. |
 | **Activity** | The latest 100 events, newest first. The complete log with its hashes is still the audit export on the Automation page. |
 
 **Needs attention** lists a renewal that failed, was rolled back, is waiting to retry or needs someone; a certificate that has expired or ends within 7 days; a certificate with no grant, or a grant that has run out or runs out within 30 days; automatic renewal on hold; a maintenance window that opens after the certificate ends; a device with no contact for a day; no runner enrolled; and certificates the scanner found that end within 30 days and are not under automation.
@@ -837,6 +837,81 @@ Expected: the checker reports that every event links to the one before it. The f
 
 A job that has not reached the install step can still be cancelled with `POST /api/clm/jobs/<job id>/cancel`.
 
+### Step 14. Revoke a certificate
+
+Revoking tells the certificate authority that a certificate must no longer be trusted, for example because its private key may be known to someone else. **It cannot be undone.** For that reason a grant never allows it, and the console cannot order it. The approver signs a separate order for one certificate.
+
+| Who | Does what |
+|---|---|
+| Approver | Signs a revocation order for one certificate of one binding. |
+| Tenant administrator | Uploads the order. The server checks the signature and stores it. |
+| Runner | Checks the order against the approver key it pinned at enrollment, then asks the certificate authority with the account that ordered the certificate. |
+| Helper | Fetches the orders for its bindings, checks each signature, and never puts a revoked certificate back in service. |
+
+**1. Approver: sign the order.** The approver needs the binding's signed grant (it names the tenant, the binding and the certificate authority) and the certificate itself.
+
+```bash
+./quarkshield-approver sign-revocation --key approver.key \
+  --grant grant.signed.json --cert old-cert.pem \
+  --reason key_compromise --out revocation.signed.json
+```
+
+The tool shows the certificate's names, serial number and fingerprint, says that this cannot be undone, and asks before it signs.
+
+| Option | Meaning |
+|---|---|
+| `--reason` | `key_compromise`, `superseded`, `cessation_of_operation` or `unspecified`. Required. |
+| `--valid-days` | How long the order may wait for a runner: 1 to 30 days, 7 when left out. |
+| `--even-if-in-use` | Needed to revoke the certificate the service presents **today**. Browsers will start to refuse the site. Renew the binding first whenever you can, then revoke the old certificate without this option. |
+
+**2. Tenant administrator: upload the order.** In the console: **Certificates → Automation → Revocations → Upload a signed revocation order**. Or with the API:
+
+```bash
+curl -sS -X POST $QS/api/clm/revocations -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d "{\"order\": $(cat revocation.signed.json)}"
+```
+
+The server finds the certificate in the binding's own records (the installed certificate, or one a renewal job issued). For a certificate it has no record of, send it along as `"certificate_pem"`.
+
+The upload is refused when:
+
+- the order is not signed by an active approver key of this tenant, names another tenant or an unknown binding, or has expired;
+- the certificate is not the one the order names (fingerprint and serial number are both compared);
+- the service presents this certificate today and the order was signed without `--even-if-in-use`;
+- an order for the same certificate is already waiting.
+
+Uploading needs an active license. Withdrawing an order does not.
+
+**3. Runner: carry it out.** Nothing to do by hand. A running `quarkshield-clm run` looks for revocation orders before renewal jobs. It refuses an order that does not verify, is for a binding whose grant does not name this runner, names a certificate authority the runner is not set up for, or does not match the certificate. Expected output:
+
+```text
+done     revocation rev_3f9c… : the certificate authority accepted the request for 5b1e…
+```
+
+`GET /api/clm/revocations` then shows `"state":"REQUESTED"`. This means the certificate authority **accepted the request**. QuarkShield does not yet fetch the authority's revocation list or OCSP answer to confirm it.
+
+| State | Meaning |
+|---|---|
+| `QUEUED` | Stored. Waiting for the runner, or for the next try after a failure. |
+| `REQUESTED` | The certificate authority accepted the revocation, or said the certificate was revoked already. |
+| `FAILED` | Not revoked by this order: the runner refused it, the authority refused it, it was tried six times, or it expired while waiting. |
+| `CANCELLED` | Withdrawn by a tenant administrator before a runner carried it out. |
+
+An order that is still `QUEUED` can be withdrawn with `POST /api/clm/revocations/<order id>/cancel`, or with **Withdraw** in the console. An accepted revocation cannot.
+
+**4. Helper: no roll back to a revoked certificate.** The helper fetches the orders for its bindings every 15 minutes while `quarkshield-clm run` is running, checks each one against the pinned approver key, and keeps the fingerprints in `<state dir>/revoked/<binding id>.json`. That list only grows. From then on, when an install fails:
+
+- if the previous certificate is **not** revoked, the helper goes back to it, as before (`ROLLED_BACK`);
+- if it **is** revoked, the helper does not put it back. The job ends in `NEEDS_ATTENTION` with the reason `old_certificate_revoked`, and a person decides.
+
+The audit log gets `REVOCATION_ORDERED`, `REVOCATION_LEASED` and `REVOCATION_REQUESTED` (or `REVOCATION_RETRY`, `REVOCATION_REFUSED`, `REVOCATION_FAILED`, `REVOCATION_CANCELLED`). It holds the fingerprint and serial number, never the certificate.
+
+Limits:
+
+- ACME certificate authorities only. An order for a certificate from Vault, AWS Private CA or AD CS is refused by the runner with `revocation_not_supported`.
+- The runner must still hold the ACME account that ordered the certificate. Revoking with the certificate's own private key is not built.
+- One approver signs. A second approver for revocation is not built.
+
 ---
 
 ## 5. License checks to run
@@ -890,6 +965,8 @@ The customer's Cert Automation tab was clicked through in a browser on the same 
 
 The Certificates tab was checked in a browser on a local server with a throwaway database and the test data of the earlier runs: the Overview, Automation and Activity pages for a licensed customer, a link from the Overview to one certificate, the notice for a suspended license, an old link to the former Cert Automation tab, and a customer with no license, who gets no tab and is sent to Fleet Overview by a link to it. The Getting started list, a renewal in progress, the key types panel with certificates in it and the layout on a phone were **not** seen: the test data has none of the first three, and the console's left menu does not fold away at phone width.
 
+Revocation was tested in four parts. The runner's side ran against the pretend certificate authority, which accepts a revocation only from the account that ordered the certificate: a first request, a second one answered "already revoked", an unknown reason, a certificate that is not the one ordered, and a private authority, which is refused. The helper's side ran with real files on the test machine: with the previous certificate on the revoked list, a failed check after the switch and a failed configuration test both ended in "needs attention" and the revoked certificate was not put back. The server's side ran against a throwaway PostgreSQL database with a real signature: the eight refusals at upload, one lease among eight runners asking at once, a retry, the report, a withdrawal, an order that expired, and the audit events. The signed order's rules are checked with the same 13 cases on the server and in the tools. Then Step 14 was run on a local server with the real `quarkshield-approver` and `quarkshield-clm` tools and the pretend certificate authority: two renewals, an order for the replaced certificate signed, uploaded and carried out, a second order answered "already revoked", the helper's revoked list, an order for the certificate in service refused without `--even-if-in-use` and accepted and withdrawn with it, an order changed after signing, another tenant, a user who is not an administrator, a runner set up for another address, and the audit log checked with `verify-audit`. The console's Revocations section was clicked through in a browser on the same server: the list, a file that is not a signed order, a refused order, an accepted order, Withdraw, and the Activity page. It was **not** tested against Let's Encrypt or any other real certificate authority, with a helper that rolls back on a real web server while its previous certificate is on the revoked list (that part ran in the automated tests only), or with the read-only view and a stopped license in the browser.
+
 Not tested:
 
 - The switch and the details dialog were clicked through on a local server only, not on production.
@@ -903,10 +980,12 @@ Not tested:
 | Not built | Effect on testing |
 |---|---|
 | Windows and IIS | The helper installs only on Nginx and Apache, on Linux. |
-| A check for revocation before a roll back | The helper goes back to the previous certificate unless it has expired. It cannot tell whether that certificate was revoked. |
+| Confirming a revocation from the authority's revocation list (CRL) or OCSP answer | `REQUESTED` means the authority accepted the request. Whether it then published the revocation is not checked. |
+| A roll back check for certificates revoked outside QuarkShield | The helper knows only the revocations your approver ordered through QuarkShield. A certificate revoked directly at the authority can still be put back by a roll back. |
+| Revocation at a private authority, revocation with the certificate's own key, a second approver for revocation | The runner refuses an order for Vault, AWS Private CA or AD CS. Revoke there with the authority's own tools. |
 | DNS providers other than Cloudflare, Route 53, Azure DNS, Google Cloud DNS and a name server that takes TSIG-signed updates | Other DNS hosts need a CNAME from `_acme-challenge.<name>` into a zone at one of these. Kerberos-signed updates (GSS-TSIG, Active Directory "secure only" zones) are not built. |
 | AD CS with Kerberos or NTLM sign-in, AD CS requests that wait for a CA manager, AD CS enrollment web services (CEP/CES), Vault sign-in other than AppRole or a token, EJBCA and other private authorities | AD CS needs Basic authentication over HTTPS and a template that issues at once. |
-| Revoking the old certificate at a private authority after a renewal | The old certificate runs until it ends. |
+| Revoking the old certificate by itself after a renewal | The old certificate runs until it ends, unless the approver orders it revoked (Step 14). |
 | Route 53 through an assumed role in another AWS account, AWS SSO profiles, Azure certificate credentials, Azure and Google workload identity federation | The runner uses a credentials file or the machine's own identity only. |
 | Azure China, and clouds other than Azure public and Azure Government | Not supported. |
 | HTTP validation through the helper on the web server, TLS-ALPN validation | With HTTP validation the runner itself must write into the web root or answer on port 80, or the web server must be set to answer by itself (Step 12-HTTP). The helper takes no part in the proof. |

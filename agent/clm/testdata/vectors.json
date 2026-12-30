@@ -550,6 +550,174 @@
       "error": "enrollment"
     },
     {
+      "name": "good revocation order",
+      "expect": "revocation",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5nX2lkIjoiYm5kX3dlYjA0X3BvcnRhbCIsImNhIjp7ImNvbm5lY3RvciI6ImxldHNlbmNyeXB0LXByb2QiLCJkaXJlY3RvcnlfdXJsIjoiaHR0cHM6Ly9hY21lLXYwMi5hcGkubGV0c2VuY3J5cHQub3JnL2RpcmVjdG9yeSJ9LCJleHBpcmVzX2F0IjoiMjAyNy0wMS0xNlQwMDowMDowMFoiLCJmaW5nZXJwcmludF9zaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6InJldl8wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwicmV2b2tlX2luX3VzZSI6ZmFsc2UsInNlcmlhbCI6IjRhN2YiLCJ0ZW5hbnQiOiJleGFtcGxlY29ycCIsInR5cGUiOiJxdWFya3NoaWVsZC5jbG0ucmV2b2NhdGlvbiJ9",
+        "signature": "ZKBUikLqSZ3bqCPjatA98X7azcytixPLNAE+0W6LCtxok44peYZ5wJcJ5x/NtBv88ddGIyHgc5NHDr7zV8CLAw=="
+      },
+      "valid": true
+    },
+    {
+      "name": "revocation order signed by another key",
+      "expect": "revocation",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "f015842aadb28acf1fecc5644e697d8064b6796fe3d5119ae3e7b3566713964d",
+        "body": "eyJiaW5kaW5nX2lkIjoiYm5kX3dlYjA0X3BvcnRhbCIsImNhIjp7ImNvbm5lY3RvciI6ImxldHNlbmNyeXB0LXByb2QiLCJkaXJlY3RvcnlfdXJsIjoiaHR0cHM6Ly9hY21lLXYwMi5hcGkubGV0c2VuY3J5cHQub3JnL2RpcmVjdG9yeSJ9LCJleHBpcmVzX2F0IjoiMjAyNy0wMS0xNlQwMDowMDowMFoiLCJmaW5nZXJwcmludF9zaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6InJldl8wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwicmV2b2tlX2luX3VzZSI6ZmFsc2UsInNlcmlhbCI6IjRhN2YiLCJ0ZW5hbnQiOiJleGFtcGxlY29ycCIsInR5cGUiOiJxdWFya3NoaWVsZC5jbG0ucmV2b2NhdGlvbiJ9",
+        "signature": "zLzvTN02vOSe61PPljFTCGdakhpiYJMbdoREdvaGqpUSCeKjWNXycEDDyGbwRYCmaChi+7WtthE84J8yBtL8CQ=="
+      },
+      "valid": false,
+      "error": "signed by a different key"
+    },
+    {
+      "name": "revocation order with an unknown reason",
+      "expect": "revocation",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5nX2lkIjoiYm5kX3dlYjA0X3BvcnRhbCIsImNhIjp7ImNvbm5lY3RvciI6ImxldHNlbmNyeXB0LXByb2QiLCJkaXJlY3RvcnlfdXJsIjoiaHR0cHM6Ly9hY21lLXYwMi5hcGkubGV0c2VuY3J5cHQub3JnL2RpcmVjdG9yeSJ9LCJleHBpcmVzX2F0IjoiMjAyNy0wMS0xNlQwMDowMDowMFoiLCJmaW5nZXJwcmludF9zaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6InJldl8wMSIsInJlYXNvbiI6ImJlY2F1c2UiLCJyZXZva2VfaW5fdXNlIjpmYWxzZSwic2VyaWFsIjoiNGE3ZiIsInRlbmFudCI6ImV4YW1wbGVjb3JwIiwidHlwZSI6InF1YXJrc2hpZWxkLmNsbS5yZXZvY2F0aW9uIn0=",
+        "signature": "h8cQ/vt6aVC0AsivMUAJ8hXXbb1TOEGJp0ajJlS0E+yqnPIoOoZzPtMbh+rmwMhonN8mU6ve9cAQjNhtOuDHCw=="
+      },
+      "valid": false,
+      "error": "revocation.reason"
+    },
+    {
+      "name": "revocation order with an extra field",
+      "expect": "revocation",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJhbGxfY2VydGlmaWNhdGVzIjp0cnVlLCJiaW5kaW5nX2lkIjoiYm5kX3dlYjA0X3BvcnRhbCIsImNhIjp7ImNvbm5lY3RvciI6ImxldHNlbmNyeXB0LXByb2QiLCJkaXJlY3RvcnlfdXJsIjoiaHR0cHM6Ly9hY21lLXYwMi5hcGkubGV0c2VuY3J5cHQub3JnL2RpcmVjdG9yeSJ9LCJleHBpcmVzX2F0IjoiMjAyNy0wMS0xNlQwMDowMDowMFoiLCJmaW5nZXJwcmludF9zaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6InJldl8wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwicmV2b2tlX2luX3VzZSI6ZmFsc2UsInNlcmlhbCI6IjRhN2YiLCJ0ZW5hbnQiOiJleGFtcGxlY29ycCIsInR5cGUiOiJxdWFya3NoaWVsZC5jbG0ucmV2b2NhdGlvbiJ9",
+        "signature": "WGu7kTxMa3YtUDsbvSDHUUBoOjGnASvZ2+ZjKiXCXqlxtONFmv5pAi8LodbvmKKj3yMt7G1vzAhNov7GogmzAg=="
+      },
+      "valid": false,
+      "error": "unknown field"
+    },
+    {
+      "name": "revocation order without revoke_in_use",
+      "expect": "revocation",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5nX2lkIjoiYm5kX3dlYjA0X3BvcnRhbCIsImNhIjp7ImNvbm5lY3RvciI6ImxldHNlbmNyeXB0LXByb2QiLCJkaXJlY3RvcnlfdXJsIjoiaHR0cHM6Ly9hY21lLXYwMi5hcGkubGV0c2VuY3J5cHQub3JnL2RpcmVjdG9yeSJ9LCJleHBpcmVzX2F0IjoiMjAyNy0wMS0xNlQwMDowMDowMFoiLCJmaW5nZXJwcmludF9zaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6InJldl8wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwic2VyaWFsIjoiNGE3ZiIsInRlbmFudCI6ImV4YW1wbGVjb3JwIiwidHlwZSI6InF1YXJrc2hpZWxkLmNsbS5yZXZvY2F0aW9uIn0=",
+        "signature": "usYRayMEnj2F9QGxGXei2Vf39niYLtRK51deoirW51nnulWI/es0hnGSBqWcPGggvJHvFs3QvGb8KDjs57xLBA=="
+      },
+      "valid": false,
+      "error": "revoke_in_use"
+    },
+    {
+      "name": "revocation order with an uppercase serial",
+      "expect": "revocation",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5nX2lkIjoiYm5kX3dlYjA0X3BvcnRhbCIsImNhIjp7ImNvbm5lY3RvciI6ImxldHNlbmNyeXB0LXByb2QiLCJkaXJlY3RvcnlfdXJsIjoiaHR0cHM6Ly9hY21lLXYwMi5hcGkubGV0c2VuY3J5cHQub3JnL2RpcmVjdG9yeSJ9LCJleHBpcmVzX2F0IjoiMjAyNy0wMS0xNlQwMDowMDowMFoiLCJmaW5nZXJwcmludF9zaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6InJldl8wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwicmV2b2tlX2luX3VzZSI6ZmFsc2UsInNlcmlhbCI6IjRBN0YiLCJ0ZW5hbnQiOiJleGFtcGxlY29ycCIsInR5cGUiOiJxdWFya3NoaWVsZC5jbG0ucmV2b2NhdGlvbiJ9",
+        "signature": "9iuCbTSKHN6Y3mzPsMAMJydFH/vrkt7duIll7t3OY8oVZj+amfS48OAdZVgxWeBP/8UzafKyCDsPF65hnifKCA=="
+      },
+      "valid": false,
+      "error": "revocation.serial"
+    },
+    {
+      "name": "revocation order whose serial starts with zero",
+      "expect": "revocation",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5nX2lkIjoiYm5kX3dlYjA0X3BvcnRhbCIsImNhIjp7ImNvbm5lY3RvciI6ImxldHNlbmNyeXB0LXByb2QiLCJkaXJlY3RvcnlfdXJsIjoiaHR0cHM6Ly9hY21lLXYwMi5hcGkubGV0c2VuY3J5cHQub3JnL2RpcmVjdG9yeSJ9LCJleHBpcmVzX2F0IjoiMjAyNy0wMS0xNlQwMDowMDowMFoiLCJmaW5nZXJwcmludF9zaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6InJldl8wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwicmV2b2tlX2luX3VzZSI6ZmFsc2UsInNlcmlhbCI6IjA0YTdmIiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLnJldm9jYXRpb24ifQ==",
+        "signature": "wNzJiGNwpzCkl8fM+FeV9Q7qsAaiF/Gx8tTOQ7qFiCrMtnlPPZMUU7uGtrowRa+InrGK9uX3Nro30LsEVEH9Bg=="
+      },
+      "valid": false,
+      "error": "must not start with a zero"
+    },
+    {
+      "name": "revocation order that waits longer than 30 days",
+      "expect": "revocation",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5nX2lkIjoiYm5kX3dlYjA0X3BvcnRhbCIsImNhIjp7ImNvbm5lY3RvciI6ImxldHNlbmNyeXB0LXByb2QiLCJkaXJlY3RvcnlfdXJsIjoiaHR0cHM6Ly9hY21lLXYwMi5hcGkubGV0c2VuY3J5cHQub3JnL2RpcmVjdG9yeSJ9LCJleHBpcmVzX2F0IjoiMjAyNy0wMi0wOVQwMDowMDowMVoiLCJmaW5nZXJwcmludF9zaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6InJldl8wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwicmV2b2tlX2luX3VzZSI6ZmFsc2UsInNlcmlhbCI6IjRhN2YiLCJ0ZW5hbnQiOiJleGFtcGxlY29ycCIsInR5cGUiOiJxdWFya3NoaWVsZC5jbG0ucmV2b2NhdGlvbiJ9",
+        "signature": "3XwehkamMCNXOT9a+doL0cteiZ7jTcPvWDqebC6qZXYsStmN3j8yZu4WWO7xhQgUs0yfrNQdLo9ZO3bOr+I3Bg=="
+      },
+      "valid": false,
+      "error": "at most 30 days"
+    },
+    {
+      "name": "revocation order that ends before it starts",
+      "expect": "revocation",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5nX2lkIjoiYm5kX3dlYjA0X3BvcnRhbCIsImNhIjp7ImNvbm5lY3RvciI6ImxldHNlbmNyeXB0LXByb2QiLCJkaXJlY3RvcnlfdXJsIjoiaHR0cHM6Ly9hY21lLXYwMi5hcGkubGV0c2VuY3J5cHQub3JnL2RpcmVjdG9yeSJ9LCJleHBpcmVzX2F0IjoiMjAyNy0wMS0wOFQwMDowMDowMFoiLCJmaW5nZXJwcmludF9zaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6InJldl8wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwicmV2b2tlX2luX3VzZSI6ZmFsc2UsInNlcmlhbCI6IjRhN2YiLCJ0ZW5hbnQiOiJleGFtcGxlY29ycCIsInR5cGUiOiJxdWFya3NoaWVsZC5jbG0ucmV2b2NhdGlvbiJ9",
+        "signature": "P6+ZMLfO8ktV/mkLWPhoip8J5TMAUdDkrT+vA3tKh9IEZdfWG011zbkuS/wXnYBsoKGsFcwqXNcBrz+5BcyCBA=="
+      },
+      "valid": false,
+      "error": "after issued_at"
+    },
+    {
+      "name": "revocation order with a plain http CA address",
+      "expect": "revocation",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5nX2lkIjoiYm5kX3dlYjA0X3BvcnRhbCIsImNhIjp7ImNvbm5lY3RvciI6ImxldHNlbmNyeXB0LXByb2QiLCJkaXJlY3RvcnlfdXJsIjoiaHR0cDovL2FjbWUtdjAyLmFwaS5sZXRzZW5jcnlwdC5vcmcvZGlyZWN0b3J5In0sImV4cGlyZXNfYXQiOiIyMDI3LTAxLTE2VDAwOjAwOjAwWiIsImZpbmdlcnByaW50X3NoYTI1NiI6ImFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWIiLCJpc3N1ZWRfYXQiOiIyMDI3LTAxLTA5VDAwOjAwOjAwWiIsIm9yZGVyX2lkIjoicmV2XzAxIiwicmVhc29uIjoia2V5X2NvbXByb21pc2UiLCJyZXZva2VfaW5fdXNlIjpmYWxzZSwic2VyaWFsIjoiNGE3ZiIsInRlbmFudCI6ImV4YW1wbGVjb3JwIiwidHlwZSI6InF1YXJrc2hpZWxkLmNsbS5yZXZvY2F0aW9uIn0=",
+        "signature": "9yzaJlS904LcIQ+BnZ799JTR2k14bdyKnjPtWQyQgeVzMu4S+A8xnaK2fguEnw+TeaEn8NCvMj0E0Yu61RnjDw=="
+      },
+      "valid": false,
+      "error": "directory_url"
+    },
+    {
+      "name": "grant presented as a revocation order",
+      "expect": "revocation",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5nX2lkIjoiYm5kX3dlYjA0X3BvcnRhbCIsImNhIjp7ImJhY2t1cF9jb25uZWN0b3IiOm51bGwsImNvbm5lY3RvciI6ImxldHNlbmNyeXB0LXByb2QiLCJkaXJlY3RvcnlfdXJsIjoiaHR0cHM6Ly9hY21lLXYwMi5hcGkubGV0c2VuY3J5cHQub3JnL2RpcmVjdG9yeSJ9LCJjcnlwdG9fcHJvZmlsZSI6InB1YmxpYy1kZWZhdWx0IiwiZGV2aWNlX2tleV9zaGEyNTYiOiJmOGQzMDY3NTEwMTcwM2M5MWQyMmEzZWQxNTMwNmEwZGVkMzE2YWM4MjIyNWQwZDBkZDFmNjEzODU1ZDkxOWRhIiwiZXhwaXJlc19hdCI6IjIwMjctMTItMTZUMDA6MDA6MDBaIiwiZ3JhbnRfaWQiOiJncnRfMDEiLCJraW5kIjoiY2VydGlmaWNhdGUiLCJtYWludGVuYW5jZV93aW5kb3dzIjpbeyJkYXlzIjpbIlNBVCIsIlNVTiJdLCJlbmRfdXRjIjoiMDU6MDAiLCJzdGFydF91dGMiOiIwMTowMCJ9XSwibmFtZXMiOlsicG9ydGFsLmV4YW1wbGUuY29tIiwiKi5hcHBzLmV4YW1wbGUuY29tIl0sIm5ld19rZXlfZWFjaF9yZW5ld2FsIjp0cnVlLCJyZW5ld2FsIjp7ImZhbGxiYWNrX2xpZmV0aW1lX2ZyYWN0aW9uX3JlbWFpbmluZyI6MC4zMywibWF4X29yZGVyc19wZXJfN19kYXlzIjozLCJ1c2VfYXJpIjp0cnVlfSwicnVubmVyX2tleV9zaGEyNTYiOlsiOGQ0ZTZhYTM4YTE3MTE2NDFiM2YwZWFkOGRlZTNmNDM5NzEwOGRlYjk4ZWI0NzUyZmNhZmVjMWJlYzgyNjU0ZCJdLCJ0YXJnZXQiOnsiYWN0aW9uIjoibmdpbngucmVsb2FkIiwidmVyaWZ5Ijp7ImFkZHJlc3MiOiIxMjcuMC4wLjE6NDQzIiwic25pIjoicG9ydGFsLmV4YW1wbGUuY29tIn19LCJ0ZW5hbnQiOiJleGFtcGxlY29ycCIsInR5cGUiOiJxdWFya3NoaWVsZC5jbG0uZ3JhbnQiLCJ2ZXJzaW9uIjozfQ==",
+        "signature": "TTA5I7CwBo1ymTz10ghNRGegH0o/5+5Qxp2iD/+XycWaVb/MgXN59ISOl9wtPAsGE+YWM1A+JVafZjCZ76gsDw=="
+      },
+      "valid": false,
+      "error": "revocation"
+    },
+    {
+      "name": "revocation order that has expired",
+      "expect": "revocation",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5nX2lkIjoiYm5kX3dlYjA0X3BvcnRhbCIsImNhIjp7ImNvbm5lY3RvciI6ImxldHNlbmNyeXB0LXByb2QiLCJkaXJlY3RvcnlfdXJsIjoiaHR0cHM6Ly9hY21lLXYwMi5hcGkubGV0c2VuY3J5cHQub3JnL2RpcmVjdG9yeSJ9LCJleHBpcmVzX2F0IjoiMjAyNy0wMS0wOFQwMDowMDowMFoiLCJmaW5nZXJwcmludF9zaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wMVQwMDowMDowMFoiLCJvcmRlcl9pZCI6InJldl8wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwicmV2b2tlX2luX3VzZSI6ZmFsc2UsInNlcmlhbCI6IjRhN2YiLCJ0ZW5hbnQiOiJleGFtcGxlY29ycCIsInR5cGUiOiJxdWFya3NoaWVsZC5jbG0ucmV2b2NhdGlvbiJ9",
+        "signature": "ORLGcB15aM6rhECg2VbqlDjKPkm5rxOtTvIyigQ7UaJui+gE2x62ZBGXHiqX+uUSMuvw98zIb0MAEgIRVVhZAw=="
+      },
+      "valid": true,
+      "time_error": "has expired"
+    },
+    {
+      "name": "revocation order dated in the future",
+      "expect": "revocation",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5nX2lkIjoiYm5kX3dlYjA0X3BvcnRhbCIsImNhIjp7ImNvbm5lY3RvciI6ImxldHNlbmNyeXB0LXByb2QiLCJkaXJlY3RvcnlfdXJsIjoiaHR0cHM6Ly9hY21lLXYwMi5hcGkubGV0c2VuY3J5cHQub3JnL2RpcmVjdG9yeSJ9LCJleHBpcmVzX2F0IjoiMjAyNy0wMS0xOFQwMDowMDowMFoiLCJmaW5nZXJwcmludF9zaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0xMVQwMDowMDowMFoiLCJvcmRlcl9pZCI6InJldl8wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwicmV2b2tlX2luX3VzZSI6ZmFsc2UsInNlcmlhbCI6IjRhN2YiLCJ0ZW5hbnQiOiJleGFtcGxlY29ycCIsInR5cGUiOiJxdWFya3NoaWVsZC5jbG0ucmV2b2NhdGlvbiJ9",
+        "signature": "IWxHEpUC80BBFoFPTXfSw+sZ8mcsFQMfYvb2mry8GEpSedmDisjQaD0PfdH80bHlsG2mDjhIXlngDO1hrcxEAA=="
+      },
+      "valid": true,
+      "time_error": "dated in the future"
+    },
+    {
       "name": "good approver key statement",
       "expect": "approver_key",
       "signed": {

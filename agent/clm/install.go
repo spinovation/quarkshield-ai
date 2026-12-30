@@ -626,6 +626,9 @@ func Deploy(ctx context.Context, dir string, j *Job, g *Grant, chainPEM string, 
 	}
 	removeVersion(dir, bdir, j, version)
 	if stage == "test" {
+		if note := revokedNote(dir, j.BindingID, bdir, from); note != "" {
+			return attention("old_certificate_revoked", "the service's configuration test failed with the new certificate (%v), and the old one was kept. %s", err, note)
+		}
 		return rolledBack("config_test_failed", "the service's configuration test failed with the new certificate, and the old one was kept: %v", err)
 	}
 	if _, rerr := testAndReload(ctx, cmds); rerr != nil {
@@ -634,7 +637,23 @@ func Deploy(ctx context.Context, dir string, j *Job, g *Grant, chainPEM string, 
 	if out := confirmOld(ctx, bdir, from, g, opt); out != nil {
 		return *out
 	}
+	if note := revokedNote(dir, j.BindingID, bdir, from); note != "" {
+		return attention("old_certificate_revoked", "the service did not reload with the new certificate (%v), and the old one is back in place. %s", err, note)
+	}
 	return rolledBack("reload_failed", "the service did not reload with the new certificate, and the old one is back in place: %v", err)
+}
+
+// revokedNote says so when the version a roll back left in service holds a certificate
+// the approver ordered revoked. A job that ends that way needs a person.
+func revokedNote(dir, bindingID, bdir, version string) string {
+	if version == "" {
+		return ""
+	}
+	leaf, err := versionLeaf(bdir, version)
+	if err != nil || !isRevoked(dir, bindingID, fingerprintOf(leaf)) {
+		return ""
+	}
+	return "The approver ordered that old certificate revoked, so the service needs a new certificate now."
 }
 
 // removeVersion removes a version that will not be used, and the key kept for its job.
@@ -666,7 +685,8 @@ func confirmOld(ctx context.Context, bdir, from string, g *Grant, opt InstallOpt
 }
 
 // Verify checks that the service presents the certificate this job installed. If it
-// does not, the previous certificate is put back, provided it has not expired.
+// does not, the previous certificate is put back, provided it has not expired and the
+// approver has not ordered it revoked.
 func Verify(ctx context.Context, dir string, j *Job, g *Grant, opt InstallOptions) Outcome {
 	opt = opt.withDefaults()
 	bdir := BindingDir(dir, j.BindingID)
@@ -702,6 +722,9 @@ func Verify(ctx context.Context, dir string, j *Job, g *Grant, opt InstallOption
 	}
 	if !opt.Now().Before(old.NotAfter) {
 		return attention("verify_failed", "the service does not present the new certificate (%v). The earlier one expired on %s, so it was not put back", served, old.NotAfter.UTC().Format("2006-01-02"))
+	}
+	if isRevoked(dir, j.BindingID, fingerprintOf(old)) {
+		return attention("old_certificate_revoked", "the service does not present the new certificate (%v). The approver ordered the earlier one revoked, so it was not put back", served)
 	}
 	cmds, err := commandsFor(dir, g.Target.Action)
 	if err != nil {

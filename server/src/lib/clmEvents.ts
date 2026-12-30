@@ -94,7 +94,7 @@ export const exportClmEvents = async (tenant: string, now = new Date()): Promise
 };
 
 /** Details of an event that the console's activity list may show. Everything else stays in the export. */
-const ACTIVITY_DETAILS = ['binding_id', 'device_id', 'label', 'host', 'role', 'key_id', 'error_code', 'trigger', 'state', 'plan', 'grant_version'] as const;
+const ACTIVITY_DETAILS = ['binding_id', 'device_id', 'label', 'host', 'role', 'key_id', 'error_code', 'trigger', 'state', 'plan', 'grant_version', 'order_id', 'reason'] as const;
 
 export interface ClmActivityItem { seq: number; eventType: string; jobId: string | null; actor: string; createdAt: string; details: Record<string, string | number> }
 

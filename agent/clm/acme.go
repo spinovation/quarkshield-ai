@@ -9,7 +9,9 @@ package clm
 // which certificate an order replaces, and pick up an order it placed before the
 // program stopped.
 //
-// What it does not do: TLS-ALPN-01 and revocation.
+// It can ask the CA to revoke a certificate its account ordered.
+//
+// What it does not do: TLS-ALPN-01.
 
 import (
 	"bytes"
@@ -176,7 +178,9 @@ type acmeDirectory struct {
 	NewOrder   string `json:"newOrder"`
 	// RenewalInfo is empty when the CA does not offer renewal information.
 	RenewalInfo string `json:"renewalInfo"`
-	Meta        struct {
+	// RevokeCert is empty when the CA does not take revocation requests.
+	RevokeCert string `json:"revokeCert"`
+	Meta       struct {
 		ExternalAccountRequired bool `json:"externalAccountRequired"`
 	} `json:"meta"`
 }
@@ -927,4 +931,47 @@ func (c *ACMEClient) RenewalInfo(ctx context.Context, cert *x509.Certificate) (*
 		info.ExplanationURL = body.ExplanationURL
 	}
 	return info, nil
+}
+
+// ErrNoRevocation says the CA's directory has no address for revocation requests.
+var ErrNoRevocation = errors.New("the certificate authority does not take revocation requests")
+
+// Revoke asks the CA to revoke a certificate that this account ordered, with a reason
+// code from RFC 5280. It reports true when the CA says the certificate was revoked
+// already, which is the outcome asked for.
+//
+// The account must exist. One is never created here: an account made for the purpose
+// could not have ordered the certificate, and so could not revoke it.
+func (c *ACMEClient) Revoke(ctx context.Context, cert *x509.Certificate, reason int) (alreadyRevoked bool, err error) {
+	if cert == nil {
+		return false, errors.New("no certificate to revoke")
+	}
+	if c.AccountKey == nil || c.AccountKey.Curve != elliptic.P256() {
+		return false, errors.New("the account key must be an ECDSA P-256 key")
+	}
+	if err := c.loadDirectory(ctx); err != nil {
+		return false, err
+	}
+	if c.dir.RevokeCert == "" {
+		return false, ErrNoRevocation
+	}
+	if err := checkURL(c.dir.RevokeCert); err != nil {
+		return false, err
+	}
+	ar, _, err := c.post(ctx, c.dir.NewAccount, map[string]any{"onlyReturnExisting": true}, true, "")
+	if err != nil {
+		return false, err
+	}
+	if c.kid = ar.Header.Get("Location"); c.kid == "" {
+		return false, &ACMEError{Status: ar.StatusCode, Detail: "the account has no address"}
+	}
+	if err := checkURL(c.kid); err != nil {
+		return false, err
+	}
+	_, _, err = c.post(ctx, c.dir.RevokeCert, map[string]any{"certificate": b64url.EncodeToString(cert.Raw), "reason": reason}, false, "")
+	var ae *ACMEError
+	if errors.As(err, &ae) && strings.HasSuffix(ae.Type, ":alreadyRevoked") {
+		return true, nil
+	}
+	return false, err
 }

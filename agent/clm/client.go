@@ -145,3 +145,47 @@ func (c *Client) ReportRenewalInfo(bindingID, fingerprintSHA256 string, info *Re
 func (c *Client) ReportInstalled(bindingID, certPEM string) error {
 	return c.Do("POST", "/api/clm/device/bindings/"+bindingID+"/installed", map[string]any{"certificate_pem": certPEM}, nil)
 }
+
+// LeasedRevocation is a revocation order handed to a runner. Signed is the approver's
+// order; the runner checks it against the pinned approver key. CertificatePEM is public
+// and is checked against the order before it is used.
+type LeasedRevocation struct {
+	ID             string `json:"id"`
+	Signed         Signed `json:"signed"`
+	CertificatePEM string `json:"certificate_pem"`
+}
+
+// LeaseRevocation asks for the next revocation order this runner may carry out. It
+// returns nil when there is none.
+func (c *Client) LeaseRevocation() (*LeasedRevocation, error) {
+	var out struct {
+		Revocation *LeasedRevocation `json:"revocation"`
+	}
+	if err := c.Do("POST", "/api/clm/device/revocations/lease", map[string]any{}, &out); err != nil {
+		return nil, err
+	}
+	return out.Revocation, nil
+}
+
+// ReportRevocation sends the outcome of a revocation order.
+func (c *Client) ReportRevocation(id string, result map[string]any) error {
+	return c.Do("POST", "/api/clm/device/revocations/"+id+"/result", result, nil)
+}
+
+// RevocationOrders lists the approver's revocation orders for the bindings of this
+// device. A helper uses them to know which certificates must not be put back in service.
+func (c *Client) RevocationOrders() ([]Signed, error) {
+	var out struct {
+		Revocations []struct {
+			Signed Signed `json:"signed"`
+		} `json:"revocations"`
+	}
+	if err := c.Do("GET", "/api/clm/device/revocations", nil, &out); err != nil {
+		return nil, err
+	}
+	orders := make([]Signed, 0, len(out.Revocations))
+	for _, r := range out.Revocations {
+		orders = append(orders, r.Signed)
+	}
+	return orders, nil
+}

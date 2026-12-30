@@ -73,6 +73,9 @@ const EVENT: Record<string, string> = {
   BINDING_CREATED: 'Certificate added to automation', BINDING_PAUSED: 'Certificate paused', BINDING_RESUMED: 'Certificate resumed', GRANT_ACCEPTED: 'Signed grant accepted',
   ENROLL_CODE_CREATED: 'Enrollment code created', DEVICE_ENROLLED: 'Device enrolled', DEVICE_REVOKED: 'Device revoked',
   APPROVER_KEY_REGISTERED: 'Approver key registered', APPROVER_KEY_REVOKED: 'Approver key revoked',
+  REVOCATION_ORDERED: 'Revocation order accepted', REVOCATION_LEASED: 'Revocation handed to the runner', REVOCATION_REQUESTED: 'Certificate revoked',
+  REVOCATION_RETRY: 'Revocation will be tried again', REVOCATION_FAILED: 'Revocation failed', REVOCATION_REFUSED: 'Runner refused a revocation order',
+  REVOCATION_CANCELLED: 'Revocation order withdrawn',
   JOB_SCHEDULED: 'Renewal started', JOB_LEASED: 'Step handed to a device', JOB_CANCELLED: 'Renewal cancelled',
   KEY_GENERATED: 'New key created on the web server', CERT_ORDERED: 'Certificate ordered', CERT_ISSUED: 'Certificate issued',
   CERT_DEPLOYED: 'Certificate installed', CERT_VERIFIED: 'Installed certificate verified', CERT_REPORTED: 'Installed certificate reported',
@@ -82,7 +85,7 @@ const EVENT: Record<string, string> = {
   LICENSE_GRANTED: 'License granted', LICENSE_CHANGED: 'License changed', LICENSE_SUSPENDED: 'License suspended',
   LICENSE_RESUMED: 'License resumed', LICENSE_REVOKED: 'License withdrawn', CLM_LICENSE_LIMIT: 'License limit reached',
 };
-const BAD_EVENTS = new Set(['JOB_FAILED', 'JOB_NEEDS_ATTENTION', 'JOB_ROLLED_BACK', 'CERT_REJECTED', 'JOB_REFUSED_BY_DEVICE', 'LICENSE_SUSPENDED', 'LICENSE_REVOKED', 'CLM_LICENSE_LIMIT']);
+const BAD_EVENTS = new Set(['REVOCATION_FAILED', 'REVOCATION_REFUSED', 'JOB_FAILED', 'JOB_NEEDS_ATTENTION', 'JOB_ROLLED_BACK', 'CERT_REJECTED', 'JOB_REFUSED_BY_DEVICE', 'LICENSE_SUSPENDED', 'LICENSE_REVOKED', 'CLM_LICENSE_LIMIT']);
 const eventLabel = (t: string) => EVENT[t] || sentence(t.toLowerCase().replace(/_/g, ' ')).replace(/\.$/, '');
 const actorText = (a: string) => a.replace(/^user:/, '').replace(/^device:/, 'device ').replace(/^platform:/, 'QuarkShield staff, ').replace(/^system:?/, 'QuarkShield ');
 

@@ -746,6 +746,41 @@ CREATE INDEX IF NOT EXISTS idx_clm_jobs_tenant ON clm_jobs (tenant_name, created
 -- A binding has at most one job in progress.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_clm_jobs_one_active ON clm_jobs (binding_id) WHERE active;
 
+-- clm_revocations: the approver's signed orders to revoke one certificate each. The
+-- console stores and passes an order on; it cannot write one. A runner named in the
+-- binding's grant checks the order against the approver key it pinned, then asks the
+-- certificate authority. REQUESTED means the authority accepted the request.
+CREATE TABLE IF NOT EXISTS clm_revocations (
+  id               TEXT PRIMARY KEY,                        -- the order_id the approver signed
+  tenant_name      VARCHAR(255) NOT NULL,
+  binding_id       TEXT NOT NULL REFERENCES clm_bindings(id),
+  body             TEXT NOT NULL,
+  body_sha256      TEXT NOT NULL,
+  signature        TEXT NOT NULL,
+  approver_key_id  TEXT NOT NULL,
+  cert_fingerprint TEXT NOT NULL,
+  cert_serial      TEXT NOT NULL,
+  certificate_pem  TEXT NOT NULL,
+  reason           VARCHAR(40) NOT NULL,
+  revoke_in_use    BOOLEAN NOT NULL DEFAULT false,
+  state            VARCHAR(20) NOT NULL DEFAULT 'QUEUED',   -- QUEUED | REQUESTED | FAILED | CANCELLED
+  already_revoked  BOOLEAN,                                 -- the authority said it was revoked before the request
+  attempts         INTEGER NOT NULL DEFAULT 0,
+  lease_device_id  TEXT,
+  lease_expires_at TIMESTAMP WITH TIME ZONE,
+  not_before       TIMESTAMP WITH TIME ZONE,
+  error_code       TEXT,
+  error_message    TEXT,
+  expires_at       TIMESTAMP WITH TIME ZONE NOT NULL,
+  created_by       TEXT NOT NULL,
+  created_at       TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at       TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  closed_at        TIMESTAMP WITH TIME ZONE
+);
+CREATE INDEX IF NOT EXISTS idx_clm_revocations_tenant ON clm_revocations (tenant_name, created_at);
+-- A certificate has at most one order waiting.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_clm_revocations_one_open ON clm_revocations (tenant_name, cert_fingerprint) WHERE state = 'QUEUED';
+
 -- =========================================================================
 -- 9. HYBRID QUANTUM TLS REVERSE PROXIES
 -- =========================================================================

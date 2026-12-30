@@ -56,6 +56,16 @@ func goodGrant() map[string]interface{} {
 	}
 }
 
+// goodRevocation is an order for a certificate of the good grant's binding.
+func goodRevocation() map[string]interface{} {
+	return map[string]interface{}{
+		"type": RevocationType, "order_id": "rev_01", "tenant": "examplecorp", "binding_id": "bnd_web04_portal",
+		"fingerprint_sha256": strings.Repeat("ab", 32), "serial": "4a7f", "reason": "key_compromise",
+		"ca":            map[string]interface{}{"connector": "letsencrypt-prod", "directory_url": "https://acme-v02.api.letsencrypt.org/directory"},
+		"revoke_in_use": false, "issued_at": "2027-01-09T00:00:00Z", "expires_at": "2027-01-16T00:00:00Z",
+	}
+}
+
 func must(t *testing.T, v interface{}) []byte {
 	t.Helper()
 	b, err := Canonical(v)
@@ -67,7 +77,7 @@ func must(t *testing.T, v interface{}) []byte {
 
 type vectorCase struct {
 	Name      string `json:"name"`
-	Expect    string `json:"expect"` // grant | enrollment | approver_key
+	Expect    string `json:"expect"` // grant | enrollment | revocation | approver_key
 	Signed    Signed `json:"signed"`
 	Valid     bool   `json:"valid"`
 	Error     string `json:"error,omitempty"`      // part of the refusal message
@@ -249,6 +259,36 @@ func buildVectors(t *testing.T) vectors {
 	})), "does not match the device public key")
 	add("enrollment with an unknown role", "enrollment", Sign(approver, enroll(func(m map[string]interface{}) { m["role"] = "admin" })), "enrollment.role")
 	add("grant presented as an enrollment", "enrollment", Sign(approver, good), "enrollment")
+
+	// --- revocation order ---
+	revoke := func(edit func(m map[string]interface{})) []byte {
+		m := goodRevocation()
+		edit(m)
+		return must(t, m)
+	}
+	noEdit := func(map[string]interface{}) {}
+	add("good revocation order", "revocation", Sign(approver, revoke(noEdit)), "")
+	add("revocation order signed by another key", "revocation", Sign(attacker, revoke(noEdit)), "signed by a different key")
+	add("revocation order with an unknown reason", "revocation", Sign(approver, revoke(func(m map[string]interface{}) { m["reason"] = "because" })), "revocation.reason")
+	add("revocation order with an extra field", "revocation", Sign(approver, revoke(func(m map[string]interface{}) { m["all_certificates"] = true })), "unknown field")
+	add("revocation order without revoke_in_use", "revocation", Sign(approver, revoke(func(m map[string]interface{}) { delete(m, "revoke_in_use") })), "revoke_in_use")
+	add("revocation order with an uppercase serial", "revocation", Sign(approver, revoke(func(m map[string]interface{}) { m["serial"] = "4A7F" })), "revocation.serial")
+	add("revocation order whose serial starts with zero", "revocation", Sign(approver, revoke(func(m map[string]interface{}) { m["serial"] = "04a7f" })), "must not start with a zero")
+	add("revocation order that waits longer than 30 days", "revocation", Sign(approver, revoke(func(m map[string]interface{}) { m["expires_at"] = "2027-02-09T00:00:01Z" })), "at most 30 days")
+	add("revocation order that ends before it starts", "revocation", Sign(approver, revoke(func(m map[string]interface{}) { m["expires_at"] = "2027-01-08T00:00:00Z" })), "after issued_at")
+	add("revocation order with a plain http CA address", "revocation", Sign(approver, revoke(func(m map[string]interface{}) {
+		m["ca"] = map[string]interface{}{"connector": "letsencrypt-prod", "directory_url": "http://acme-v02.api.letsencrypt.org/directory"}
+	})), "directory_url")
+	add("grant presented as a revocation order", "revocation", Sign(approver, good), "revocation")
+	v.Cases = append(v.Cases,
+		vectorCase{Name: "revocation order that has expired", Expect: "revocation", Valid: true, TimeError: "has expired",
+			Signed: Sign(approver, revoke(func(m map[string]interface{}) {
+				m["issued_at"], m["expires_at"] = "2027-01-01T00:00:00Z", "2027-01-08T00:00:00Z"
+			}))},
+		vectorCase{Name: "revocation order dated in the future", Expect: "revocation", Valid: true, TimeError: "dated in the future",
+			Signed: Sign(approver, revoke(func(m map[string]interface{}) {
+				m["issued_at"], m["expires_at"] = "2027-01-11T00:00:00Z", "2027-01-18T00:00:00Z"
+			}))})
 
 	// --- approver key statement (self-signed) ---
 	stmt := func(key ed25519.PrivateKey, pub ed25519.PublicKey) Signed {
@@ -469,6 +509,11 @@ func TestVectors(t *testing.T) {
 			}
 		case c.Expect == "enrollment":
 			_, err = VerifyEnrollment(signed, pub)
+		case c.Expect == "revocation":
+			var r *Revocation
+			if r, err = VerifyRevocation(signed, pub); err == nil {
+				timeErr = r.CheckTime(now)
+			}
 		case c.Expect == "approver_key":
 			_, _, err = VerifyApproverKey(signed)
 		default:

@@ -15,6 +15,7 @@ import { getCertAlertSettings, saveCertAlertSettings, testCertAlert } from '../c
 import { listApproverKeys, registerApproverKey, revokeApproverKey, exportClmAudit, listClmActivity } from '../controllers/clmController';
 import { requireClmDevice, listClmDevices, createEnrollCode, enrollClmDevice, revokeClmDevice, getClmDeviceSelf } from '../controllers/clmDeviceController';
 import { listClmJobs, createClmJob, cancelClmJob, leaseClmJob, reportClmJobResult, reportClmInstalled, getClmRenewalChecks, reportClmRenewalInfo } from '../controllers/clmJobController';
+import { listClmRevocations, uploadClmRevocation, cancelClmRevocation, leaseClmRevocation, reportClmRevocation, getClmDeviceRevocations } from '../controllers/clmRevocationController';
 import { getOwnClmLicense, listClmLicenses, putClmLicense, changeClmLicenseStatus } from '../controllers/clmLicenseController';
 import { listClmBindings, createClmBinding, pauseClmBinding, uploadClmGrant, getClmDeviceGrants } from '../controllers/clmGrantController';
 import { getPkiHierarchy, getPkiReadiness, getCaBlastRadius, probePkiChain } from '../controllers/pkiHierarchyController';
@@ -226,6 +227,9 @@ router.post('/clm/grants', ...clm, requireTenantAdmin, uploadClmGrant);
 router.get('/clm/jobs', ...clmKept, listClmJobs);
 router.post('/clm/jobs', ...clm, requireTenantAdmin, createClmJob);
 router.post('/clm/jobs/:id/cancel', ...clmKept, requireTenantAdmin, cancelClmJob);
+router.get('/clm/revocations', ...clmKept, listClmRevocations);
+router.post('/clm/revocations', ...clm, requireTenantAdmin, uploadClmRevocation);
+router.post('/clm/revocations/:id/cancel', ...clmKept, requireTenantAdmin, cancelClmRevocation);
 // The CLM license itself: platform administrators only.
 router.get('/admin/clm/licenses', requirePlatformAdmin, listClmLicenses);
 router.put('/admin/clients/:name/clm-license', requirePlatformAdmin, putClmLicense);
@@ -237,6 +241,9 @@ router.get('/clm/device/self', requireClmDevice, getClmDeviceSelf);
 router.get('/clm/device/grants', requireClmDevice, getClmDeviceGrants);
 router.post('/clm/device/lease', requireClmDevice, leaseClmJob);
 router.post('/clm/device/jobs/:id/result', requireClmDevice, reportClmJobResult);
+router.get('/clm/device/revocations', requireClmDevice, getClmDeviceRevocations);
+router.post('/clm/device/revocations/lease', requireClmDevice, leaseClmRevocation);
+router.post('/clm/device/revocations/:id/result', requireClmDevice, reportClmRevocation);
 router.post('/clm/device/bindings/:id/installed', requireClmDevice, reportClmInstalled);
 router.get('/clm/device/renewal-info', requireClmDevice, getClmRenewalChecks);
 router.post('/clm/device/bindings/:id/renewal-info', requireClmDevice, reportClmRenewalInfo);
