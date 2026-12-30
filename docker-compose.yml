@@ -53,6 +53,8 @@ services:
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
       - TWO_FACTOR_ENC_KEY=${TWO_FACTOR_ENC_KEY:-}
       - CONNECTOR_ENC_KEY=${CONNECTOR_ENC_KEY:-}
+      # Last day old-format password hashes (bcrypt) are accepted. Empty = still accepted.
+      - LEGACY_PASSWORD_HASH_UNTIL=${LEGACY_PASSWORD_HASH_UNTIL:-}
       - CBOM_SIGNING_SECRET=${CBOM_SIGNING_SECRET:-}
       - BOOTSTRAP_ADMIN_EMAIL=${BOOTSTRAP_ADMIN_EMAIL:-root@quarkshield.ai}
       - BOOTSTRAP_ADMIN_PASSWORD=${BOOTSTRAP_ADMIN_PASSWORD:-}
