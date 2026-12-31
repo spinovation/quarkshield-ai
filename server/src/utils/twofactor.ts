@@ -18,9 +18,11 @@ const keys = atRestKeys('two-factor', ['TWO_FACTOR_ENC_KEY', 'JWT_SECRET'], 'dev
 const TOTP_STEP_SECONDS = 30;
 const TOTP_DIGITS = 6;
 const SECRET_BYTES = 20;
-// Steps accepted either side of the current one. 0 matches the previous behaviour
-// (the library this replaces defaulted to no tolerance).
-const TOTP_WINDOW = 0;
+// Steps accepted either side of the current one. 1 (= ±30s) tolerates the clock
+// skew between the user's phone and the server, and a code typed as a 30s window
+// rolls over, so a correct code is not rejected during enrolment or login. This is
+// the usual authenticator-app default; the extra accepted window is still only 90s.
+const TOTP_WINDOW = 1;
 
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
