@@ -220,7 +220,7 @@ CREATE TABLE IF NOT EXISTS admin_clients (
   status VARCHAR(50) DEFAULT 'active',
   subscription_tier VARCHAR(50) DEFAULT 'growth',
   mca_limit INTEGER DEFAULT 250,
-  two_factor_policy VARCHAR(50) DEFAULT 'optional',
+  two_factor_policy VARCHAR(50) DEFAULT 'mandatory',
   user_count INTEGER DEFAULT 1,
   asset_count INTEGER DEFAULT 0,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
@@ -228,7 +228,7 @@ CREATE TABLE IF NOT EXISTS admin_clients (
 
 -- Idempotent schema migrations for existing databases
 ALTER TABLE admin_clients ADD COLUMN IF NOT EXISTS display_name VARCHAR(255);
-ALTER TABLE admin_clients ADD COLUMN IF NOT EXISTS two_factor_policy VARCHAR(50) DEFAULT 'optional';
+ALTER TABLE admin_clients ADD COLUMN IF NOT EXISTS two_factor_policy VARCHAR(50) DEFAULT 'mandatory';
 ALTER TABLE admin_clients ADD COLUMN IF NOT EXISTS contact_name VARCHAR(255);
 ALTER TABLE admin_clients ADD COLUMN IF NOT EXISTS admin_email VARCHAR(255);
 ALTER TABLE admin_clients ADD COLUMN IF NOT EXISTS phone VARCHAR(50);
