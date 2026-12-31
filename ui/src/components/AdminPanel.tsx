@@ -198,6 +198,90 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
   const [operatorToReset2FA, setOperatorToReset2FA] = useState<PlatformOperator | null>(null);
   const [opToast, setOpToast] = useState<string | null>(null);
 
+  // ---- Super-admin 2FA (TOTP) self-enrolment ----
+  // The /api/2fa/* routes act on the logged-in account (admin_users for a superadmin or
+  // operator session), so the console enrols its own second factor with the same real
+  // flow the tenant portal uses: setup -> QR -> verify -> one-time recovery codes.
+  const [show2faModal, setShow2faModal] = useState(false);
+  const [twoFaEnabled, setTwoFaEnabled] = useState<boolean | null>(null);
+  const [totpSetup, setTotpSetup] = useState<{ qrDataUrl: string; secret: string } | null>(null);
+  const [totpLoading, setTotpLoading] = useState(false);
+  const [totpError, setTotpError] = useState<string | null>(null);
+  const [totpCode, setTotpCode] = useState('');
+  const [totpRecoveryCodes, setTotpRecoveryCodes] = useState<string[] | null>(null);
+  const [totpSuccess, setTotpSuccess] = useState(false);
+  const [disablingTwoFa, setDisablingTwoFa] = useState(false);
+
+  const fetchTwoFaStatus = async () => {
+    try {
+      const res = await fetch('/api/2fa/status');
+      const data: any = await res.json().catch(() => null);
+      if (res.ok && data) setTwoFaEnabled(!!data.enabled);
+    } catch { /* leave status unknown */ }
+  };
+
+  const startAdminTotpSetup = async () => {
+    setTotpLoading(true); setTotpError(null); setTotpRecoveryCodes(null); setTotpSuccess(false);
+    try {
+      const res = await fetch('/api/2fa/setup', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
+      });
+      const data: any = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) throw new Error(data?.error || 'Could not start two-factor setup. Please try again.');
+      setTotpSetup({ qrDataUrl: data.qrDataUrl, secret: data.secret });
+    } catch (err: any) {
+      setTotpError(err.message || 'Could not start two-factor setup.');
+    } finally { setTotpLoading(false); }
+  };
+
+  const submitAdminTotpVerify = async () => {
+    if (totpCode.length !== 6) { setTotpError('Enter the 6-digit code from your authenticator app.'); return; }
+    setTotpLoading(true); setTotpError(null);
+    try {
+      const res = await fetch('/api/2fa/verify', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: totpCode })
+      });
+      const data: any = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) throw new Error(data?.error || 'Invalid code. Try again.');
+      setTotpRecoveryCodes(Array.isArray(data.recoveryCodes) ? data.recoveryCodes : null);
+      setTotpSuccess(true); setTwoFaEnabled(true); setTotpCode('');
+    } catch (err: any) {
+      setTotpError(err.message || 'Invalid code. Try again.');
+    } finally { setTotpLoading(false); }
+  };
+
+  const submitAdminTotpDisable = async () => {
+    if (totpCode.length !== 6) { setTotpError('Enter your current 6-digit code to disable 2FA.'); return; }
+    setTotpLoading(true); setTotpError(null);
+    try {
+      const res = await fetch('/api/2fa/disable', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: totpCode })
+      });
+      const data: any = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) throw new Error(data?.error || 'Invalid code.');
+      setTwoFaEnabled(false); setDisablingTwoFa(false); setTotpCode('');
+      setTotpSetup(null); setTotpRecoveryCodes(null); setTotpSuccess(false);
+    } catch (err: any) {
+      setTotpError(err.message || 'Invalid code.');
+    } finally { setTotpLoading(false); }
+  };
+
+  const closeTwoFaModal = () => {
+    setShow2faModal(false); setTotpSetup(null); setTotpError(null);
+    setTotpRecoveryCodes(null); setTotpSuccess(false); setTotpCode(''); setDisablingTwoFa(false);
+  };
+
+  // Load current 2FA status once on mount.
+  useEffect(() => { fetchTwoFaStatus(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  // When the enrol modal opens: re-check status if unknown, else auto-fetch the QR/secret
+  // if 2FA is not yet enabled so the code is ready without an extra click.
+  useEffect(() => {
+    if (!show2faModal) return;
+    if (twoFaEnabled === null) { fetchTwoFaStatus(); return; }
+    if (twoFaEnabled === false && !totpSetup && !totpLoading && !totpSuccess) startAdminTotpSetup();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show2faModal, twoFaEnabled]);
+
   // Eye toggle for Resend API Key
   const [showResendKey, setShowResendKey] = useState(false);
 
@@ -1919,6 +2003,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
           >
             <RefreshCw size={13} className={(activeSubTab === 'analytics' ? loadingAnalytics : isRefreshing) ? 'spin' : ''} /> 
             {activeSubTab === 'analytics' ? 'Refresh Analytics' : activeSubTab === 'licenses' ? 'Refresh Licenses' : 'Refresh Registry'}
+          </button>
+          <button
+            className="btn-secondary"
+            onClick={() => setShow2faModal(true)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              borderRadius: '6px',
+              padding: '0.45rem 0.95rem',
+              fontSize: '0.85rem',
+              color: twoFaEnabled ? '#059669' : '#b45309',
+              borderColor: twoFaEnabled ? 'rgba(5, 150, 105, 0.35)' : 'rgba(180, 83, 9, 0.35)',
+              background: twoFaEnabled ? 'rgba(5, 150, 105, 0.07)' : 'rgba(180, 83, 9, 0.07)',
+              cursor: 'pointer'
+            }}
+            title="Two-factor authentication for your account"
+          >
+            {twoFaEnabled ? <ShieldCheck size={13} /> : <ShieldAlert size={13} />}
+            <span>{twoFaEnabled === null ? '2FA' : twoFaEnabled ? '2FA: On' : 'Enable 2FA'}</span>
           </button>
           {onLogout && (
             <button
@@ -7595,6 +7699,94 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentUserEmail, onLogo
                 Done
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Super-admin 2FA (TOTP) enrol / status / disable */}
+      {show2faModal && (
+        <div
+          onClick={closeTwoFaModal}
+          style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(15,23,42,0.45)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '1.5rem' }}
+        >
+          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 440, background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 16, boxShadow: '0 20px 60px rgba(15,23,42,0.25)', padding: '1.75rem', maxHeight: '90vh', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                <div style={{ width: 38, height: 38, borderRadius: 10, background: 'rgba(2,132,199,0.1)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <ShieldCheck size={20} color="#0284c7" />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>Two-Factor Authentication</h3>
+                  <p style={{ margin: 0, fontSize: '0.76rem', color: '#64748b' }}>{currentUserEmail || 'Super Admin account'}</p>
+                </div>
+              </div>
+              <button onClick={closeTwoFaModal} aria-label="Close" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', padding: 4 }}><X size={18} /></button>
+            </div>
+
+            {totpSuccess ? (
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'rgba(5,150,105,0.13)', border: '1px solid rgba(5,150,105,0.4)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '0.75rem' }}>
+                  <CheckCircle2 size={26} color="#059669" />
+                </div>
+                <h4 style={{ margin: '0 0 0.35rem', fontSize: '1rem', color: '#0f172a' }}>Two-factor authentication enabled</h4>
+                <p style={{ margin: '0 0 1rem', color: '#475569', fontSize: '0.83rem', lineHeight: 1.5 }}>You'll be asked for a code from your authenticator at every console sign-in.</p>
+                {totpRecoveryCodes && totpRecoveryCodes.length > 0 && (
+                  <div style={{ textAlign: 'left', margin: '0 0 1.1rem', padding: '0.85rem 1rem', background: 'rgba(217,119,6,0.07)', border: '1px solid rgba(217,119,6,0.3)', borderRadius: 8 }}>
+                    <p style={{ margin: '0 0 0.5rem', fontSize: '0.77rem', fontWeight: 700, color: '#92400e' }}>Save these recovery codes now — shown only once. Each lets you sign in if you lose your authenticator.</p>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.3rem 1rem', fontFamily: 'monospace', fontSize: '0.82rem', color: '#0f172a' }}>
+                      {totpRecoveryCodes.map((rc) => (<span key={rc}>{rc}</span>))}
+                    </div>
+                    <button onClick={() => { navigator.clipboard.writeText(totpRecoveryCodes.join('\n')); alert('Recovery codes copied to clipboard.'); }} className="btn-secondary" style={{ marginTop: '0.6rem', padding: '0.3rem 0.7rem', fontSize: '0.72rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}><Copy size={12} /> Copy codes</button>
+                  </div>
+                )}
+                <button onClick={closeTwoFaModal} className="btn-primary" style={{ width: '100%', padding: '0.7rem', fontSize: '0.88rem', fontWeight: 600 }}>Done</button>
+              </div>
+            ) : twoFaEnabled === null ? (
+              <p style={{ textAlign: 'center', color: '#64748b', fontSize: '0.85rem', padding: '1.5rem 0' }}>Checking status…</p>
+            ) : twoFaEnabled && !disablingTwoFa ? (
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.7rem 0.9rem', background: 'rgba(5,150,105,0.08)', border: '1px solid rgba(5,150,105,0.3)', borderRadius: 8, color: '#047857', fontSize: '0.84rem', marginBottom: '1.1rem' }}>
+                  <ShieldCheck size={16} /> <span>Two-factor authentication is <strong>enabled</strong> on this account.</span>
+                </div>
+                <button onClick={() => { setDisablingTwoFa(true); setTotpError(null); setTotpCode(''); }} className="btn-secondary" style={{ width: '100%', padding: '0.6rem', fontSize: '0.84rem', color: '#dc2626', borderColor: 'rgba(220,38,38,0.35)' }}>Disable 2FA</button>
+              </div>
+            ) : disablingTwoFa ? (
+              <div>
+                <p style={{ margin: '0 0 0.8rem', color: '#475569', fontSize: '0.84rem', lineHeight: 1.5 }}>Enter your current 6-digit authenticator code to turn off two-factor authentication.</p>
+                <input value={totpCode} onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))} onKeyDown={(e) => { if (e.key === 'Enter' && totpCode.length === 6) submitAdminTotpDisable(); }} placeholder="6-digit code" inputMode="numeric" autoComplete="one-time-code" style={{ width: '100%', boxSizing: 'border-box', padding: '0.65rem 0.8rem', fontSize: '0.95rem', letterSpacing: '0.2em', textAlign: 'center', border: '1px solid #e2e8f0', borderRadius: 8, marginBottom: '0.75rem', fontFamily: 'monospace', color: '#0f172a' }} />
+                {totpError && (<div style={{ marginBottom: '0.75rem', padding: '0.5rem 0.75rem', background: 'rgba(220,38,38,0.08)', border: '1px solid rgba(220,38,38,0.3)', borderRadius: 6, color: '#dc2626', fontSize: '0.8rem' }}>{totpError}</div>)}
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <button onClick={() => { setDisablingTwoFa(false); setTotpError(null); setTotpCode(''); }} className="btn-secondary" style={{ flex: 1, padding: '0.6rem', fontSize: '0.84rem' }}>Cancel</button>
+                  <button onClick={submitAdminTotpDisable} disabled={totpLoading || totpCode.length !== 6} className="btn-primary" style={{ flex: 1, padding: '0.6rem', fontSize: '0.84rem', fontWeight: 600, background: '#dc2626', opacity: (totpLoading || totpCode.length !== 6) ? 0.6 : 1 }}>{totpLoading ? 'Disabling…' : 'Disable 2FA'}</button>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <div style={{ padding: '0.6rem 0.85rem', background: 'rgba(2,132,199,0.07)', border: '1px solid rgba(2,132,199,0.25)', borderRadius: 8, color: '#0b5d7a', fontSize: '0.8rem', textAlign: 'center', marginBottom: '1rem', lineHeight: 1.45 }}>
+                  Scan the QR with Google Authenticator, Microsoft Authenticator or 1Password, then enter the 6-digit code to turn on 2FA.
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#ffffff', border: '1px solid #e2e8f0', padding: '0.9rem', borderRadius: 10, margin: '0 auto 1rem', width: 176, height: 176, boxSizing: 'border-box', boxShadow: '0 4px 20px rgba(15,23,42,0.1)' }}>
+                  {totpSetup?.qrDataUrl ? (
+                    <img src={totpSetup.qrDataUrl} alt="Authenticator setup QR code" width={148} height={148} style={{ imageRendering: 'pixelated' }} />
+                  ) : totpError ? (
+                    <span style={{ fontSize: '0.78rem', color: '#dc2626', textAlign: 'center' }}>Couldn't load the QR. <button onClick={startAdminTotpSetup} style={{ background: 'none', border: 'none', color: '#0284c7', cursor: 'pointer', textDecoration: 'underline', padding: 0, fontSize: '0.78rem' }}>Retry</button></span>
+                  ) : (
+                    <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Generating secure QR…</span>
+                  )}
+                </div>
+                <div style={{ marginBottom: '1rem' }}>
+                  <span style={{ display: 'block', fontSize: '0.7rem', color: '#64748b', marginBottom: '0.3rem', textAlign: 'center' }}>Manual key (Base32)</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', justifyContent: 'center' }}>
+                    <code style={{ background: 'rgba(2,132,199,0.08)', padding: '0.35rem 0.6rem', borderRadius: 4, fontSize: '0.78rem', color: '#0b5d7a', border: '1px solid rgba(2,132,199,0.25)', fontFamily: 'monospace', wordBreak: 'break-all' }}>{totpSetup?.secret || '····················'}</code>
+                    <button onClick={() => { if (!totpSetup?.secret) return; navigator.clipboard.writeText(totpSetup.secret); alert('Secret key copied to clipboard.'); }} disabled={!totpSetup?.secret} className="btn-secondary" style={{ padding: '0.35rem 0.6rem', fontSize: '0.72rem' }}><Copy size={12} /></button>
+                  </div>
+                </div>
+                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.04em', color: '#64748b', marginBottom: '0.35rem' }}>VERIFICATION CODE</label>
+                <input value={totpCode} onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))} onKeyDown={(e) => { if (e.key === 'Enter' && totpCode.length === 6 && !!totpSetup) submitAdminTotpVerify(); }} placeholder="Enter 6-digit code" inputMode="numeric" autoComplete="one-time-code" style={{ width: '100%', boxSizing: 'border-box', padding: '0.65rem 0.8rem', fontSize: '0.95rem', letterSpacing: '0.2em', textAlign: 'center', border: '1px solid #e2e8f0', borderRadius: 8, marginBottom: '0.75rem', fontFamily: 'monospace', color: '#0f172a' }} />
+                {totpError && totpSetup && (<div style={{ marginBottom: '0.75rem', padding: '0.5rem 0.75rem', background: 'rgba(220,38,38,0.08)', border: '1px solid rgba(220,38,38,0.3)', borderRadius: 6, color: '#dc2626', fontSize: '0.8rem' }}>{totpError}</div>)}
+                <button onClick={submitAdminTotpVerify} disabled={totpLoading || totpCode.length !== 6 || !totpSetup} className="btn-primary" style={{ width: '100%', padding: '0.7rem', fontSize: '0.88rem', fontWeight: 600, opacity: (totpLoading || totpCode.length !== 6 || !totpSetup) ? 0.6 : 1 }}>{totpLoading ? 'Verifying…' : 'Verify & Enable 2FA'}</button>
+              </div>
+            )}
           </div>
         </div>
       )}
