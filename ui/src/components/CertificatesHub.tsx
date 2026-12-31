@@ -73,7 +73,9 @@ const EVENT: Record<string, string> = {
   BINDING_CREATED: 'Certificate added to automation', BINDING_PAUSED: 'Certificate paused', BINDING_RESUMED: 'Certificate resumed', GRANT_ACCEPTED: 'Signed grant accepted',
   ENROLL_CODE_CREATED: 'Enrollment code created', DEVICE_ENROLLED: 'Device enrolled', DEVICE_REVOKED: 'Device revoked',
   APPROVER_KEY_REGISTERED: 'Approver key registered', APPROVER_KEY_REVOKED: 'Approver key revoked',
-  REVOCATION_ORDERED: 'Revocation order accepted', REVOCATION_LEASED: 'Revocation handed to the runner', REVOCATION_REQUESTED: 'Certificate revoked',
+  REVOCATION_ORDERED: 'Revocation order accepted', REVOCATION_LEASED: 'Revocation handed to the runner', REVOCATION_REQUESTED: 'Revocation accepted by the certificate authority',
+  REVOCATION_CONFIRMED: 'Revocation confirmed in the published list', REVOCATION_NOT_PUBLISHED: 'Revocation cannot be confirmed: no list is named',
+  REVOCATION_UNCONFIRMED: 'Revocation not confirmed in time', REVOCATION_CHECK_ENDED: 'Certificate expired before the revocation was confirmed',
   REVOCATION_RETRY: 'Revocation will be tried again', REVOCATION_FAILED: 'Revocation failed', REVOCATION_REFUSED: 'Runner refused a revocation order',
   REVOCATION_CANCELLED: 'Revocation order withdrawn',
   KEX_APPLIED: 'Key exchange setting written', KEX_VERIFIED: 'Hybrid key exchange verified',
@@ -86,7 +88,7 @@ const EVENT: Record<string, string> = {
   LICENSE_GRANTED: 'License granted', LICENSE_CHANGED: 'License changed', LICENSE_SUSPENDED: 'License suspended',
   LICENSE_RESUMED: 'License resumed', LICENSE_REVOKED: 'License withdrawn', CLM_LICENSE_LIMIT: 'License limit reached',
 };
-const BAD_EVENTS = new Set(['REVOCATION_FAILED', 'REVOCATION_REFUSED', 'JOB_FAILED', 'JOB_NEEDS_ATTENTION', 'JOB_ROLLED_BACK', 'CERT_REJECTED', 'JOB_REFUSED_BY_DEVICE', 'LICENSE_SUSPENDED', 'LICENSE_REVOKED', 'CLM_LICENSE_LIMIT']);
+const BAD_EVENTS = new Set(['REVOCATION_FAILED', 'REVOCATION_REFUSED', 'REVOCATION_UNCONFIRMED', 'JOB_FAILED', 'JOB_NEEDS_ATTENTION', 'JOB_ROLLED_BACK', 'CERT_REJECTED', 'JOB_REFUSED_BY_DEVICE', 'LICENSE_SUSPENDED', 'LICENSE_REVOKED', 'CLM_LICENSE_LIMIT']);
 // The same job events, said for a key exchange change.
 const KEX_EVENT: Record<string, string> = {
   JOB_SCHEDULED: 'Key exchange change started', JOB_CANCELLED: 'Key exchange change cancelled', JOB_CLOSED: 'Key exchange change finished',

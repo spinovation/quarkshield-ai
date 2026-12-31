@@ -126,6 +126,16 @@ type FakeCA struct {
 	Revoked        map[string]int
 	RevokeRequests int
 	issuedTo       map[string]string // certificate SHA-256 -> the account that ordered it
+	// Published revocation list. Lists is a plain HTTP server, as real authorities use
+	// for this: it serves the issuing CA's certificate at /ca.crt and the list at
+	// /list.crl, and every certificate this CA issues names both. HoldList keeps new
+	// revocations out of the list, as an authority that has not published yet. NoLists
+	// issues certificates that name neither address.
+	Lists        *httptest.Server
+	HoldList     bool
+	NoLists      bool
+	ListRequests int
+	issuedSerial map[string]*big.Int // certificate SHA-256 -> serial number
 
 	nonces   map[string]bool
 	accounts map[string]*ecdsa.PublicKey // by account address
@@ -194,6 +204,8 @@ func NewFakeCA() *FakeCA {
 	ca.root, ca.rootKey = mustCA("Pretend Root (tests only)", nil, nil)
 	ca.inter, ca.interKey = mustCA("Pretend Issuing CA (tests only)", ca.root, ca.rootKey)
 	ca.Server = httptest.NewTLSServer(http.HandlerFunc(ca.serve))
+	ca.issuedSerial = map[string]*big.Int{}
+	ca.Lists = httptest.NewServer(http.HandlerFunc(ca.serveLists))
 	ca.initPrivate()
 	return ca
 }
@@ -201,6 +213,7 @@ func NewFakeCA() *FakeCA {
 // Close stops the server.
 func (ca *FakeCA) Close() {
 	ca.Server.Close()
+	ca.Lists.Close()
 	if ca.Update.listener != nil {
 		ca.Update.listener.Close()
 	}
@@ -380,6 +393,10 @@ func (ca *FakeCA) issue(o *order, csr *x509.CertificateRequest) error {
 	tmpl := &x509.Certificate{SerialNumber: serial, Subject: pkix.Name{CommonName: o.names[0]}, DNSNames: names,
 		NotBefore: time.Now().Add(-time.Minute), NotAfter: time.Now().Add(life),
 		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true}
+	if !ca.NoLists {
+		tmpl.CRLDistributionPoints = []string{ca.Lists.URL + "/list.crl"}
+		tmpl.IssuingCertificateURL = []string{ca.Lists.URL + "/ca.crt"}
+	}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, ca.inter, pub, ca.interKey)
 	if err != nil {
 		return err
@@ -392,10 +409,46 @@ func (ca *FakeCA) issue(o *order, csr *x509.CertificateRequest) error {
 		ca.issuedTo = map[string]string{}
 	}
 	ca.issuedTo[hex.EncodeToString(sum[:])] = o.account
+	ca.issuedSerial[hex.EncodeToString(sum[:])] = serial
 	o.chain = string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})) +
 		string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.inter.Raw}))
 	ca.Issued++
 	return nil
+}
+
+// SetHoldList changes HoldList while the CA is serving.
+func (ca *FakeCA) SetHoldList(hold bool) {
+	ca.mu.Lock()
+	ca.HoldList = hold
+	ca.mu.Unlock()
+}
+
+// serveLists publishes the issuing CA's certificate and its revocation list.
+func (ca *FakeCA) serveLists(w http.ResponseWriter, r *http.Request) {
+	ca.mu.Lock()
+	defer ca.mu.Unlock()
+	switch r.URL.Path {
+	case "/ca.crt":
+		_, _ = w.Write(ca.inter.Raw)
+	case "/list.crl":
+		ca.ListRequests++
+		tmpl := &x509.RevocationList{Number: big.NewInt(int64(ca.ListRequests)), ThisUpdate: time.Now().Add(-time.Minute), NextUpdate: time.Now().Add(time.Hour)}
+		if !ca.HoldList {
+			for id := range ca.Revoked {
+				if serial, ok := ca.issuedSerial[id]; ok {
+					tmpl.RevokedCertificateEntries = append(tmpl.RevokedCertificateEntries, x509.RevocationListEntry{SerialNumber: serial, RevocationTime: time.Now().Add(-time.Minute).UTC()})
+				}
+			}
+		}
+		der, err := x509.CreateRevocationList(rand.Reader, tmpl, ca.inter, ca.interKey)
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		_, _ = w.Write(der)
+	default:
+		http.NotFound(w, r)
+	}
 }
 
 func (ca *FakeCA) serve(w http.ResponseWriter, r *http.Request) {
