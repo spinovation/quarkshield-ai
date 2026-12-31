@@ -47,6 +47,11 @@ interface Revocation {
   id: string; bindingId: string; fingerprintSha256: string; serial: string; reason: string; revokeInUse: boolean;
   state: 'QUEUED' | 'REQUESTED' | 'FAILED' | 'CANCELLED'; alreadyRevoked: boolean | null; attempts: number; retryAt: string | null;
   errorCode: string | null; errorMessage: string | null; expiresAt: string; createdBy: string; createdAt: string; closedAt: string | null;
+  // Whether the certificate authority has published the revocation. null until it accepted the request.
+  confirmation?: {
+    state: 'PENDING' | 'CONFIRMED' | 'NOT_PUBLISHED' | 'UNCONFIRMED' | 'EXPIRED'; checks: number; checkedAt: string | null; nextCheckAt: string | null;
+    closedAt: string | null; revokedAt: string | null; source: string | null; message: string | null;
+  } | null;
 }
 interface Data { license: License; bindings: Binding[]; jobs: Job[]; revocations: Revocation[]; devices: Device[]; keys: ApproverKey[]; maxKeys: number }
 
@@ -75,8 +80,14 @@ const KEX_PROFILE: Record<string, string> = {
   'kex-cnsa2': 'Hybrid, CNSA 2.0 strength (P-384 with ML-KEM-1024)',
 };
 const REVOCATION: Record<Revocation['state'], { label: string; color: string }> = {
-  QUEUED: { label: 'Waiting for the runner', color: CYAN }, REQUESTED: { label: 'Revoked', color: GREEN },
+  QUEUED: { label: 'Waiting for the runner', color: CYAN }, REQUESTED: { label: 'Requested', color: CYAN },
   FAILED: { label: 'Not revoked', color: RED }, CANCELLED: { label: 'Withdrawn', color: GREY },
+};
+// "Requested" is what the certificate authority accepted. "Confirmed" is what it then published.
+const CONFIRMATION: Record<NonNullable<Revocation['confirmation']>['state'], { label: string; color: string }> = {
+  PENDING: { label: 'Requested, not yet confirmed', color: CYAN }, CONFIRMED: { label: 'Revoked and confirmed', color: GREEN },
+  NOT_PUBLISHED: { label: 'Requested, cannot be confirmed', color: GREY }, UNCONFIRMED: { label: 'Requested, not confirmed', color: AMBER },
+  EXPIRED: { label: 'Requested, expired before confirmed', color: GREY },
 };
 const REASON: Record<string, string> = {
   unspecified: 'No reason given', key_compromise: 'The private key may be known to someone else',
@@ -582,7 +593,8 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
           {revocations.length === 0 ? (
             <div style={{ ...card(), ...muted }}>No revocation orders yet.</div>
           ) : revocations.map(r => {
-            const s = REVOCATION[r.state] || { label: r.state, color: GREY };
+            const k = r.state === 'REQUESTED' ? r.confirmation : null;
+            const s = (k && CONFIRMATION[k.state]) || REVOCATION[r.state] || { label: r.state, color: GREY };
             const b = bindingById.get(r.bindingId);
             return (
               <div key={r.id} style={{ ...card(), marginBottom: '0.45rem', borderLeft: `3px solid ${s.color}`, display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap', padding: '0.6rem 0.8rem' }}>
@@ -596,6 +608,18 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
                     : r.state === 'REQUESTED' ? (r.alreadyRevoked ? `The certificate authority said it was already revoked. Recorded ${when(r.closedAt)}.` : `The certificate authority accepted the revocation ${when(r.closedAt)}.`)
                     : r.state === 'CANCELLED' ? `Withdrawn ${when(r.closedAt)}. The certificate was not revoked.` : `Ended ${when(r.closedAt)}. The certificate was not revoked by this order.`}
                   {r.errorMessage && r.state !== 'REQUESTED' && <span style={{ display: 'block', color: r.state === 'QUEUED' ? AMBER : '#b91c1c' }}>{sentence(r.errorMessage)}</span>}
+                  {k && (
+                    <span style={{ display: 'block', color: k.state === 'UNCONFIRMED' ? '#b45309' : undefined }}>
+                      {k.state === 'CONFIRMED' ? `Confirmed ${when(k.closedAt)}: the certificate authority's revocation list shows it as revoked on ${when(k.revokedAt)}.`
+                        : k.state === 'PENDING' ? (k.checks === 0 ? `Not confirmed yet. The runner first looks in the certificate authority's revocation list after ${when(k.nextCheckAt)}.`
+                          : `Not confirmed yet. The runner has looked ${k.checks} ${k.checks === 1 ? 'time' : 'times'}, last ${when(k.checkedAt)}, and looks again after ${when(k.nextCheckAt)}.`)
+                        : k.state === 'NOT_PUBLISHED' ? 'This cannot be confirmed here: the certificate names no revocation list to look in.'
+                        : k.state === 'EXPIRED' ? 'The certificate expired before the revocation was seen in a published list. Expired certificates are left out of such lists.'
+                        : `Not confirmed: after ${k.checks} ${k.checks === 1 ? 'look' : 'looks'} the revocation was not seen in the certificate authority's revocation list. Check with the certificate authority.`}
+                      {k.message && (k.state === 'PENDING' ? k.checks > 0 : k.state === 'UNCONFIRMED') && <span style={{ display: 'block', ...muted }}>Last answer: {sentence(k.message)}</span>}
+                      {k.source && k.state !== 'NOT_PUBLISHED' && <span style={{ display: 'block', ...mono, ...muted, overflowWrap: 'anywhere' }}>List {k.source}</span>}
+                    </span>
+                  )}
                   <span style={{ display: 'block', ...mono, ...muted }}>Serial {r.serial} · SHA-256 {r.fingerprintSha256}</span>
                 </span>
                 <span style={{ flex: '0 0 auto', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>

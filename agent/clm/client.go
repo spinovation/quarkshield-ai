@@ -172,6 +172,23 @@ func (c *Client) ReportRevocation(id string, result map[string]any) error {
 	return c.Do("POST", "/api/clm/device/revocations/"+id+"/result", result, nil)
 }
 
+// LeaseRevocationCheck asks for the next accepted revocation whose publication this
+// runner should look for. It returns nil when there is none.
+func (c *Client) LeaseRevocationCheck() (*LeasedRevocation, error) {
+	var out struct {
+		Revocation *LeasedRevocation `json:"revocation"`
+	}
+	if err := c.Do("POST", "/api/clm/device/revocations/confirmations/lease", map[string]any{}, &out); err != nil {
+		return nil, err
+	}
+	return out.Revocation, nil
+}
+
+// ReportRevocationCheck sends what one look at the authority's revocation list found.
+func (c *Client) ReportRevocationCheck(id string, result map[string]any) error {
+	return c.Do("POST", "/api/clm/device/revocations/"+id+"/confirmation", result, nil)
+}
+
 // RevocationOrders lists the approver's revocation orders for the bindings of this
 // device. A helper uses them to know which certificates must not be put back in service.
 func (c *Client) RevocationOrders() ([]Signed, error) {

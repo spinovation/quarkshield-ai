@@ -15,7 +15,7 @@ import { getCertAlertSettings, saveCertAlertSettings, testCertAlert } from '../c
 import { listApproverKeys, registerApproverKey, revokeApproverKey, exportClmAudit, listClmActivity } from '../controllers/clmController';
 import { requireClmDevice, listClmDevices, createEnrollCode, enrollClmDevice, revokeClmDevice, getClmDeviceSelf } from '../controllers/clmDeviceController';
 import { listClmJobs, createClmJob, cancelClmJob, leaseClmJob, reportClmJobResult, reportClmInstalled, getClmRenewalChecks, reportClmRenewalInfo } from '../controllers/clmJobController';
-import { listClmRevocations, uploadClmRevocation, cancelClmRevocation, leaseClmRevocation, reportClmRevocation, getClmDeviceRevocations } from '../controllers/clmRevocationController';
+import { listClmRevocations, uploadClmRevocation, cancelClmRevocation, leaseClmRevocation, reportClmRevocation, getClmDeviceRevocations, leaseClmRevocationCheck, reportClmRevocationCheck } from '../controllers/clmRevocationController';
 import { getOwnClmLicense, listClmLicenses, putClmLicense, changeClmLicenseStatus } from '../controllers/clmLicenseController';
 import { listClmBindings, createClmBinding, pauseClmBinding, uploadClmGrant, getClmDeviceGrants } from '../controllers/clmGrantController';
 import { getPkiHierarchy, getPkiReadiness, getCaBlastRadius, probePkiChain } from '../controllers/pkiHierarchyController';
@@ -244,6 +244,8 @@ router.post('/clm/device/jobs/:id/result', requireClmDevice, reportClmJobResult)
 router.get('/clm/device/revocations', requireClmDevice, getClmDeviceRevocations);
 router.post('/clm/device/revocations/lease', requireClmDevice, leaseClmRevocation);
 router.post('/clm/device/revocations/:id/result', requireClmDevice, reportClmRevocation);
+router.post('/clm/device/revocations/confirmations/lease', requireClmDevice, leaseClmRevocationCheck);
+router.post('/clm/device/revocations/:id/confirmation', requireClmDevice, reportClmRevocationCheck);
 router.post('/clm/device/bindings/:id/installed', requireClmDevice, reportClmInstalled);
 router.get('/clm/device/renewal-info', requireClmDevice, getClmRenewalChecks);
 router.post('/clm/device/bindings/:id/renewal-info', requireClmDevice, reportClmRenewalInfo);

@@ -780,6 +780,21 @@ CREATE TABLE IF NOT EXISTS clm_revocations (
 CREATE INDEX IF NOT EXISTS idx_clm_revocations_tenant ON clm_revocations (tenant_name, created_at);
 -- A certificate has at most one order waiting.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_clm_revocations_one_open ON clm_revocations (tenant_name, cert_fingerprint) WHERE state = 'QUEUED';
+-- Confirmation. REQUESTED says the authority accepted the request. Whether the authority
+-- then publishes the revocation is a separate fact: a runner looks for the certificate
+-- in the revocation list the certificate names, and reports what it found.
+-- confirm_state: NULL (not requested) | PENDING | CONFIRMED | NOT_PUBLISHED | UNCONFIRMED | EXPIRED
+ALTER TABLE clm_revocations ADD COLUMN IF NOT EXISTS confirm_state            VARCHAR(20);
+ALTER TABLE clm_revocations ADD COLUMN IF NOT EXISTS confirm_checks           INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE clm_revocations ADD COLUMN IF NOT EXISTS confirm_next_at          TIMESTAMP WITH TIME ZONE;
+ALTER TABLE clm_revocations ADD COLUMN IF NOT EXISTS confirm_lease_device_id  TEXT;
+ALTER TABLE clm_revocations ADD COLUMN IF NOT EXISTS confirm_lease_expires_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE clm_revocations ADD COLUMN IF NOT EXISTS confirm_checked_at       TIMESTAMP WITH TIME ZONE;
+ALTER TABLE clm_revocations ADD COLUMN IF NOT EXISTS confirm_closed_at        TIMESTAMP WITH TIME ZONE;
+ALTER TABLE clm_revocations ADD COLUMN IF NOT EXISTS confirm_revoked_at       TIMESTAMP WITH TIME ZONE;  -- the date in the published list
+ALTER TABLE clm_revocations ADD COLUMN IF NOT EXISTS confirm_source           TEXT;                      -- the list that answered
+ALTER TABLE clm_revocations ADD COLUMN IF NOT EXISTS confirm_message          TEXT;
+CREATE INDEX IF NOT EXISTS idx_clm_revocations_confirm ON clm_revocations (tenant_name, confirm_next_at) WHERE confirm_state = 'PENDING';
 
 -- =========================================================================
 -- 9. HYBRID QUANTUM TLS REVERSE PROXIES

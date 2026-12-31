@@ -359,6 +359,49 @@ func runRevocation(dir string, s *state, key ed25519.PrivateKey, approver ed2551
 	return true, send(map[string]any{"outcome": "done", "fingerprint_sha256": order.FingerprintSHA256, "already_revoked": res.AlreadyRevoked})
 }
 
+// runRevocationCheck leases one accepted revocation and looks for the certificate in
+// the revocation list its certificate authority publishes. It returns false when none
+// was due. Only a runner calls it.
+func runRevocationCheck(s *state, approver ed25519.PublicKey, client *clm.Client) (bool, error) {
+	leased, err := client.LeaseRevocationCheck()
+	if err != nil {
+		return false, err
+	}
+	if leased == nil {
+		return false, nil
+	}
+	// Addresses are taken only from the certificate the approver's signed order names.
+	// The order may have run out since it was carried out; that does not matter here.
+	var check clm.RevocationCheck
+	fingerprint := ""
+	order, err := clm.VerifyRevocation(leased.Signed, approver)
+	switch {
+	case err != nil:
+		check = clm.RevocationCheck{Outcome: clm.RevocationUnavailable, Message: "the revocation order does not verify: " + err.Error()}
+	case order.Tenant != s.Tenant:
+		check = clm.RevocationCheck{Outcome: clm.RevocationUnavailable, Message: "the revocation order is for a different tenant"}
+	default:
+		fingerprint = order.FingerprintSHA256
+		if err := order.CheckCertificate(leased.CertificatePEM); err != nil {
+			check = clm.RevocationCheck{Outcome: clm.RevocationUnavailable, Message: err.Error()}
+		} else {
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+			check = clm.CheckRevocationPublished(ctx, leased.CertificatePEM, nil, time.Now())
+			cancel()
+		}
+	}
+	switch check.Outcome {
+	case clm.RevocationConfirmed:
+		fmt.Printf("checked  revocation %s: published in %s, revoked %s\n", leased.ID, check.SourceURL, check.RevokedAt.Format(time.RFC3339))
+	default:
+		fmt.Printf("checked  revocation %s: %s: %s\n", leased.ID, check.Outcome, check.Message)
+	}
+	if err := client.ReportRevocationCheck(leased.ID, check.Report(fingerprint)); err != nil {
+		return true, fmt.Errorf("revocation %s: the check could not be reported: %w", leased.ID, err)
+	}
+	return true, nil
+}
+
 // syncRevoked fetches the approver's revocation orders for this helper's bindings and
 // records the certificates they name. Each order is checked against the pinned approver
 // key, so the console cannot add to the list. It asks every 15 minutes.
@@ -785,6 +828,14 @@ func main() {
 					if !errors.As(rerr, &se) || se.Status != 404 { // an older server has no revocations
 						fmt.Fprintf(os.Stderr, "quarkshield-clm: %v\n", rerr)
 					}
+				}
+				if checked, cerr := runRevocationCheck(s, approver, client); cerr != nil {
+					var se *clm.StatusError
+					if !errors.As(cerr, &se) || se.Status != 404 { // an older server has no checks
+						fmt.Fprintf(os.Stderr, "quarkshield-clm: %v\n", cerr)
+					}
+				} else if checked {
+					revoked = true
 				}
 			}
 			handled, err := runOne(*dir, s, key, approver, client)

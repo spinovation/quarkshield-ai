@@ -18,7 +18,7 @@ import {
   checkGrantTime, checkGrantDevice, checkGrantSuccession, parseJob, checkJob, nameCovers, ClmError, Grant, Signed, kexGroupList,
 } from '../src/lib/clmAuthority';
 import { verifyRevocation, checkRevocationTime, REVOCATION_TYPE } from '../src/lib/clmAuthority';
-import { normalSerial, readCertToRevoke, parseRevocationResult, revocationTransition } from '../src/lib/clmRevocations';
+import { normalSerial, readCertToRevoke, parseRevocationResult, revocationTransition, parseConfirmResult, confirmTransition, confirmDelayMs, CONFIRM_GIVE_UP_MS } from '../src/lib/clmRevocations';
 import crypto from 'crypto';
 import { verifyChain, eventHash, GENESIS_HASH, ClmAuditExport, activityDetails } from '../src/lib/clmEvents';
 import { verifyRequest, requestKeyId } from '../src/lib/clmDeviceAuth';
@@ -778,9 +778,40 @@ test('revocation: a runner report is read strictly and moves the order one way',
   assert.equal(revocationTransition({ outcome: 'failed' }, 1).event, 'REVOCATION_FAILED');
 });
 
+test('revocation: a look at the published list is read strictly and ends one way', () => {
+  const fp = 'c'.repeat(64);
+  const ok = parseConfirmResult({ outcome: 'confirmed', fingerprint_sha256: fp, source_url: 'http://crl.example.com/1.crl', revoked_at: '2026-12-30T10:00:00Z', list_issued_at: '2026-12-30T12:00:00Z' });
+  assert.deepEqual([ok.outcome, ok.sourceUrl, ok.revokedAt!.toISOString(), ok.listIssuedAt!.toISOString()], ['confirmed', 'http://crl.example.com/1.crl', '2026-12-30T10:00:00.000Z', '2026-12-30T12:00:00.000Z']);
+  assert.equal(parseConfirmResult({ outcome: 'unavailable', fingerprint_sha256: '', message: 'no\u0007answer' }).message, 'no answer');
+  assert.equal(parseConfirmResult({ outcome: 'not_yet', fingerprint_sha256: fp, source_url: 'https://crl.example.com/1.crl' }).outcome, 'not_yet');
+  for (const bad of [null, [], 'confirmed', { outcome: 'done' }, { outcome: 'confirmed' }, { outcome: 'confirmed', fingerprint_sha256: fp, source_url: 'http://c.example/1.crl' },
+    { outcome: 'confirmed', fingerprint_sha256: fp, revoked_at: '2026-12-30T10:00:00Z' }, { outcome: 'confirmed', source_url: 'http://c.example/1.crl', revoked_at: '2026-12-30T10:00:00Z' },
+    { outcome: 'confirmed', fingerprint_sha256: fp, source_url: 'ldap://c.example/1', revoked_at: '2026-12-30T10:00:00Z' },
+    { outcome: 'confirmed', fingerprint_sha256: fp, source_url: 'javascript:alert(1)', revoked_at: '2026-12-30T10:00:00Z' },
+    { outcome: 'confirmed', fingerprint_sha256: fp, source_url: 'http://c.example/a b', revoked_at: '2026-12-30T10:00:00Z' },
+    { outcome: 'confirmed', fingerprint_sha256: fp, source_url: 'http://c.example/1.crl', revoked_at: 'yesterday' },
+    { outcome: 'confirmed', fingerprint_sha256: fp, source_url: 'http://c.example/1.crl', revoked_at: '2026-12-30T10:00:00+01:00' },
+    { outcome: 'not_yet', revoked_at: '2026-12-30T10:00:00Z' }, { outcome: 'not_yet', fingerprint_sha256: 'AB' }, { outcome: 'not_yet', confirm_state: 'CONFIRMED' }, { outcome: 'not_yet', message: 7 }]) {
+    assert.ok(outcome_(() => parseConfirmResult(bad)), `accepted: ${JSON.stringify(bad)}`);
+  }
+
+  // 15 minutes, doubling, at most 12 hours.
+  assert.deepEqual([0, 1, 2, 3, 6, 40].map(n => confirmDelayMs(n) / 60000), [15, 30, 60, 120, 720, 720]);
+  const hour = 3600000;
+  assert.deepEqual(confirmTransition(ok, 1, hour), { state: 'CONFIRMED', event: 'REVOCATION_CONFIRMED', nextInMs: null });
+  assert.deepEqual(confirmTransition({ outcome: 'not_published' }, 1, hour), { state: 'NOT_PUBLISHED', event: 'REVOCATION_NOT_PUBLISHED', nextInMs: null });
+  assert.deepEqual(confirmTransition({ outcome: 'expired' }, 1, hour), { state: 'EXPIRED', event: 'REVOCATION_CHECK_ENDED', nextInMs: null });
+  // Nothing found yet, or no list could be read: look again later, without an event.
+  assert.deepEqual(confirmTransition({ outcome: 'not_yet' }, 1, hour), { state: 'PENDING', event: null, nextInMs: 30 * 60000 });
+  assert.deepEqual(confirmTransition({ outcome: 'unavailable' }, 2, hour), { state: 'PENDING', event: null, nextInMs: 60 * 60000 });
+  // ... but not for ever.
+  assert.deepEqual(confirmTransition({ outcome: 'not_yet' }, 20, CONFIRM_GIVE_UP_MS - hour), { state: 'UNCONFIRMED', event: 'REVOCATION_UNCONFIRMED', nextInMs: null });
+  assert.equal(confirmTransition(ok, 20, CONFIRM_GIVE_UP_MS * 2).state, 'CONFIRMED', 'a late confirmation still counts');
+});
+
 test('revocation: an order is stored, leased to the named runner once, and recorded', { skip }, async () => {
   const { default: pool, initDb } = await import('../src/config/db');
-  const { storeRevocation, cancelRevocation, leaseRevocation, reportRevocation, revocationsForHelper, RevocationRefused } = await import('../src/lib/clmRevocations');
+  const { storeRevocation, cancelRevocation, leaseRevocation, reportRevocation, revocationsForHelper, RevocationRefused, leaseConfirmation, reportConfirmation, revocationView } = await import('../src/lib/clmRevocations');
   const { exportClmEvents } = await import('../src/lib/clmEvents');
   await initDb();
   const T = 'clmrevtest';
@@ -888,10 +919,90 @@ test('revocation: an order is stored, leased to the named runner once, and recor
   assert.equal(await leaseRevocation(R, new Date(t0.getTime() + 8 * 86400000)), null);
   assert.deepEqual((await pool.query(`SELECT state, error_code FROM clm_revocations WHERE id = 'rev_ok3'`)).rows[0], { state: 'FAILED', error_code: 'order_expired' });
 
+  // ---- Confirmation: has the authority published the revocation? ----
+  const viewOf = async (id: string) => revocationView((await pool.query(`SELECT * FROM clm_revocations WHERE id = $1`, [id])).rows[0]);
+  const at = (ms: number) => new Date(later.getTime() + ms);
+  const min = 60000;
+  let c = (await viewOf('rev_ok1')).confirmation!;
+  assert.deepEqual([c.state, c.checks, new Date(c.nextCheckAt).getTime()], ['PENDING', 0, later.getTime() + 15 * min], 'the first look is 15 minutes after the request was accepted');
+  assert.equal((await viewOf('rev_ok2')).confirmation, null, 'an order that was never carried out has nothing to confirm');
+  assert.equal((await viewOf('rev_ok3')).confirmation, null);
+
+  // Not due yet; then only the runner the grant names gets it, and only once.
+  assert.equal(await leaseConfirmation(R, at(10 * min)), null);
+  assert.equal(await leaseConfirmation(H, at(20 * min)), null);
+  assert.equal(await leaseConfirmation(R2, at(20 * min)), null);
+  assert.equal(await leaseConfirmation({ ...R, tenant: 'othertenant' }, at(20 * min)), null);
+  const looks = (await Promise.all(Array.from({ length: 8 }, () => leaseConfirmation(R, at(20 * min))))).filter(Boolean);
+  assert.equal(looks.length, 1);
+  assert.deepEqual([looks[0]!.id, looks[0]!.signed], ['rev_ok1', signed1], 'the runner gets the bytes the approver signed');
+  assert.equal(namesOf(looks[0]!.certificate_pem).fingerprintSha256, fp);
+
+  await refused(reportConfirmation(R2, 'rev_ok1', { outcome: 'not_yet' }, at(21 * min)), 409, /does not hold a lease/);
+  await refused(reportConfirmation(R, 'rev_ok2', { outcome: 'not_yet' }, at(21 * min)), 409, /does not hold a lease/);
+  await refused(reportConfirmation(R, 'rev_ok1', { outcome: 'confirmed', fingerprintSha256: inUse.fingerprintSha256, sourceUrl: 'http://c.example/1.crl', revokedAt: at(0) }, at(21 * min)), 400, /not that of the certificate/);
+  await refused(reportConfirmation(R, 'rev_ok1', { outcome: 'confirmed', fingerprintSha256: fp, sourceUrl: 'http://c.example/1.crl', revokedAt: at(3 * 86400000) }, at(21 * min)), 400, /in the future/);
+
+  // Not in the list yet: looked for again later, and no event is written.
+  const eventsBefore = (await exportClmEvents(T)).events.length;
+  assert.equal((await reportConfirmation(R, 'rev_ok1', { outcome: 'not_yet', fingerprintSha256: fp, sourceUrl: 'http://c.example/1.crl', message: 'the list does not hold the certificate' }, at(21 * min))).confirmation, 'PENDING');
+  c = (await viewOf('rev_ok1')).confirmation!;
+  assert.deepEqual([c.state, c.checks, new Date(c.nextCheckAt).getTime(), c.message, c.source], ['PENDING', 1, at(51 * min).getTime(), 'the list does not hold the certificate', 'http://c.example/1.crl']);
+  assert.equal((await exportClmEvents(T)).events.length, eventsBefore);
+  await refused(reportConfirmation(R, 'rev_ok1', { outcome: 'not_yet' }, at(22 * min)), 409, /does not hold a lease/);
+  assert.equal(await leaseConfirmation(R, at(40 * min)), null);
+
+  // A lease that was never reported runs out and the check is offered again.
+  assert.equal((await leaseConfirmation(R, at(60 * min)))!.id, 'rev_ok1');
+  assert.equal(await leaseConfirmation(R, at(61 * min)), null);
+  assert.equal((await leaseConfirmation(R, at(75 * min)))!.id, 'rev_ok1');
+  assert.equal((await reportConfirmation(R, 'rev_ok1', { outcome: 'confirmed', fingerprintSha256: fp, sourceUrl: 'http://c.example/1.crl', revokedAt: at(5 * min), listIssuedAt: at(70 * min) }, at(76 * min))).confirmation, 'CONFIRMED');
+  c = (await viewOf('rev_ok1')).confirmation!;
+  assert.deepEqual([c.state, c.checks, c.nextCheckAt, new Date(c.revokedAt).getTime(), c.source, c.message, new Date(c.closedAt).getTime()],
+    ['CONFIRMED', 2, null, at(5 * min).getTime(), 'http://c.example/1.crl', null, at(76 * min).getTime()]);
+  assert.equal(await leaseConfirmation(R, at(86400000)), null, 'a confirmed revocation is not looked for again');
+  await refused(reportConfirmation(R, 'rev_ok1', { outcome: 'not_yet' }, at(77 * min)), 409, /does not hold a lease/);
+
+  // A second certificate: the authority said it was revoked before, so it is looked for at once; it names no list.
+  const pem4 = leafCert(), fp4 = namesOf(pem4).fingerprintSha256;
+  await storeRevocation(T, { order: sign(orderBody('rev_ok4', pem4)), certificatePem: pem4 }, by);
+  assert.equal((await leaseRevocation(R))!.id, 'rev_ok4');
+  const t4 = new Date();
+  await reportRevocation(R, 'rev_ok4', { outcome: 'done', fingerprintSha256: fp4, alreadyRevoked: true }, t4);
+  assert.equal((await leaseConfirmation(R, new Date(t4.getTime() + 1000)))!.id, 'rev_ok4');
+  assert.equal((await reportConfirmation(R, 'rev_ok4', { outcome: 'not_published', fingerprintSha256: fp4, message: 'the certificate names no revocation list' }, new Date(t4.getTime() + 2000))).confirmation, 'NOT_PUBLISHED');
+  assert.equal(await leaseConfirmation(R, new Date(t4.getTime() + 86400000)), null);
+
+  // A third: never seen in a list. After the time allowed it is marked, not left waiting.
+  const pem5 = leafCert(), fp5 = namesOf(pem5).fingerprintSha256;
+  await storeRevocation(T, { order: sign(orderBody('rev_ok5', pem5)), certificatePem: pem5 }, by);
+  assert.equal((await leaseRevocation(R))!.id, 'rev_ok5');
+  const t5 = new Date();
+  await reportRevocation(R, 'rev_ok5', { outcome: 'done', fingerprintSha256: fp5 }, t5);
+  const day = 86400000;
+  assert.equal((await leaseConfirmation(R, new Date(t5.getTime() + 6.99 * day)))!.id, 'rev_ok5');
+  assert.equal((await reportConfirmation(R, 'rev_ok5', { outcome: 'unavailable', message: 'HTTP status 503' }, new Date(t5.getTime() + 6.99 * day + 1000))).confirmation, 'UNCONFIRMED');
+  c = (await viewOf('rev_ok5')).confirmation!;
+  assert.deepEqual([c.state, c.nextCheckAt], ['UNCONFIRMED', null]);
+  assert.match(c.message, /within 7 days; last answer: HTTP status 503/);
+
+  // A fourth: no runner ever looks (the grant no longer names one). The next runner to ask closes it.
+  const pem6 = leafCert(), fp6 = namesOf(pem6).fingerprintSha256;
+  await storeRevocation(T, { order: sign(orderBody('rev_ok6', pem6)), certificatePem: pem6 }, by);
+  assert.equal((await leaseRevocation(R))!.id, 'rev_ok6');
+  const t6 = new Date();
+  await reportRevocation(R, 'rev_ok6', { outcome: 'done', fingerprintSha256: fp6 }, t6);
+  assert.equal(await leaseConfirmation(R2, new Date(t6.getTime() + 8 * day)), null);
+  assert.equal((await viewOf('rev_ok6')).confirmation!.state, 'UNCONFIRMED');
+
   const log = await exportClmEvents(T);
   verifyChain(log);
   const types = log.events.map(e => e.event_type);
-  for (const want of ['REVOCATION_ORDERED', 'REVOCATION_LEASED', 'REVOCATION_RETRY', 'REVOCATION_REQUESTED', 'REVOCATION_CANCELLED', 'REVOCATION_FAILED']) {
+  assert.deepEqual(types.filter(x => x === 'REVOCATION_CONFIRMED').length, 1);
+  const confirmed = JSON.parse(log.events.find(e => e.event_type === 'REVOCATION_CONFIRMED')!.body);
+  assert.deepEqual([confirmed.order_id, confirmed.source_url, confirmed.checks, log.events.find(e => e.event_type === 'REVOCATION_CONFIRMED')!.actor], ['rev_ok1', 'http://c.example/1.crl', 2, 'device:dev_rv_r']);
+  for (const want of ['REVOCATION_ORDERED', 'REVOCATION_LEASED', 'REVOCATION_RETRY', 'REVOCATION_REQUESTED', 'REVOCATION_CANCELLED', 'REVOCATION_FAILED',
+    'REVOCATION_CONFIRMED', 'REVOCATION_NOT_PUBLISHED', 'REVOCATION_UNCONFIRMED']) {
     assert.ok(types.includes(want), `no ${want} event`);
   }
   assert.ok(log.events.every(e => !e.body.includes('BEGIN CERTIFICATE')), 'the log holds fingerprints, not certificates');

@@ -3,7 +3,8 @@ import pool from '../config/db';
 import { auditSupportEvent } from '../lib/supportAccess';
 import { ClmError } from '../lib/clmAuthority';
 import {
-  RevocationRefused, cancelRevocation, leaseRevocation, parseRevocationResult, reportRevocation, revocationView, revocationsForHelper, storeRevocation,
+  RevocationRefused, cancelRevocation, leaseConfirmation, leaseRevocation, parseConfirmResult, parseRevocationResult, reportConfirmation, reportRevocation,
+  revocationView, revocationsForHelper, storeRevocation,
 } from '../lib/clmRevocations';
 import { tenantOf, refusePlatformRole, actorOf } from './clmController';
 import { clmDeviceOf } from './clmDeviceController';
@@ -99,6 +100,35 @@ export const reportClmRevocation = async (req: Request, res: Response) => {
   } catch (err) {
     if (err instanceof RevocationRefused) return res.status(err.status).json({ error: err.message });
     console.error('Error recording a CLM revocation result:', err);
+    res.status(500).json({ error: 'Could not record the result.' });
+  }
+};
+
+// POST /api/clm/device/revocations/confirmations/lease — the next accepted revocation this runner should look for in the authority's list, or { revocation: null }.
+export const leaseClmRevocationCheck = async (req: Request, res: Response) => {
+  try {
+    res.json({ revocation: await leaseConfirmation(clmDeviceOf(req)) });
+  } catch (err) {
+    console.error('Error leasing a CLM revocation check:', err);
+    res.status(500).json({ error: 'Could not look for a revocation to check.' });
+  }
+};
+
+// POST /api/clm/device/revocations/:id/confirmation  { outcome, ... }
+export const reportClmRevocationCheck = async (req: Request, res: Response) => {
+  try {
+    const d = clmDeviceOf(req);
+    const id = String(req.params.id || '');
+    if (d.role !== 'runner' || !ORDER_ID_RE.test(id)) return res.status(409).json({ error: 'This device does not hold a lease on a check of that revocation order.' });
+    let input;
+    try { input = parseConfirmResult(req.body); } catch (e) {
+      if (e instanceof ClmError) return res.status(400).json({ error: `The result was refused: ${e.message}.` });
+      throw e;
+    }
+    res.json(await reportConfirmation(d, id, input));
+  } catch (err) {
+    if (err instanceof RevocationRefused) return res.status(err.status).json({ error: err.message });
+    console.error('Error recording a CLM revocation check:', err);
     res.status(500).json({ error: 'Could not record the result.' });
   }
 };
