@@ -392,7 +392,7 @@ export const TenantUserManagement: React.FC<TenantUserManagementProps> = ({
           <h4 style={{ fontSize: '1.1rem', fontWeight: 600, margin: 0 }}>Two-Factor Authentication (2FA) Security Policy</h4>
         </div>
         <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '1rem' }}>
-          Configure organizational 2FA requirements across <code style={{ color: 'var(--accent-cyan)' }}>https://{selectedTenant}.quarkshield.ai</code>. Enforced policies require users to bind an RFC 6238 TOTP authenticator (Google Authenticator, Microsoft Authenticator, YubiKey) on login.
+          Configure organizational 2FA requirements across <code>https://{selectedTenant}.quarkshield.ai</code>. Enforced policies require users to bind an RFC 6238 TOTP authenticator (Google Authenticator, Microsoft Authenticator, YubiKey) on login.
         </p>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
