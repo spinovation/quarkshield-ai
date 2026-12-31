@@ -650,21 +650,158 @@
       font-size: 0.72rem; color: var(--text-muted, #94a3b8);
       font-family: monospace; letter-spacing: 0.3px; white-space: nowrap;
     }
+
+    /* ============================================================
+       Light theme — user-toggleable white background (persisted in
+       localStorage as 'qs-theme'). Remaps background, text, cards,
+       inputs, tables and borders to dark-on-white so the dashboard
+       stays readable; brand accent gradients are kept.
+       ============================================================ */
+    body.light-theme {
+      --bg-dark: #ffffff;
+      --bg-card: #ffffff;
+      --bg-card-hover: #f1f5f9;
+      --border-color: rgba(15, 23, 42, 0.10);
+      --border-bright: rgba(37, 99, 235, 0.45);
+      --text-main: #0f172a;
+      --text-muted: #334155;   /* darker so secondary labels read on white */
+      --text-dim: #475569;     /* darker so sub-labels / captions read on white */
+      /* Neon cyan is unreadable as text on white; remap it to a deep, legible
+         teal in light mode. All var(--accent-cyan) text/links/borders inherit
+         this; gradients just become a slightly deeper teal-to-blue. */
+      --accent-cyan: #0e7490;
+      background-color: #ffffff;
+      background-image:
+        radial-gradient(at 0% 0%, rgba(37, 99, 235, 0.05) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(0, 191, 214, 0.05) 0px, transparent 50%);
+    }
+    body.light-theme header {
+      background: rgba(255, 255, 255, 0.85);
+      border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    }
+    body.light-theme .glass {
+      background: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.10);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.05);
+    }
+    body.light-theme .brand-title {
+      background: none;
+      -webkit-text-fill-color: #0f172a;
+      color: #0f172a;
+    }
+    body.light-theme .brand-sub { color: #2563eb; }
+    body.light-theme .brand-divider { background: rgba(15, 23, 42, 0.15) !important; }
+    body.light-theme .host-badge {
+      /* inline style sets a dark bg + white border on this pill; override both
+         (!important) so it becomes a light pill that matches dark text */
+      background: rgba(15, 23, 42, 0.05) !important;
+      border: 1px solid rgba(15, 23, 42, 0.12) !important;
+    }
+    body.light-theme .btn-secondary {
+      background: rgba(15, 23, 42, 0.04);
+      color: var(--text-main);
+      border: 1px solid rgba(15, 23, 42, 0.12);
+    }
+    body.light-theme .btn-secondary:hover { background: rgba(15, 23, 42, 0.08); }
+    body.light-theme .scan-mode-btn:not(.active-scan-mode) {
+      background: rgba(15, 23, 42, 0.04) !important;
+      color: var(--text-main) !important;
+      border: 1px solid rgba(15, 23, 42, 0.12) !important;
+    }
+    body.light-theme .scan-mode-btn:not(.active-scan-mode):hover {
+      background: rgba(15, 23, 42, 0.08) !important;
+    }
+    body.light-theme .progress-bar-bg { background: rgba(15, 23, 42, 0.08); }
+    body.light-theme .search-input,
+    body.light-theme .form-input {
+      background: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.15);
+      color: #0f172a;
+    }
+    body.light-theme .filter-tab {
+      background: rgba(15, 23, 42, 0.04);
+      border: 1px solid rgba(15, 23, 42, 0.10);
+      color: var(--text-muted);
+    }
+    body.light-theme .filter-tab:hover {
+      background: rgba(15, 23, 42, 0.08);
+      color: #0f172a;
+      border-color: rgba(15, 23, 42, 0.20);
+    }
+    body.light-theme .filter-tab.active {
+      background: rgba(37, 99, 235, 0.10);
+      color: #2563eb;
+      border-color: rgba(37, 99, 235, 0.50);
+      box-shadow: none;
+    }
+    body.light-theme .tab-count { background: rgba(15, 23, 42, 0.08); }
+    body.light-theme th { border-bottom: 1px solid rgba(15, 23, 42, 0.12); }
+    body.light-theme td { border-bottom: 1px solid rgba(15, 23, 42, 0.06); }
+    body.light-theme tr:hover td { background: rgba(15, 23, 42, 0.03); }
+    body.light-theme .badge-type {
+      background: rgba(15, 23, 42, 0.06);
+      color: #475569;
+      border: 1px solid rgba(15, 23, 42, 0.12);
+    }
+    body.light-theme .badge-critical { color: #dc2626; }
+    body.light-theme .badge-high { color: #b45309; }
+    body.light-theme .badge-secure { color: #059669; }
+    body.light-theme .preset-chip {
+      background: rgba(15, 23, 42, 0.04);
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      color: var(--text-main);
+    }
+    body.light-theme .preset-chip:hover {
+      background: rgba(37, 99, 235, 0.10);
+      border-color: #2563eb;
+      color: #2563eb;
+    }
+    body.light-theme footer {
+      background: rgba(248, 250, 252, 0.80);
+      border-top: 1px solid rgba(15, 23, 42, 0.08);
+    }
+    body.light-theme .ver-chip { color: #475569; }
+    /* Catch inline hardcoded colors on the white dashboard (JS-rendered table
+       rows, probe results, metric labels): force the pale dark-theme greys and
+       neon cyan to legible values. Stylesheet !important beats a non-important
+       inline style. Scoped to main so the dark modals and the full-screen
+       exit/uninstall pages (light text on a dark bg) are left untouched. */
+    body.light-theme main [style*="#94a3b8"],
+    body.light-theme main [style*="#cbd5e1"],
+    body.light-theme main [style*="#e2e8f0"] { color: #334155 !important; }
+    body.light-theme main [style*="#38bdf8"],
+    body.light-theme main [style*="#00f2fe"] { color: #0e7490 !important; }
+    /* The modals and help dropdown stay dark in light mode; restore a bright
+       cyan for links inside them (the global light-mode cyan is too dark on a
+       dark surface). */
+    body.light-theme #about-modal,
+    body.light-theme #help-menu,
+    body.light-theme .modal-card { --accent-cyan: #38bdf8; }
+    /* Logo keeps its own glow; drop the cyan shadow on the navy light-mode logo */
+    body.light-theme #brand-logo-img { filter: none !important; }
+    #theme-toggle-btn { padding: 0.4rem 0.7rem; font-size: 0.95rem; line-height: 1; }
   </style>
 </head>
 <body>
+  <!-- Apply the saved light/dark preference before paint to avoid a flash -->
+  <script>
+    (function () {
+      try { if (localStorage.getItem('qs-theme') === 'light') document.body.classList.add('light-theme'); } catch (e) {}
+    })();
+  </script>
 
   <!-- Top Navigation Header -->
   <header>
     <div class="brand" style="display: flex; align-items: center; gap: 0.85rem;">
       <a href="https://quarkshield.ai" target="_blank" title="QuarkShield.AI" style="display: flex; align-items: center; text-decoration: none;">
-        <img src="/quarkshield-logo.png" alt="QuarkShield" style="height: 28px; width: auto; object-fit: contain; display: block; filter: drop-shadow(0 0 10px rgba(0, 242, 254, 0.35));">
+        <img id="brand-logo-img" src="/quarkshield-logo.png" alt="QuarkShield" style="height: 28px; width: auto; object-fit: contain; display: block; filter: drop-shadow(0 0 10px rgba(0, 242, 254, 0.35));">
       </a>
-      <div style="height: 22px; width: 1px; background: rgba(255, 255, 255, 0.16); margin: 0 0.1rem;"></div>
+      <div class="brand-divider" style="height: 22px; width: 1px; background: rgba(255, 255, 255, 0.16); margin: 0 0.1rem;"></div>
       <span class="ver-chip" title="Installed agent version">Post-Quantum Guard · <span id="app-version">…</span></span>
     </div>
 
     <div style="display: flex; align-items: center; gap: 0.65rem;">
+      <button class="btn btn-secondary" id="theme-toggle-btn" onclick="toggleTheme()" title="Toggle light / dark background">🌙</button>
       <button class="btn btn-secondary" onclick="openHistoryModal()" style="padding: 0.4rem 0.9rem; font-size: 0.8rem; border-color: rgba(168, 85, 247, 0.45); color: #c084fc; background: rgba(168, 85, 247, 0.08); font-weight: 600; display: inline-flex; align-items: center; gap: 0.45rem;" title="View all locally archived scans">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="10"/>
@@ -3438,6 +3575,33 @@
       // Interim "Check for Updates": shows current version + the download path. One-click
       // in-place upgrade arrives with the fleet push-upgrade feature.
       window.checkForUpdates = function(){ window.openAboutModal(); };
+    })();
+  </script>
+
+  <!-- Light / dark background toggle: swaps the brand logo and persists the choice -->
+  <script>
+    (function () {
+      function applyThemeVisuals() {
+        var light = document.body.classList.contains('light-theme');
+        var logo = document.getElementById('brand-logo-img');
+        if (logo) logo.src = light ? '/quarkshield-logo-light.png' : '/quarkshield-logo.png';
+        var btn = document.getElementById('theme-toggle-btn');
+        if (btn) {
+          btn.textContent = light ? '☀️' : '🌙';
+          btn.title = light ? 'Switch to dark background' : 'Switch to white background';
+        }
+      }
+      window.toggleTheme = function () {
+        var light = document.body.classList.toggle('light-theme');
+        try { localStorage.setItem('qs-theme', light ? 'light' : 'dark'); } catch (e) {}
+        applyThemeVisuals();
+      };
+      // Sync the logo + button icon with whatever the pre-paint script already applied.
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', applyThemeVisuals);
+      } else {
+        applyThemeVisuals();
+      }
     })();
   </script>
 </body>
