@@ -53,6 +53,8 @@ services:
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
       - TWO_FACTOR_ENC_KEY=${TWO_FACTOR_ENC_KEY:-}
       - CONNECTOR_ENC_KEY=${CONNECTOR_ENC_KEY:-}
+      # FIPS 140-3 mode of the server's cryptography. "off" is the rollback switch.
+      - QS_FIPS_MODE=${QS_FIPS_MODE:-on}
       - CBOM_SIGNING_SECRET=${CBOM_SIGNING_SECRET:-}
       - BOOTSTRAP_ADMIN_EMAIL=${BOOTSTRAP_ADMIN_EMAIL:-root@quarkshield.ai}
       - BOOTSTRAP_ADMIN_PASSWORD=${BOOTSTRAP_ADMIN_PASSWORD:-}

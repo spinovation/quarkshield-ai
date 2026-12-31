@@ -1,0 +1,30 @@
+# OpenSSL configuration for the server in FIPS 140-3 mode. Read by Node (nodejs_conf)
+# and by /opt/ossl/bin/openssl (openssl_conf).
+#
+# fipsmodule.cnf is written by "openssl fipsinstall" each time the container starts
+# (docker-entrypoint.sh). It must never be edited by hand or copied from another
+# machine: the module's security policy requires the install step to run where the
+# module is used.
+#
+# Only the FIPS provider and the base provider (encoders, no algorithms) are loaded,
+# and fips=yes is the default property, so an algorithm outside the validated module
+# cannot be fetched at all.
+
+nodejs_conf = openssl_init
+openssl_conf = openssl_init
+
+.include /app/fips/run/fipsmodule.cnf
+
+[openssl_init]
+providers = provider_sect
+alg_section = algorithm_sect
+
+[provider_sect]
+fips = fips_sect
+base = base_sect
+
+[base_sect]
+activate = 1
+
+[algorithm_sect]
+default_properties = fips=yes
