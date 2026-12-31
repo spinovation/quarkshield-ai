@@ -2535,7 +2535,7 @@ export const updateTenant2FAPolicy = async (req: Request, res: Response) => {
 
 export const onboardPartnerTenant = async (req: Request, res: Response) => {
   try {
-    const { orgName, adminEmail, adminFirstName, adminLastName, tier = 'partner', durationDays = 30, seats = 100, twoFactorPolicy = 'optional' } = req.body;
+    const { orgName, adminEmail, adminFirstName, adminLastName, tier = 'partner', durationDays = 30, seats = 100, twoFactorPolicy = 'mandatory' } = req.body;
     if (!orgName || !adminEmail) {
       return res.status(400).json({ error: 'Organization name and Admin Email are required.' });
     }
@@ -2624,7 +2624,7 @@ export const onboardUser = async (req: Request, res: Response) => {
       postalCode, 
       seats = 100, 
       tier = 'growth', 
-      twoFactorPolicy = 'optional',
+      twoFactorPolicy = 'mandatory',
       stripePaymentLink = ''
     } = req.body;
 
