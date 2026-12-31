@@ -3931,7 +3931,11 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
               </div>
             </div>
           </header>
-        {loading ? (
+        {/* The TOTP enrolment modal lives in the else-branch below, so the spinner must
+            yield to it whenever it is open — otherwise a mustEnroll2FA login (which blocks
+            the data load until enrolment) would sit on "Loading..." forever with the modal
+            trapped behind it, and the recovery-codes screen would be hidden by the spinner. */}
+        {loading && !showTOTPModal ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4rem', color: '#0284c7' }}>
             <RefreshCw size={24} className="spin" style={{ marginRight: '0.75rem' }} />
             <span>Loading {client.displayName} security plane...</span>
