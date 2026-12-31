@@ -4,7 +4,7 @@
  */
 import crypto from 'crypto';
 import pool from '../config/db';
-import { ClmError, Grant, parseGrant, stepRole } from './clmAuthority';
+import { ClmError, Grant, SIGNED_ALG, SIGNED_TYPE, Signed, parseGrant, stepRole } from './clmAuthority';
 import { appendClmEvent } from './clmEvents';
 import { nextWindowOpen, readInstalledCert, windowOpen } from './clmSchedule';
 import {
@@ -25,7 +25,7 @@ const isoSeconds = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
 
 export interface Leased {
   job: { job_id: string; binding_id: string; grant_id: string; grant_version: number; kind: string; step: string; trigger: string; lease_expires_at: string };
-  data: { csr_pem?: string; certificate_pem?: string; replaces_certificate_pem?: string };
+  data: { csr_pem?: string; certificate_pem?: string; replaces_certificate_pem?: string; emergency_order?: Signed };
 }
 
 /**
@@ -58,16 +58,18 @@ export const leaseNextJob = async (d: JobDevice, now = new Date()): Promise<Leas
   try {
     await client.query('BEGIN');
     const c = await client.query(
-      `SELECT j.*, b.paused, b.installed_cert_pem, g.body AS grant_body FROM clm_jobs j
+      `SELECT j.*, b.paused, b.installed_cert_pem, g.body AS grant_body,
+              e.body AS order_body, e.signature AS order_signature, e.approver_key_id AS order_key_id FROM clm_jobs j
          JOIN clm_bindings b ON b.id = j.binding_id
          JOIN clm_grants g ON g.binding_id = j.binding_id AND g.version = j.grant_version
+         LEFT JOIN clm_emergency_orders e ON e.id = j.emergency_order_id AND e.tenant_name = j.tenant_name
         WHERE j.tenant_name = $1 AND j.active
           AND (j.lease_expires_at IS NULL OR j.lease_expires_at <= $2)
           AND (j.not_before IS NULL OR j.not_before <= $2)
           AND (NOT b.paused OR j.state IN ('DEPLOYED', 'VERIFIED'))
           AND (CASE WHEN j.state = 'RETRY_WAIT' THEN j.resume_state ELSE j.state END) = ANY($3)
           AND (($4 = 'helper' AND b.device_id = $5) OR ($4 = 'runner' AND $6 = ANY(g.runner_keys)))
-        ORDER BY j.created_at, j.id LIMIT 10 FOR UPDATE OF j SKIP LOCKED`,
+        ORDER BY (j.emergency_order_id IS NULL), j.created_at, j.id LIMIT 10 FOR UPDATE OF j SKIP LOCKED`,
       [d.tenant, now, leasableStates(d.role), d.role, d.id, d.keySha256]);
     let leased: Leased | null = null;
     for (const j of c.rows) {
@@ -89,7 +91,9 @@ export const leaseNextJob = async (d: JobDevice, now = new Date()): Promise<Leas
         const problem = await grantProblem(client as any, d.tenant, j.binding_id, Number(j.grant_version), now);
         if (problem) { await stop('FAILED', 'grant_not_usable', problem, 'JOB_FAILED'); continue; }
       }
-      if (state === 'ISSUED') {
+      // A job the approver's emergency order started does not wait for a window. The
+      // helper skips its own window check only after it has verified that order.
+      if (state === 'ISSUED' && !j.emergency_order_id) {
         // The install step starts only inside a maintenance window of the grant. Outside one
         // the job is set aside until the next window opens, so it does not hold up others.
         let windows;
@@ -121,11 +125,17 @@ export const leaseNextJob = async (d: JobDevice, now = new Date()): Promise<Leas
       if (step === 'ORDER' && j.installed_cert_pem) {
         try { if (parseGrant(Buffer.from(j.grant_body, 'latin1')).renewal.useAri) replaces = j.installed_cert_pem; } catch { /* no link */ }
       }
+      const orderOf: { emergency_order?: Signed } = j.order_body
+        ? { emergency_order: { type: SIGNED_TYPE, alg: SIGNED_ALG, key_id: j.order_key_id, body: Buffer.from(j.order_body, 'latin1').toString('base64'), signature: j.order_signature } }
+        : {};
       leased = {
         job: { job_id: j.id, binding_id: j.binding_id, grant_id: j.grant_id, grant_version: Number(j.grant_version), kind: j.kind,
           step, trigger: j.trigger, lease_expires_at: isoSeconds(leaseExpires) },
         // A key exchange job carries nothing: the helper has the setting in its grant.
-        data: j.kind === 'key_exchange' ? {} : step === 'ORDER' ? { csr_pem: j.csr_pem, ...(replaces ? { replaces_certificate_pem: replaces } : {}) } : step === 'DEPLOY' ? { certificate_pem: j.certificate_pem } : {},
+        data: j.kind === 'key_exchange' ? {} : {
+          ...(step === 'ORDER' ? { csr_pem: j.csr_pem, ...(replaces ? { replaces_certificate_pem: replaces } : {}) } : step === 'DEPLOY' ? { certificate_pem: j.certificate_pem } : {}),
+          ...orderOf,
+        },
       };
       break;
     }
@@ -245,8 +255,12 @@ export const reportJobResult = async (d: JobDevice, jobId: string, input: Result
  */
 export const startJob = async (
   client: { query: typeof pool.query }, tenant: string, bindingId: string,
-  by: { trigger: 'manual' | 'expiry' | 'ari'; createdBy: string; actor: string }, now: Date,
+  by: { trigger: 'manual' | 'expiry' | 'ari' | 'emergency'; createdBy: string; actor: string;
+    /** Set with the trigger "emergency": the stored order, already verified. */
+    emergency?: { orderId: string; reason: string; useBackupCa: boolean; grantId: string; grantVersion: number } }, now: Date,
 ): Promise<{ job: any } | { refusal: [number, string] }> => {
+  const urgent = by.trigger === 'emergency' ? by.emergency : undefined;
+  if (by.trigger === 'emergency' && !urgent) throw new Error('an emergency job needs its order');
   const no = (status: number, message: string) => ({ refusal: [status, message] as [number, string] });
   const b = await client.query(
     `SELECT b.paused, d.status AS device_status FROM clm_bindings b JOIN clm_devices d ON d.id = b.device_id WHERE b.tenant_name = $1 AND b.id = $2 FOR UPDATE OF b`,
@@ -263,8 +277,16 @@ export const startJob = async (
     throw e;
   }
   const kex = grant.kind === 'key_exchange';
-  const what = kex ? 'A key exchange change' : 'A renewal';
+  const what = kex ? 'A key exchange change' : urgent ? 'An emergency rotation' : 'A renewal';
   if (problem) return no(409, `${what} cannot start: ${problem}.`);
+  if (urgent) {
+    if (kex) return no(409, 'An emergency order replaces certificates. This binding has a key exchange grant.');
+    // The approver signed against one grant. A newer or an older one is not what was approved.
+    if (urgent.grantId !== g.rows[0].grant_id || urgent.grantVersion !== Number(g.rows[0].version)) {
+      return no(409, `The order was signed against grant ${urgent.grantId} version ${urgent.grantVersion}, but ${g.rows[0].grant_id} version ${g.rows[0].version} is the newest for this binding.`);
+    }
+    if (urgent.useBackupCa && !grant.ca.backupConnector) return no(409, 'The order asks for the backup certificate authority, and the grant of this binding names none.');
+  }
   // A key exchange change is the approver's decision for one listener. It is started by
   // a person, never on a schedule, and needs no runner: nothing is ordered from a CA.
   if (kex && by.trigger !== 'manual') return no(409, 'A key exchange change is started by hand.');
@@ -273,22 +295,43 @@ export const startJob = async (
       `SELECT 1 FROM clm_devices WHERE tenant_name = $1 AND role = 'runner' AND status = 'active' AND key_sha256 = ANY($2) LIMIT 1`, [tenant, grant.runnerKeySha256]);
     if (!runners.rows.length) return no(409, 'A renewal cannot start: none of the runners named in the grant is active.');
   }
-  // The approver set how many orders a week this binding may place.
-  const recent = await client.query(`SELECT COUNT(*)::int AS n FROM clm_jobs WHERE binding_id = $1 AND created_at > $2::timestamptz - interval '7 days' AND state <> 'CANCELLED'`, [bindingId, now]);
-  if (recent.rows[0].n >= grant.renewal.maxOrdersPerSevenDays) {
-    return no(429, `${what} cannot start: the grant allows ${grant.renewal.maxOrdersPerSevenDays} in 7 days, and ${recent.rows[0].n} were started.`);
+  // The approver set how many orders a week this binding may place. An emergency order
+  // is the approver's own decision to go past that, and its jobs are not counted
+  // against the renewals that follow.
+  if (!urgent) {
+    const recent = await client.query(
+      `SELECT COUNT(*)::int AS n FROM clm_jobs WHERE binding_id = $1 AND created_at > $2::timestamptz - interval '7 days' AND state <> 'CANCELLED' AND emergency_order_id IS NULL`, [bindingId, now]);
+    if (recent.rows[0].n >= grant.renewal.maxOrdersPerSevenDays) {
+      return no(429, `${what} cannot start: the grant allows ${grant.renewal.maxOrdersPerSevenDays} in 7 days, and ${recent.rows[0].n} were started.`);
+    }
   }
-  const active = await client.query(`SELECT id FROM clm_jobs WHERE binding_id = $1 AND active`, [bindingId]);
-  if (active.rows.length) return no(409, `This binding already has a ${kex ? 'change' : 'renewal'} in progress (${active.rows[0].id}).`);
+  const active = await client.query(`SELECT id, state, resume_state, emergency_order_id FROM clm_jobs WHERE binding_id = $1 AND active FOR UPDATE`, [bindingId]);
+  if (active.rows.length) {
+    const a = active.rows[0];
+    const at: JobState = a.state === 'RETRY_WAIT' ? a.resume_state : a.state;
+    if (!urgent) return no(409, `This binding already has a ${kex ? 'change' : 'renewal'} in progress (${a.id}).`);
+    if (a.emergency_order_id) return no(409, `This binding already has an emergency rotation in progress (${a.id}, order ${a.emergency_order_id}).`);
+    // An ordinary renewal gives way, unless the helper is switching certificates on
+    // the host right now, or a job stopped for a person to look at the host.
+    if (midSwitch(at) || midSwitch(a.state)) return no(409, `The helper is switching certificates for job ${a.id} right now. Upload the order again when that job has finished.`);
+    if (a.state === 'NEEDS_ATTENTION') return no(409, `Job ${a.id} stopped and needs a person to look at the host. Close that job first, then upload the order again.`);
+    await client.query(
+      `UPDATE clm_jobs SET state = 'CANCELLED', resume_state = NULL, active = false, lease_device_id = NULL, lease_expires_at = NULL, not_before = NULL,
+              error_code = 'superseded_by_emergency', error_message = $2, updated_at = $3::timestamptz, closed_at = $3::timestamptz WHERE id = $1`,
+      [a.id, `cancelled for emergency order ${urgent.orderId}`, now]);
+    await appendClmEvent(client as any, tenant, { eventType: 'JOB_CANCELLED', actor: by.actor, jobId: a.id,
+      details: { binding_id: bindingId, from_state: a.state, emergency_order_id: urgent.orderId } }, now);
+  }
   const id = newJobId();
   const row = await client.query(
-    `INSERT INTO clm_jobs (id, tenant_name, binding_id, grant_id, grant_version, trigger, created_by, created_at, updated_at, kind, state)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz, $8::timestamptz, $9, $10) RETURNING *`,
+    `INSERT INTO clm_jobs (id, tenant_name, binding_id, grant_id, grant_version, trigger, created_by, created_at, updated_at, kind, state, emergency_order_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz, $8::timestamptz, $9, $10, $11) RETURNING *`,
     // A key exchange job has no key to create and no certificate to order. It starts at
     // the step on the host, which waits for a maintenance window like any install.
-    [id, tenant, bindingId, g.rows[0].grant_id, g.rows[0].version, by.trigger, by.createdBy, now, grant.kind, kex ? 'ISSUED' : 'SCHEDULED']);
+    [id, tenant, bindingId, g.rows[0].grant_id, g.rows[0].version, by.trigger, by.createdBy, now, grant.kind, kex ? 'ISSUED' : 'SCHEDULED', urgent ? urgent.orderId : null]);
   await appendClmEvent(client as any, tenant, { eventType: 'JOB_SCHEDULED', actor: by.actor, jobId: id,
     details: { binding_id: bindingId, grant_id: g.rows[0].grant_id, grant_version: Number(g.rows[0].version), trigger: by.trigger,
+      ...(urgent ? { emergency_order_id: urgent.orderId, reason: urgent.reason, backup_ca: urgent.useBackupCa } : {}),
       ...(kex ? { kind: grant.kind, profile: grant.kex!.profile, classical_clients: grant.kex!.classicalClients } : {}) } }, now);
   return { job: row.rows[0] };
 };

@@ -22,6 +22,8 @@ const JOB_ID_RE = /^job_[0-9a-f]{20}$/;
 
 const jobView = (r: any) => ({
   id: r.id, bindingId: r.binding_id, grantId: r.grant_id, grantVersion: r.grant_version, trigger: r.trigger, kind: r.kind || 'certificate',
+  // Set when the approver's emergency order started this job. It does not wait for a maintenance window.
+  emergencyOrderId: r.emergency_order_id || null,
   state: r.state, inProgress: r.active, attempts: r.attempts,
   leasedBy: r.lease_expires_at && new Date(r.lease_expires_at).getTime() > Date.now() ? r.lease_device_id : null,
   leaseExpiresAt: r.lease_expires_at, retryAt: r.state === 'RETRY_WAIT' ? r.not_before : null,

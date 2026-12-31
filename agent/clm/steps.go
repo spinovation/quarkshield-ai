@@ -148,6 +148,9 @@ type OrderOptions struct {
 	// ReplacesPEM is the certificate in use that this order renews, when the server
 	// sent it. It is only used to tell the CA which certificate is being replaced.
 	ReplacesPEM string
+	// UseBackupCA orders from the backup connector the grant names. Only an emergency
+	// order signed by the approver sets it.
+	UseBackupCA bool
 }
 
 // Order is the runner's step. It checks the signing request against the grant, orders
@@ -160,6 +163,21 @@ func Order(ctx context.Context, dir string, j *Job, g *Grant, csrPEM string, opt
 	cfg, err := LoadRunnerConfig(filepath.Join(dir, "runner.json"))
 	if err != nil {
 		return nil, stepFail("runner_not_configured", "the runner's configuration could not be used: %v", err)
+	}
+	if opt.UseBackupCA {
+		// The grant approves the backup by its connector name. Where that connector
+		// points is set on the runner, as for every connector. From here on the order
+		// runs exactly as it would at the usual CA.
+		if g.CA.BackupConnector == "" {
+			return nil, stepFail("no_backup_ca", "the emergency order asks for the backup certificate authority, and the grant names none")
+		}
+		backup, ok := cfg.Connectors[g.CA.BackupConnector]
+		if !ok {
+			return nil, stepFail("connector_unknown", "the grant names the backup connector %q, which this runner does not have", g.CA.BackupConnector)
+		}
+		use := *g
+		use.CA = GrantCA{Connector: g.CA.BackupConnector, DirectoryURL: backup.DirectoryURL}
+		g = &use
 	}
 	conn, ok := cfg.Connectors[g.CA.Connector]
 	if !ok {

@@ -25,6 +25,7 @@ export const GRANT_TYPE = 'quarkshield.clm.grant';
 export const ENROLLMENT_TYPE = 'quarkshield.clm.enrollment';
 export const APPROVER_KEY_TYPE = 'quarkshield.clm.approver_key';
 export const REVOCATION_TYPE = 'quarkshield.clm.revocation';
+export const EMERGENCY_TYPE = 'quarkshield.clm.emergency_rotation';
 
 export const MAX_GRANT_LIFETIME_MS = 400 * 24 * 3600 * 1000;
 
@@ -545,6 +546,75 @@ export const checkRevocationTime = (r: Revocation, now: Date): void => {
   if (r.expiresAt.getTime() <= now.getTime()) refuse('the revocation order has expired');
 };
 
+// ---- Emergency rotation order ----------------------------------------------------------
+
+export const MAX_EMERGENCY_LIFETIME_MS = 7 * 24 * 3600 * 1000;
+export const MAX_EMERGENCY_BINDINGS = 50;
+export const EMERGENCY_REASONS = ['ca_incident', 'key_compromise'] as const;
+
+/**
+ * The approver's order to replace the certificates of some bindings now. It lets a job
+ * skip the maintenance windows and the weekly order limit of the binding's grant, and
+ * nothing else: each job still runs under that grant. The order names each binding with
+ * the grant it was signed against. The console cannot write one; devices check it
+ * against the approver key they pinned.
+ */
+export interface Emergency {
+  orderId: string; tenant: string; reason: typeof EMERGENCY_REASONS[number];
+  /** Order from the backup connector each grant names. Every grant must name one. */
+  useBackupCa: boolean;
+  bindings: { bindingId: string; grantId: string; grantVersion: number }[];
+  issuedAt: Date; expiresAt: Date; bodySha256: string;
+}
+
+export const parseEmergency = (body: Buffer): Emergency => {
+  const f = objectAt('emergency', parseCanonical(body), ['type', 'order_id', 'tenant', 'reason', 'use_backup_ca', 'bindings', 'issued_at', 'expires_at']);
+  oneOf(f, 'type', [EMERGENCY_TYPE]);
+  const orderId = str(f, 'order_id', ID_RE);
+  const tenant = str(f, 'tenant', TENANT_RE);
+  const reason = oneOf(f, 'reason', EMERGENCY_REASONS);
+  const useBackupCa = bool(f, 'use_backup_ca');
+  const seen = new Set<string>();
+  const bindings = list(f, 'bindings', 1, MAX_EMERGENCY_BINDINGS).map((v, i) => {
+    const b = objectAt(`emergency.bindings[${i}]`, v, ['binding_id', 'grant_id', 'grant_version']);
+    const one = { bindingId: str(b, 'binding_id', ID_RE), grantId: str(b, 'grant_id', ID_RE), grantVersion: integer(b, 'grant_version', 1, 999999999) };
+    if (seen.has(one.bindingId)) refuse('emergency.bindings must name each binding once');
+    seen.add(one.bindingId);
+    return one;
+  });
+  const issuedAt = time(f, 'issued_at');
+  const expiresAt = time(f, 'expires_at');
+  if (expiresAt.getTime() <= issuedAt.getTime()) refuse('emergency.expires_at must be after issued_at');
+  if (expiresAt.getTime() - issuedAt.getTime() > MAX_EMERGENCY_LIFETIME_MS) refuse('an emergency order may stay usable at most 7 days');
+  return { orderId, tenant, reason, useBackupCa, bindings, issuedAt, expiresAt, bodySha256: sha256Hex(body) };
+};
+
+export const verifyEmergency = (s: Signed, approverKey: Buffer): Emergency => parseEmergency(verifySigned(s, approverKey));
+
+/** Refuses an order that is dated in the future or has run out. A clock a few minutes off is allowed for. */
+export const checkEmergencyTime = (e: Emergency, now: Date): void => {
+  if (e.issuedAt.getTime() > now.getTime() + 5 * 60 * 1000) refuse('the emergency order is dated in the future');
+  if (e.expiresAt.getTime() <= now.getTime()) refuse('the emergency order has expired');
+};
+
+/**
+ * Whether an order covers a job step under a grant. Devices run the same check. The
+ * end date stops a job from starting or switching certificates; checking and tidying up
+ * after a switch are not held to it.
+ */
+export const checkEmergencyCovers = (e: Emergency, j: { bindingId: string; step: string }, g: Grant, now: Date): void => {
+  if (e.tenant !== g.tenant) refuse(`the emergency order is for tenant "${e.tenant}", and the grant is for "${g.tenant}"`);
+  if (g.kind !== 'certificate') refuse('an emergency order replaces certificates, and this grant is a key exchange grant');
+  const named = e.bindings.find(b => b.bindingId === j.bindingId);
+  if (!named) return refuse('the emergency order does not name this binding');
+  if (named.grantId !== g.grantId || named.grantVersion !== g.version) {
+    refuse(`the emergency order was signed against grant ${named.grantId} version ${named.grantVersion}, but ${g.grantId} version ${g.version} is on record`);
+  }
+  if (e.useBackupCa && !g.ca.backupConnector) refuse('the emergency order asks for the backup certificate authority, and the grant names none');
+  if (e.issuedAt.getTime() > now.getTime() + 5 * 60 * 1000) refuse('the emergency order is dated in the future');
+  if (j.step !== 'VERIFY' && j.step !== 'CLEANUP' && e.expiresAt.getTime() <= now.getTime()) refuse('the emergency order has expired');
+};
+
 // ---- Job -------------------------------------------------------------------------------
 
 // A helper that deploys or verifies also rolls back on the host when that fails, so
@@ -581,7 +651,7 @@ export const parseJob = (text: string): Job => {
  * Decides whether a job fits the grant on record for its binding. The server uses it
  * before queuing a job. Devices run the same check themselves.
  */
-export const checkJob = (j: Job, g: Grant, now: Date): void => {
+export const checkJob = (j: Job, g: Grant, now: Date, order: Emergency | null = null): void => {
   if (j.bindingId !== g.bindingId) refuse('the job is for a different binding than the grant');
   if (j.grantId !== g.grantId) refuse('the job names a different grant');
   // A job cannot make a grant mean something else: a certificate job under a key
@@ -589,7 +659,10 @@ export const checkJob = (j: Job, g: Grant, now: Date): void => {
   if (j.kind !== g.kind) refuse(`the job is a ${j.kind} job, but the grant on record is a ${g.kind} grant`);
   if (g.kind === 'key_exchange' && (j.step === 'GENERATE_KEY_AND_CSR' || j.step === 'ORDER')) refuse(`a key exchange job has no step ${j.step}`);
   if (j.grantVersion !== g.version) refuse(`the job names grant version ${j.grantVersion}, but version ${g.version} is on record`);
-  if (j.trigger === 'emergency') refuse('an emergency job needs an order signed by the approver');
+  if (j.trigger === 'emergency') {
+    if (!order) return refuse('an emergency job needs an order signed by the approver');
+    checkEmergencyCovers(order, j, g, now);
+  } else if (order) refuse('an emergency order came with a job that is not an emergency job');
   if (g.expiresAt.getTime() <= now.getTime()) refuse('the grant has expired');
   if (j.leaseExpiresAt.getTime() <= now.getTime()) refuse('the lease on this job has expired');
 };

@@ -84,6 +84,14 @@ func goodRevocation() map[string]interface{} {
 	}
 }
 
+func goodEmergency() map[string]interface{} {
+	return map[string]interface{}{
+		"type": EmergencyType, "order_id": "emg_01", "tenant": "examplecorp", "reason": "key_compromise", "use_backup_ca": false,
+		"bindings":  []interface{}{map[string]interface{}{"binding_id": "bnd_web04_portal", "grant_id": "grt_01", "grant_version": 3}},
+		"issued_at": "2027-01-09T00:00:00Z", "expires_at": "2027-01-12T00:00:00Z",
+	}
+}
+
 func must(t *testing.T, v interface{}) []byte {
 	t.Helper()
 	b, err := Canonical(v)
@@ -95,7 +103,7 @@ func must(t *testing.T, v interface{}) []byte {
 
 type vectorCase struct {
 	Name      string `json:"name"`
-	Expect    string `json:"expect"` // grant | enrollment | revocation | approver_key
+	Expect    string `json:"expect"` // grant | enrollment | revocation | emergency | approver_key
 	Signed    Signed `json:"signed"`
 	Valid     bool   `json:"valid"`
 	Error     string `json:"error,omitempty"`      // part of the refusal message
@@ -103,10 +111,12 @@ type vectorCase struct {
 }
 
 type jobCase struct {
-	Name  string `json:"name"`
-	Job   string `json:"job"`
-	Valid bool   `json:"valid"`
-	Error string `json:"error,omitempty"`
+	Name string `json:"name"`
+	Job  string `json:"job"`
+	// EmergencyOrder is the signed order that came with the job, when one did.
+	EmergencyOrder *Signed `json:"emergency_order,omitempty"`
+	Valid          bool    `json:"valid"`
+	Error          string  `json:"error,omitempty"`
 }
 
 type auditCase struct {
@@ -358,6 +368,42 @@ func buildVectors(t *testing.T) vectors {
 				m["issued_at"], m["expires_at"] = "2027-01-11T00:00:00Z", "2027-01-18T00:00:00Z"
 			}))})
 
+	// --- emergency rotation order ---
+	emergency := func(edit func(m map[string]interface{})) []byte {
+		m := goodEmergency()
+		edit(m)
+		return must(t, m)
+	}
+	oneBinding := func(m map[string]interface{}) map[string]interface{} {
+		return m["bindings"].([]interface{})[0].(map[string]interface{})
+	}
+	add("good emergency order", "emergency", Sign(approver, emergency(noEdit)), "")
+	add("emergency order signed by another key", "emergency", Sign(attacker, emergency(noEdit)), "signed by a different key")
+	add("emergency order with an unknown reason", "emergency", Sign(approver, emergency(func(m map[string]interface{}) { m["reason"] = "audit" })), "emergency.reason")
+	add("emergency order with an extra field", "emergency", Sign(approver, emergency(func(m map[string]interface{}) { m["all_bindings"] = true })), "unknown field")
+	add("emergency order that names no binding", "emergency", Sign(approver, emergency(func(m map[string]interface{}) { m["bindings"] = []interface{}{} })), "emergency.bindings")
+	add("emergency order that names a binding twice", "emergency", Sign(approver, emergency(func(m map[string]interface{}) {
+		m["bindings"] = []interface{}{oneBinding(m), oneBinding(m)}
+	})), "each binding once")
+	add("emergency order whose binding carries names", "emergency", Sign(approver, emergency(func(m map[string]interface{}) {
+		oneBinding(m)["names"] = []interface{}{"attacker.example.net"}
+	})), `unknown field "names"`)
+	add("emergency order without a grant version", "emergency", Sign(approver, emergency(func(m map[string]interface{}) { delete(oneBinding(m), "grant_version") })), "grant_version")
+	add("emergency order without use_backup_ca", "emergency", Sign(approver, emergency(func(m map[string]interface{}) { delete(m, "use_backup_ca") })), "use_backup_ca")
+	add("emergency order usable for longer than 7 days", "emergency", Sign(approver, emergency(func(m map[string]interface{}) { m["expires_at"] = "2027-01-16T00:00:01Z" })), "at most 7 days")
+	add("emergency order that ends before it starts", "emergency", Sign(approver, emergency(func(m map[string]interface{}) { m["expires_at"] = "2027-01-08T00:00:00Z" })), "after issued_at")
+	add("grant presented as an emergency order", "emergency", Sign(approver, good), "emergency")
+	add("revocation order presented as an emergency order", "emergency", Sign(approver, revoke(noEdit)), "emergency")
+	v.Cases = append(v.Cases,
+		vectorCase{Name: "emergency order that has expired", Expect: "emergency", Valid: true, TimeError: "has expired",
+			Signed: Sign(approver, emergency(func(m map[string]interface{}) {
+				m["issued_at"], m["expires_at"] = "2027-01-03T00:00:00Z", "2027-01-09T00:00:00Z"
+			}))},
+		vectorCase{Name: "emergency order dated in the future", Expect: "emergency", Valid: true, TimeError: "dated in the future",
+			Signed: Sign(approver, emergency(func(m map[string]interface{}) {
+				m["issued_at"], m["expires_at"] = "2027-01-11T00:00:00Z", "2027-01-14T00:00:00Z"
+			}))})
+
 	// --- approver key statement (self-signed) ---
 	stmt := func(key ed25519.PrivateKey, pub ed25519.PublicKey) Signed {
 		a := ApproverKey{Tenant: "examplecorp", PublicKey: EncodePublicKey(pub), Label: "Ops approver", CreatedAt: testNow}
@@ -390,6 +436,30 @@ func buildVectors(t *testing.T) vectors {
 	addJob("job naming an older grant version", job(func(m map[string]interface{}) { m["grant_version"] = 2 }), "grant version 2")
 	addJob("job naming a newer grant version", job(func(m map[string]interface{}) { m["grant_version"] = 4 }), "grant version 4")
 	addJob("emergency job without a signed order", job(func(m map[string]interface{}) { m["trigger"] = "emergency" }), "signed by the approver")
+	// An emergency job is checked against the order that came with it.
+	addOrdered := func(name string, j string, order []byte, errPart string) {
+		signed := Sign(approver, order)
+		v.Jobs = append(v.Jobs, jobCase{Name: name, Job: j, EmergencyOrder: &signed, Valid: errPart == "", Error: errPart})
+	}
+	urgent := func(step string) string {
+		return job(func(m map[string]interface{}) { m["trigger"], m["step"] = "emergency", step })
+	}
+	addOrdered("emergency job with its order", urgent("GENERATE_KEY_AND_CSR"), emergency(noEdit), "")
+	addOrdered("emergency install with its order", urgent("DEPLOY"), emergency(noEdit), "")
+	addOrdered("emergency job whose order names another binding", urgent("DEPLOY"), emergency(func(m map[string]interface{}) { oneBinding(m)["binding_id"] = "bnd_other" }), "does not name this binding")
+	addOrdered("emergency job whose order was signed against an older grant", urgent("DEPLOY"), emergency(func(m map[string]interface{}) { oneBinding(m)["grant_version"] = 2 }), "signed against grant grt_01 version 2")
+	addOrdered("emergency job whose order was signed against another grant", urgent("DEPLOY"), emergency(func(m map[string]interface{}) { oneBinding(m)["grant_id"] = "grt_99" }), "signed against grant grt_99")
+	addOrdered("emergency job whose order is for another tenant", urgent("DEPLOY"), emergency(func(m map[string]interface{}) { m["tenant"] = "othercorp" }), "for tenant")
+	addOrdered("emergency job that asks for a backup CA the grant does not name", urgent("ORDER"), emergency(func(m map[string]interface{}) { m["use_backup_ca"] = true }), "the grant names none")
+	ranOut := func(m map[string]interface{}) {
+		m["issued_at"], m["expires_at"] = "2027-01-03T00:00:00Z", "2027-01-09T00:00:00Z"
+	}
+	addOrdered("emergency install after its order ran out", urgent("DEPLOY"), emergency(ranOut), "has expired")
+	addOrdered("emergency check after its order ran out", urgent("VERIFY"), emergency(ranOut), "")
+	addOrdered("emergency job whose order is dated in the future", urgent("DEPLOY"), emergency(func(m map[string]interface{}) {
+		m["issued_at"], m["expires_at"] = "2027-01-11T00:00:00Z", "2027-01-14T00:00:00Z"
+	}), "dated in the future")
+	addOrdered("ordinary job that came with an emergency order", job(func(m map[string]interface{}) { m["step"] = "DEPLOY" }), emergency(noEdit), "not an emergency job")
 	addJob("job with an expired lease", job(func(m map[string]interface{}) { m["lease_expires_at"] = "2027-01-09T23:00:00Z" }), "lease")
 	addJob("job carrying a command", job(func(m map[string]interface{}) { m["command"] = "id" }), `unknown field "command"`)
 	addJob("job carrying names", job(func(m map[string]interface{}) { m["names"] = []interface{}{"attacker.example.net"} }), `unknown field "names"`)
@@ -583,6 +653,11 @@ func TestVectors(t *testing.T) {
 			if r, err = VerifyRevocation(signed, pub); err == nil {
 				timeErr = r.CheckTime(now)
 			}
+		case c.Expect == "emergency":
+			var e *Emergency
+			if e, err = VerifyEmergency(signed, pub); err == nil {
+				timeErr = e.CheckTime(now)
+			}
 		case c.Expect == "approver_key":
 			_, _, err = VerifyApproverKey(signed)
 		default:
@@ -606,8 +681,12 @@ func TestVectors(t *testing.T) {
 	}
 	for _, c := range file.Jobs {
 		j, err := ParseJob([]byte(c.Job))
+		var order *Emergency
+		if err == nil && c.EmergencyOrder != nil {
+			order, err = VerifyEmergency(*c.EmergencyOrder, pub)
+		}
 		if err == nil {
-			err = CheckJob(j, grant, now)
+			err = CheckJobWithOrder(j, grant, order, now)
 		}
 		switch {
 		case c.Valid && err != nil:
@@ -708,7 +787,7 @@ func TestJobForDevice(t *testing.T) {
 		{"DEPLOY", "examplecorp", "helper", rk, false},
 		{"ROLLBACK", "examplecorp", "helper", hk, false},
 	} {
-		if err := CheckJobForDevice(job(c.step), g, c.tenant, c.role, c.key, testNow); (err == nil) != c.ok {
+		if err := CheckJobForDevice(job(c.step), g, nil, c.tenant, c.role, c.key, testNow); (err == nil) != c.ok {
 			t.Errorf("CheckJobForDevice(%s as %s): got %v, want ok=%t", c.step, c.role, err, c.ok)
 		}
 	}

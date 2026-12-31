@@ -37,13 +37,14 @@ func StepRole(step string) string {
 }
 
 // JobTriggers a job may state. An emergency job also needs an order signed by the
-// approver, which is not built yet, so it is refused.
+// approver that names the binding and its grant (emergency.go).
 var JobTriggers = []string{"expiry", "ari", "policy", "manual", "emergency"}
 
-// CheckJobForDevice is CheckJob plus the two questions only the device can answer: is
-// this grant for me, and is this step mine to do?
-func CheckJobForDevice(j *Job, g *Grant, tenant, role, keySHA256 string, now time.Time) error {
-	if err := CheckJob(j, g, now); err != nil {
+// CheckJobForDevice is CheckJobWithOrder plus the two questions only the device can
+// answer: is this grant for me, and is this step mine to do? order is the emergency
+// order that came with the job, already verified against the approver key, or nil.
+func CheckJobForDevice(j *Job, g *Grant, order *Emergency, tenant, role, keySHA256 string, now time.Time) error {
+	if err := CheckJobWithOrder(j, g, order, now); err != nil {
 		return err
 	}
 	if err := g.AuthorizesDevice(tenant, role, keySHA256); err != nil {
@@ -97,6 +98,14 @@ func ParseJob(data []byte) (*Job, error) {
 // device has verified and has on record for the binding. The device runs this check
 // itself, so a compromised console cannot widen what a job does.
 func CheckJob(j *Job, g *Grant, now time.Time) error {
+	return CheckJobWithOrder(j, g, nil, now)
+}
+
+// CheckJobWithOrder is CheckJob for a job that may have come with an emergency order.
+// The order must already be verified against the pinned approver key. An emergency job
+// without one is refused, and so is an order handed over with an ordinary job: a
+// console cannot use an order to make a renewal skip its maintenance window.
+func CheckJobWithOrder(j *Job, g *Grant, order *Emergency, now time.Time) error {
 	if StepRole(j.Step) == "" {
 		return errors.New("the job names a step that does not exist")
 	}
@@ -118,7 +127,14 @@ func CheckJob(j *Job, g *Grant, now time.Time) error {
 		return fmt.Errorf("the job names grant version %d, but version %d is on record", j.GrantVersion, g.Version)
 	}
 	if j.Trigger == "emergency" {
-		return errors.New("an emergency job needs an order signed by the approver")
+		if order == nil {
+			return errors.New("an emergency job needs an order signed by the approver")
+		}
+		if err := order.Authorizes(j, g, now); err != nil {
+			return err
+		}
+	} else if order != nil {
+		return errors.New("an emergency order came with a job that is not an emergency job")
 	}
 	if !g.ExpiresAt.After(now) {
 		return errors.New("the grant has expired")

@@ -47,7 +47,7 @@ The plan sets the defaults only. It does not change what the software does. In p
 - see its approver keys, devices, bindings and jobs, and export its audit log;
 - pause a binding, cancel a job, withdraw a revocation order that is still waiting, revoke a device, revoke an approver key.
 
-It cannot register an approver key, create an enrollment code, enroll a device, create a binding, upload a grant, upload a revocation order or start a renewal.
+It cannot register an approver key, create an enrollment code, enroll a device, create a binding, upload a grant, upload a revocation order, upload an emergency order or start a renewal.
 
 **A renewal that has already started is allowed to finish** after the license ends or is stopped, so that no web server is left half way through a certificate switch. Once no renewal is running, devices are refused.
 
@@ -120,7 +120,7 @@ The tab has three pages:
 | Page | What it shows |
 |---|---|
 | **Overview** | Counts (certificates under automation, ending within 7, 30 and 90 days, renewals due or running, devices), a **Needs attention** list, the next 90 days of renewals against maintenance windows, renewals in progress by step, the key types of the certificates the scanner found in use, and the devices with their last contact. Until an approver key, a helper, a runner, a certificate and a grant all exist, it opens with a **Getting started** list. |
-| **Automation** | The license, its limits and its use, and five sections: Managed certificates (certificates and listeners with a key exchange grant), Renewals, Revocations, Devices and Approver keys. |
+| **Automation** | The license, its limits and its use, and six sections: Managed certificates (certificates and listeners with a key exchange grant), Renewals, Emergency rotation, Revocations, Devices and Approver keys. |
 | **Activity** | The latest 100 events, newest first. The complete log with its hashes is still the audit export on the Automation page. |
 
 **Needs attention** lists a renewal that failed, was rolled back, is waiting to retry or needs someone; a certificate that has expired or ends within 7 days; a certificate with no grant, or a grant that has run out or runs out within 30 days; automatic renewal on hold; a maintenance window that opens after the certificate ends; a device with no contact for a day; no runner enrolled; and certificates the scanner found that end within 30 days and are not under automation.
@@ -1052,6 +1052,100 @@ Limits:
 - The helper refuses when `ssl_ecdh_curve` (or `ssl_conf_command Groups` or `Curves`) appears anywhere else in the configuration, even in the block of another listener. One web server therefore has one key exchange setting under CLM.
 - The scanner's own TLS probe (Fleet, network probe) reports the group a listener negotiates. It is separate from this check and is not updated by it.
 
+### Step 16. Replace certificates now (emergency rotation)
+
+Use this when a private key may be known to someone else, or when the certificate authority tells you it is about to revoke certificates. An emergency rotation replaces the certificates of the bindings you choose **now**. It differs from a normal renewal in three ways, and in nothing else:
+
+| | Normal renewal | Emergency rotation |
+|---|---|---|
+| Maintenance windows of the grant | The install waits for one | Skipped |
+| Weekly order limit of the grant (`max_orders_per_7_days`) | Applies | Skipped, and not counted against later renewals |
+| A renewal already running on the binding | Blocks a new one | Is cancelled, unless the helper is switching certificates at that moment |
+
+Everything else still comes from the binding's grant: the names, the key rules, the reload action and the check that the service presents the new certificate. A new private key is always created.
+
+Skipping a window is the approver's decision, so the approver signs an order for it. The console stores the order and starts the jobs. It cannot write one, and it cannot give a job this standing by itself: each helper and runner checks the order against the approver key it pinned, and refuses an emergency job that comes without an order naming its binding and its grant version.
+
+| Who | What |
+|---|---|
+| Tenant administrator | Chooses the certificates in the console, sends the command to the approver, uploads the signed order. |
+| Approver | Signs one order for those bindings. |
+| Helper and runner | Check the order, then carry out the usual steps without waiting for a window. |
+
+**1. Tenant administrator: prepare the command.** In the console: **Certificates → Automation → Emergency rotation → Prepare an order for your approver**. Tick the certificates, choose the reason, and copy the command. The console only writes the command text.
+
+**2. Approver: sign the order.** Give the signed grant file of each binding, once for each:
+
+```bash
+./quarkshield-approver sign-emergency --key approver.key --reason key_compromise \
+  --grant grant-web04.signed.json --grant grant-web05.signed.json \
+  --out emergency.signed.json
+```
+
+The tool shows each binding with its names and its certificate authority, and asks before it signs.
+
+| Option | Meaning |
+|---|---|
+| `--reason key_compromise` | A private key may be known to someone else. **The helper never puts the old certificate back** (see part 5). |
+| `--reason ca_incident` | The certificate authority is replacing certificates. A failed install rolls back as in a normal renewal. |
+| `--grant` | The binding's signed grant. It must be the newest version: the order names the grant ID and version, and is refused once a newer grant is uploaded. Up to 50 bindings in one order. |
+| `--backup-ca` | Order from the `backup_connector` each grant names instead of its usual connector. Refused when one of the grants names none. |
+| `--valid-days` | How long the order stays usable, 1 to 7 days. Default 2. |
+
+**3. Tenant administrator: upload the order.** In the console: **Emergency rotation → Upload a signed emergency order**. Or with the API:
+
+```bash
+curl -sS -X POST $QS/api/clm/emergency-orders -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d "{\"order\": $(cat emergency.signed.json)}"
+```
+
+Expected: `201` and one job for each binding. **An order is taken whole or not at all.** If one binding cannot start, nothing starts, and the answer lists the reason for each such binding under `problems`.
+
+| Refused when | Answer |
+|---|---|
+| The order is not signed by an active approver key of this tenant, was changed after signing, is for another tenant, or has run out | `400` |
+| It names a binding this tenant does not have | `400` |
+| It was signed against an older or another grant | `409`, "signed against grant … version …" |
+| It asks for the backup authority and a grant names none | `409` |
+| A binding is paused, its helper is revoked, or no runner in its grant is active | `409` |
+| The helper is switching certificates for another job right now, or a job stopped and needs a person | `409`. Wait for the first, close the second, then upload the same file again. |
+| An emergency rotation is already running on a binding | `409` |
+
+Uploading the same file a second time changes nothing and answers `200`.
+
+**4. Helper and runner: carry it out.** Nothing to do by hand. A running `quarkshield-clm run` is handed emergency jobs before any other job. Expected output on the helper at the install step:
+
+```
+emergency job job_7c1e… : order emg_41ab… (key_compromise) skips the maintenance windows of the grant
+done     job job_7c1e… (DEPLOY): certificate installed and the service reloaded, fingerprint 9d02…
+```
+
+The console shows the order under **Emergency rotation** with one line for each certificate, and each job under **Renewals** marked "Emergency rotation".
+
+A device refuses the job (`JOB_REFUSED_BY_DEVICE`, the job then needs attention) when the order does not verify against its pinned approver key, does not name the binding, names another grant version than the one the device holds, or has run out before the install. A helper or runner from before this feature refuses every emergency job with "an emergency job needs an order signed by the approver": update the tools first.
+
+**5. With `key_compromise`: the old certificate is never put back.** Before the helper switches, it writes the fingerprint of the certificate in use to `<state dir>/compromised/<binding id>.json`. That list only grows. From then on:
+
+- if the service's configuration test or reload fails with the new certificate, the helper leaves the new files in place and does **not** point the service back at the old ones. After a failed test the service was not reloaded and still runs with the old certificate in memory;
+- if the service does not present the new certificate afterwards, the helper does not go back either;
+- in each case the job ends in `NEEDS_ATTENTION` with the reason `old_key_compromised`, and a person looks at the web server;
+- once the new certificate is verified, the cleanup step removes the old version and its key from the host at once, instead of keeping it for a possible roll back.
+
+The same holds for every later renewal of that binding: a certificate on this list is never restored.
+
+**6. Revoke the old certificates.** An emergency rotation does not revoke anything. When the new certificates are in service, the approver signs a revocation order for each old one (Step 14, without `--even-if-in-use`, because the old certificate is no longer the one in use).
+
+The audit log gets `EMERGENCY_ORDERED` (the reason, the binding IDs, the approver key), then for each binding the usual job events, with the order ID on `JOB_SCHEDULED`. A renewal that gave way gets `JOB_CANCELLED` with the order ID.
+
+**Limits today**
+
+- A list of bindings only. "Every binding under one certificate authority" is not built: tick them in the console.
+- The grant approves the backup authority by its connector name. Where that connector points is set in the runner's `runner.json`, as for every connector; the grant does not hold the backup's address.
+- One approver signs. A second approver for emergency orders is not built.
+- The order does not move a paused binding, and it does not override a job that needs a person.
+- Key exchange grants are not part of an emergency order.
+- Hosts that share a name are rotated all at once, not one canary first. Rollout groups are not built.
+
 ---
 
 ## 5. License checks to run
@@ -1116,6 +1210,10 @@ Not tested:
 - The switch and the details dialog were clicked through on a local server only, not on production.
 - Either tool on a real Windows or Linux host.
 - Any of this on the production server. The license table is created on the next deploy.
+
+**Emergency rotation (Step 16)** was run with the real tools against a local server and two pretend certificate authorities: an order for two bindings while a window was closed and the weekly limit was used up; the renewal in progress giving way; the old certificate recorded as compromised and its version removed; the backup authority; a newer grant; and a device refusing a job without an order, with another binding's order, with an order on an ordinary job, and with an order changed on the server. The audit log verified afterwards. The automated tests also cover a failed configuration test, reload and verification with a compromised old key.
+
+Not tested: a real web server and a real certificate authority, the **Emergency rotation** screen in a browser (it compiles and builds; it was not clicked through), and more than two bindings in one order.
 
 ---
 

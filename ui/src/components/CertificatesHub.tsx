@@ -78,6 +78,7 @@ const EVENT: Record<string, string> = {
   REVOCATION_UNCONFIRMED: 'Revocation not confirmed in time', REVOCATION_CHECK_ENDED: 'Certificate expired before the revocation was confirmed',
   REVOCATION_RETRY: 'Revocation will be tried again', REVOCATION_FAILED: 'Revocation failed', REVOCATION_REFUSED: 'Runner refused a revocation order',
   REVOCATION_CANCELLED: 'Revocation order withdrawn',
+  EMERGENCY_ORDERED: 'Emergency rotation order accepted',
   KEX_APPLIED: 'Key exchange setting written', KEX_VERIFIED: 'Hybrid key exchange verified',
   JOB_SCHEDULED: 'Renewal started', JOB_LEASED: 'Step handed to a device', JOB_CANCELLED: 'Renewal cancelled',
   KEY_GENERATED: 'New key created on the web server', CERT_ORDERED: 'Certificate ordered', CERT_ISSUED: 'Certificate issued',

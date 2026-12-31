@@ -16,6 +16,7 @@ import { listApproverKeys, registerApproverKey, revokeApproverKey, exportClmAudi
 import { requireClmDevice, listClmDevices, createEnrollCode, enrollClmDevice, revokeClmDevice, getClmDeviceSelf } from '../controllers/clmDeviceController';
 import { listClmJobs, createClmJob, cancelClmJob, leaseClmJob, reportClmJobResult, reportClmInstalled, getClmRenewalChecks, reportClmRenewalInfo } from '../controllers/clmJobController';
 import { listClmRevocations, uploadClmRevocation, cancelClmRevocation, leaseClmRevocation, reportClmRevocation, getClmDeviceRevocations, leaseClmRevocationCheck, reportClmRevocationCheck } from '../controllers/clmRevocationController';
+import { listClmEmergencyOrders, uploadClmEmergencyOrder } from '../controllers/clmEmergencyController';
 import { getOwnClmLicense, listClmLicenses, putClmLicense, changeClmLicenseStatus } from '../controllers/clmLicenseController';
 import { listClmBindings, createClmBinding, pauseClmBinding, uploadClmGrant, getClmDeviceGrants } from '../controllers/clmGrantController';
 import { getPkiHierarchy, getPkiReadiness, getCaBlastRadius, probePkiChain } from '../controllers/pkiHierarchyController';
@@ -227,6 +228,8 @@ router.post('/clm/grants', ...clm, requireTenantAdmin, uploadClmGrant);
 router.get('/clm/jobs', ...clmKept, listClmJobs);
 router.post('/clm/jobs', ...clm, requireTenantAdmin, createClmJob);
 router.post('/clm/jobs/:id/cancel', ...clmKept, requireTenantAdmin, cancelClmJob);
+router.get('/clm/emergency-orders', ...clmKept, listClmEmergencyOrders);
+router.post('/clm/emergency-orders', ...clm, requireTenantAdmin, uploadClmEmergencyOrder);
 router.get('/clm/revocations', ...clmKept, listClmRevocations);
 router.post('/clm/revocations', ...clm, requireTenantAdmin, uploadClmRevocation);
 router.post('/clm/revocations/:id/cancel', ...clmKept, requireTenantAdmin, cancelClmRevocation);

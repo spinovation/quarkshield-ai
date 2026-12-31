@@ -722,7 +722,7 @@ CREATE TABLE IF NOT EXISTS clm_jobs (
   grant_id         TEXT NOT NULL,
   grant_version    INTEGER NOT NULL,
   kind             VARCHAR(30) NOT NULL DEFAULT 'certificate',
-  trigger          VARCHAR(20) NOT NULL,                    -- expiry | ari | policy | manual
+  trigger          VARCHAR(20) NOT NULL,                    -- expiry | ari | policy | manual | emergency
   state            VARCHAR(30) NOT NULL DEFAULT 'SCHEDULED',
   resume_state     VARCHAR(30),                             -- where a RETRY_WAIT job continues
   active           BOOLEAN NOT NULL DEFAULT true,           -- false once the job no longer blocks the binding
@@ -745,6 +745,28 @@ CREATE TABLE IF NOT EXISTS clm_jobs (
 CREATE INDEX IF NOT EXISTS idx_clm_jobs_tenant ON clm_jobs (tenant_name, created_at);
 -- A binding has at most one job in progress.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_clm_jobs_one_active ON clm_jobs (binding_id) WHERE active;
+
+-- clm_emergency_orders: the approver's signed orders to replace the certificates of
+-- some bindings at once. The console stores an order and starts one job per binding; it
+-- cannot write one. Every device checks the order against the approver key it pinned.
+CREATE TABLE IF NOT EXISTS clm_emergency_orders (
+  id               TEXT PRIMARY KEY,                        -- the order_id the approver signed
+  tenant_name      VARCHAR(255) NOT NULL,
+  body             TEXT NOT NULL,
+  body_sha256      TEXT NOT NULL,
+  signature        TEXT NOT NULL,
+  approver_key_id  TEXT NOT NULL,
+  reason           VARCHAR(40) NOT NULL,                    -- key_compromise | ca_incident
+  use_backup_ca    BOOLEAN NOT NULL DEFAULT false,
+  binding_count    INTEGER NOT NULL,
+  expires_at       TIMESTAMP WITH TIME ZONE NOT NULL,
+  created_by       TEXT NOT NULL,
+  created_at       TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_clm_emergency_orders_tenant ON clm_emergency_orders (tenant_name, created_at);
+-- Set on a job that an emergency order started. Such a job skips the maintenance windows.
+ALTER TABLE clm_jobs ADD COLUMN IF NOT EXISTS emergency_order_id TEXT;
+CREATE INDEX IF NOT EXISTS idx_clm_jobs_emergency ON clm_jobs (emergency_order_id) WHERE emergency_order_id IS NOT NULL;
 
 -- clm_revocations: the approver's signed orders to revoke one certificate each. The
 -- console stores and passes an order on; it cannot write one. A runner named in the
