@@ -818,6 +818,13 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
   const [showBackupCodesModal, setShowBackupCodesModal] = useState<boolean>(false);
   const [totpVerificationCode, setTotpVerificationCode] = useState<string>('');
   const [totpSuccess, setTotpSuccess] = useState<boolean>(false);
+  const [totpSetup, setTotpSetup] = useState<{ qrDataUrl: string; secret: string } | null>(null);
+  const [totpLoading, setTotpLoading] = useState<boolean>(false);
+  const [totpError, setTotpError] = useState<string | null>(null);
+  const [totpRecoveryCodes, setTotpRecoveryCodes] = useState<string[] | null>(null);
+  // True after a login where the tenant's policy requires 2FA but the user has not
+  // enrolled: the server grants only a restricted session, so we route to enrollment.
+  const [mustEnroll2FA, setMustEnroll2FA] = useState<boolean>(false);
   const [copiedBackupCodes, setCopiedBackupCodes] = useState<boolean>(false);
   const [activeLicKeyCopied, setActiveLicKeyCopied] = useState<boolean>(false);
   const [portalLoading, setPortalLoading] = useState<boolean>(false);
@@ -1744,6 +1751,10 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
     // Load only once signed in: an anonymous fetch 401s and would latch "session expired",
     // which then showed right after a successful login.
     if (!isAuthenticated && !isSupportMirror) return;
+    // A pending-2FA (enforced-policy) login is authenticated but restricted — its data
+    // calls 403 until enrolment finishes. Skip the load until mustEnroll2FA clears, or we
+    // would re-latch "session expired" behind the enrolment modal.
+    if (mustEnroll2FA) return;
     setSessionExpired(false);
     // Strip a stale "?session=expired" left in the URL by a transient 401 bounce: the
     // httpOnly cookie re-authenticated us, so the authenticated portal shouldn't keep
@@ -1754,7 +1765,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
     fetchTenantData();
     fetchPullSchedules();
     fetchFleetGroups();
-  }, [cleanSlug, isAuthenticated, isSupportMirror]);
+  }, [cleanSlug, isAuthenticated, isSupportMirror, mustEnroll2FA]);
 
   const completeTenantLogin = (data?: any) => {
     setIsAuthenticated(true);
@@ -1777,6 +1788,96 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
     sessionStorage.setItem('quarkshield_customer_name', custName);
     localStorage.setItem('quarkshield_customer_name', custName);
   };
+
+  // Begin real TOTP enrolment: ask the server for a secret + QR. The server stores the
+  // (encrypted) secret with 2FA still disabled until a code is verified. A pending-2FA
+  // session is allowed to reach this endpoint.
+  const startTotpSetup = async () => {
+    setTotpLoading(true);
+    setTotpError(null);
+    setTotpRecoveryCodes(null);
+    setTotpSuccess(false);
+    try {
+      const res = await fetch('/api/2fa/setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}'
+      });
+      const data: any = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) throw new Error(data?.error || 'Could not start two-factor setup. Please try again.');
+      setTotpSetup({ qrDataUrl: data.qrDataUrl, secret: data.secret });
+    } catch (err: any) {
+      setTotpError(err.message || 'Could not start two-factor setup.');
+    } finally {
+      setTotpLoading(false);
+    }
+  };
+
+  // Verify the code against the just-issued secret. On success the server enables 2FA,
+  // returns one-time recovery codes, and (for a pending-2FA login) upgrades the session
+  // cookie to a full one — so the dashboard data loads where it previously 403'd.
+  const submitTotpVerify = async () => {
+    if (totpVerificationCode.length !== 6) {
+      setTotpError('Enter the 6-digit code from your authenticator app.');
+      return;
+    }
+    setTotpLoading(true);
+    setTotpError(null);
+    try {
+      const res = await fetch('/api/2fa/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: totpVerificationCode })
+      });
+      const data: any = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) throw new Error(data?.error || 'Invalid code. Try again.');
+      setTotpRecoveryCodes(Array.isArray(data.recoveryCodes) ? data.recoveryCodes : null);
+      setTotpSuccess(true);
+      setTotpVerificationCode('');
+      // The verify upgraded the restricted session to a full one. For the mandatory-enrolment
+      // gate we KEEP mustEnroll2FA set so the one-time recovery codes stay on screen; the
+      // gate's "Continue to dashboard" button clears it, which lets the "load once signed in"
+      // effect fetch the dashboard data (now 200). The voluntary modal (mustEnroll2FA false)
+      // shows its own success block and is unaffected.
+    } catch (err: any) {
+      setTotpError(err.message || 'Invalid code. Try again.');
+    } finally {
+      setTotpLoading(false);
+    }
+  };
+
+  // Closing the modal before finishing a REQUIRED enrolment would leave the user in a
+  // restricted session with an empty dashboard, so send them back to the login screen.
+  const closeTotpModal = () => {
+    const bail = mustEnroll2FA && !totpSuccess;
+    setShowTOTPModal(false);
+    setTotpVerificationCode('');
+    setTotpSuccess(false);
+    if (bail) {
+      setMustEnroll2FA(false);
+      setIsAuthenticated(false);
+    }
+  };
+
+  // Fetch a real secret/QR the moment the enrolment modal opens; clear it on close so a
+  // fresh secret is issued next time (and a half-finished setup never lingers).
+  useEffect(() => {
+    if (showTOTPModal) {
+      if (!totpSetup && !totpLoading && !totpSuccess) startTotpSetup();
+    } else {
+      setTotpSetup(null);
+      setTotpError(null);
+      setTotpRecoveryCodes(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showTOTPModal]);
+
+  // Mandatory-enrolment gate: as soon as a mustEnroll2FA login puts up the full-screen
+  // setup gate, fetch the real QR/secret so it is ready without the user clicking anything.
+  useEffect(() => {
+    if (mustEnroll2FA && !totpSetup && !totpLoading && !totpSuccess) startTotpSetup();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mustEnroll2FA]);
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1804,6 +1905,17 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
       }
       if (data.mustChangePassword) {
         setShowTenantForceChangeModal(true);
+        return;
+      }
+      if (data.mustEnroll2FA) {
+        // The tenant's policy requires 2FA and this user has not enrolled, so the server
+        // granted only a restricted session. Put up the full-screen enrolment gate (below,
+        // keyed off mustEnroll2FA) instead of letting the data calls 403 into a misleading
+        // "session expired". Verifying a code upgrades the session; the gate's "Continue"
+        // then clears mustEnroll2FA and the dashboard loads normally.
+        completeTenantLogin(data);
+        setSessionExpired(false);
+        setMustEnroll2FA(true);
         return;
       }
       completeTenantLogin(data);
@@ -3163,6 +3275,98 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
   // VIEW 2: TENANT ADMIN DASHBOARD (Strictly Isolated to this Tenant)
   // Left Sidebar Frame matching Super Admin Console Layout & Theme
   // ============================================================================
+  // Mandatory 2FA enrolment gate: a dedicated full-screen setup screen shown right after a
+  // sign-in where the tenant's policy requires 2FA but the user has not enrolled. It replaces
+  // the dashboard until the user enrols (or signs out), so the enrolment can never be lost
+  // behind the loading state or an empty dashboard.
+  if (mustEnroll2FA) {
+    const canSubmitTotp = !totpLoading && totpVerificationCode.length === 6 && !!totpSetup;
+    return (
+      <div className="ql-light" style={{ width: '100vw', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-dark, #f4f6fb)', color: '#0f172a', fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif', padding: '1.5rem' }}>
+        <div style={{ width: '100%', maxWidth: 420, background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 16, boxShadow: '0 12px 40px rgba(15,23,42,0.08)', padding: '2rem 1.75rem' }}>
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ width: 48, height: 48, borderRadius: 12, background: 'rgba(2,132,199,0.1)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '0.85rem' }}>
+              <ShieldCheck size={24} color="#0284c7" />
+            </div>
+            <h2 style={{ margin: '0 0 0.25rem', fontSize: '1.25rem', fontWeight: 700 }}>{client.displayName || cleanSlug} Portal</h2>
+            <p style={{ margin: 0, color: '#475569', fontSize: '0.82rem' }}>QuarkShield Enterprise PQC Security Plane</p>
+          </div>
+
+          {totpSuccess ? (
+            <div style={{ marginTop: '1.5rem', textAlign: 'center' }}>
+              <div style={{ width: 52, height: 52, borderRadius: '50%', background: 'rgba(5,150,105,0.13)', border: '1px solid rgba(5,150,105,0.4)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '0.85rem' }}>
+                <CheckCircle2 size={28} color="#059669" />
+              </div>
+              <h3 style={{ margin: '0 0 0.4rem', fontSize: '1.05rem' }}>Two-factor authentication enabled</h3>
+              <p style={{ margin: '0 0 1rem', color: '#475569', fontSize: '0.84rem', lineHeight: 1.5 }}>You'll be asked for a 6-digit code from your authenticator at each sign-in.</p>
+              {totpRecoveryCodes && totpRecoveryCodes.length > 0 && (
+                <div style={{ textAlign: 'left', margin: '0 0 1.25rem', padding: '0.85rem 1rem', background: 'rgba(217,119,6,0.07)', border: '1px solid rgba(217,119,6,0.3)', borderRadius: 8 }}>
+                  <p style={{ margin: '0 0 0.5rem', fontSize: '0.78rem', fontWeight: 700, color: '#92400e' }}>Save these recovery codes now — they are shown only once. Each lets you sign in if you lose your authenticator.</p>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.3rem 1rem', fontFamily: 'monospace', fontSize: '0.82rem', color: '#0f172a' }}>
+                    {totpRecoveryCodes.map((rc) => (<span key={rc}>{rc}</span>))}
+                  </div>
+                  <button onClick={() => { navigator.clipboard.writeText(totpRecoveryCodes.join('\n')); alert('Recovery codes copied to clipboard.'); }} className="btn-secondary" style={{ marginTop: '0.6rem', padding: '0.3rem 0.7rem', fontSize: '0.72rem' }}>Copy codes</button>
+                </div>
+              )}
+              <button
+                onClick={() => { setMustEnroll2FA(false); setTotpSuccess(false); setTotpRecoveryCodes(null); setSessionExpired(false); }}
+                className="btn-primary"
+                style={{ width: '100%', padding: '0.7rem', fontSize: '0.9rem', fontWeight: 600 }}
+              >Continue to dashboard</button>
+            </div>
+          ) : (
+            <div style={{ marginTop: '1.25rem' }}>
+              <div style={{ padding: '0.6rem 0.85rem', background: 'rgba(5,150,105,0.08)', border: '1px solid rgba(5,150,105,0.3)', borderRadius: 8, color: '#047857', fontSize: '0.8rem', textAlign: 'center', marginBottom: '1.1rem', lineHeight: 1.45 }}>
+                Two-factor authentication is required for your organization. Scan the QR code to activate it.
+              </div>
+              <h3 style={{ margin: '0 0 0.35rem', fontSize: '0.95rem', textAlign: 'center' }}>Configure Authenticator App</h3>
+              <p style={{ margin: '0 0 1rem', color: '#475569', fontSize: '0.8rem', textAlign: 'center', lineHeight: 1.5 }}>Scan the QR code below, or enter the key manually, in Google Authenticator, Microsoft Authenticator or 1Password.</p>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#ffffff', border: '1px solid #e2e8f0', padding: '0.9rem', borderRadius: 10, margin: '0 auto 1rem', width: 180, minHeight: 180, boxShadow: '0 4px 20px rgba(15,23,42,0.1)' }}>
+                {totpSetup?.qrDataUrl ? (
+                  <img src={totpSetup.qrDataUrl} alt="Authenticator setup QR code" width={150} height={150} style={{ imageRendering: 'pixelated' }} />
+                ) : totpError ? (
+                  <span style={{ fontSize: '0.78rem', color: '#dc2626', textAlign: 'center' }}>Couldn't load the QR. <button onClick={startTotpSetup} style={{ background: 'none', border: 'none', color: '#0284c7', cursor: 'pointer', textDecoration: 'underline', padding: 0, fontSize: '0.78rem' }}>Retry</button></span>
+                ) : (
+                  <span style={{ fontSize: '0.78rem', color: '#475569' }}>Generating secure QR…</span>
+                )}
+              </div>
+              <div style={{ marginBottom: '1rem' }}>
+                <span style={{ display: 'block', fontSize: '0.7rem', color: '#475569', marginBottom: '0.3rem', textAlign: 'center' }}>Manual key (Base32)</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', justifyContent: 'center' }}>
+                  <code style={{ background: 'rgba(2,132,199,0.08)', padding: '0.35rem 0.6rem', borderRadius: 4, fontSize: '0.78rem', color: '#0b5d7a', border: '1px solid rgba(2,132,199,0.25)', fontFamily: 'monospace', wordBreak: 'break-all' }}>{totpSetup?.secret || '····················'}</code>
+                  <button onClick={() => { if (!totpSetup?.secret) return; navigator.clipboard.writeText(totpSetup.secret); alert('Secret key copied to clipboard.'); }} disabled={!totpSetup?.secret} className="btn-secondary" style={{ padding: '0.35rem 0.6rem', fontSize: '0.72rem' }}><Copy size={12} /></button>
+                </div>
+              </div>
+              <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.04em', color: '#475569', marginBottom: '0.35rem' }}>VERIFICATION CODE</label>
+              <input
+                value={totpVerificationCode}
+                onChange={(e) => setTotpVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                onKeyDown={(e) => { if (e.key === 'Enter' && canSubmitTotp) submitTotpVerify(); }}
+                placeholder="Enter 6-digit code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                style={{ width: '100%', boxSizing: 'border-box', padding: '0.65rem 0.8rem', fontSize: '0.95rem', letterSpacing: '0.2em', textAlign: 'center', border: '1px solid #e2e8f0', borderRadius: 8, marginBottom: '0.75rem', fontFamily: 'monospace' }}
+              />
+              {totpError && totpSetup && (
+                <div style={{ marginBottom: '0.75rem', padding: '0.5rem 0.75rem', background: 'rgba(220,38,38,0.08)', border: '1px solid rgba(220,38,38,0.3)', borderRadius: 6, color: '#dc2626', fontSize: '0.8rem' }}>{totpError}</div>
+              )}
+              <button
+                onClick={submitTotpVerify}
+                disabled={!canSubmitTotp}
+                className="btn-primary"
+                style={{ width: '100%', padding: '0.7rem', fontSize: '0.9rem', fontWeight: 600, opacity: canSubmitTotp ? 1 : 0.6 }}
+              >{totpLoading ? 'Verifying…' : 'Verify & Enable MFA'}</button>
+              <button
+                onClick={() => { try { sessionStorage.removeItem(`tenant_auth_${cleanSlug}`); localStorage.removeItem(`tenant_auth_${cleanSlug}`); } catch { /* ignore */ } if (onLogout) onLogout(); else window.location.href = '/?logout=true'; }}
+                style={{ width: '100%', marginTop: '0.6rem', background: 'none', border: 'none', color: '#475569', fontSize: '0.8rem', cursor: 'pointer', textDecoration: 'underline' }}
+              >Sign out</button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   if (sessionExpired) {
     return (
       <div style={{ width: '100vw', height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-dark, #ffffff)', color: '#0f172a' }}>
@@ -3825,7 +4029,11 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
               </div>
             </div>
           </header>
-        {loading ? (
+        {/* The TOTP enrolment modal lives in the else-branch below, so the spinner must
+            yield to it whenever it is open — otherwise a mustEnroll2FA login (which blocks
+            the data load until enrolment) would sit on "Loading..." forever with the modal
+            trapped behind it, and the recovery-codes screen would be hidden by the spinner. */}
+        {loading && !showTOTPModal ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4rem', color: '#0284c7' }}>
             <RefreshCw size={24} className="spin" style={{ marginRight: '0.75rem' }} />
             <span>Loading {client.displayName} security plane...</span>
@@ -8930,17 +9138,18 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       </div>
                     </div>
                     <button
-                      onClick={() => {
-                        setShowTOTPModal(false);
-                        setTotpSuccess(false);
-                        setTotpVerificationCode('');
-                      }}
+                      onClick={closeTotpModal}
                       style={{ background: 'transparent', border: 'none', color: 'var(--text-muted, #475569)', cursor: 'pointer', padding: '4px' }}
                     >
                       <X size={18} />
                     </button>
                   </div>
 
+                  {mustEnroll2FA && !totpSuccess && (
+                    <div style={{ marginBottom: '1rem', padding: '0.6rem 0.85rem', background: 'rgba(124,58,237,0.08)', border: '1px solid rgba(124,58,237,0.3)', borderRadius: '8px', color: '#6d28d9', fontSize: '0.8rem', lineHeight: 1.45 }}>
+                      Your organization requires two-factor authentication. Set up your authenticator below to finish signing in.
+                    </div>
+                  )}
                   {totpSuccess ? (
                     <div style={{ textAlign: 'center', padding: '1.5rem 0' }}>
                       <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: 'rgba(5, 150, 105, 0.135)', border: '1px solid rgba(5, 150, 105, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem auto' }}>
@@ -8949,14 +9158,32 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                       <h4 style={{ color: '#0f172a', fontSize: '1.1rem', margin: '0 0 0.5rem 0' }}>
                         2FA Authenticator Verified & Bound!
                       </h4>
-                      <p style={{ color: 'var(--text-secondary, #475569)', fontSize: '0.84rem', lineHeight: 1.5, margin: '0 0 1.5rem 0' }}>
-                        Your account <strong>{emailInput}</strong> is securely protected with Post-Quantum session verification and hardware-backed TOTP challenge tokens.
+                      <p style={{ color: 'var(--text-secondary, #475569)', fontSize: '0.84rem', lineHeight: 1.5, margin: '0 0 1rem 0' }}>
+                        Two-factor authentication is now active for <strong>{emailInput}</strong>. You'll be asked for a 6-digit code at each sign-in.
                       </p>
+                      {totpRecoveryCodes && totpRecoveryCodes.length > 0 && (
+                        <div style={{ textAlign: 'left', margin: '0 0 1.25rem 0', padding: '0.85rem 1rem', background: 'rgba(217,119,6,0.07)', border: '1px solid rgba(217,119,6,0.3)', borderRadius: '8px' }}>
+                          <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.78rem', fontWeight: 700, color: '#92400e' }}>
+                            Save these recovery codes now — they are shown only once. Each lets you sign in if you lose your authenticator.
+                          </p>
+                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.3rem 1rem', fontFamily: 'monospace', fontSize: '0.82rem', color: '#0f172a' }}>
+                            {totpRecoveryCodes.map((rc) => (<span key={rc}>{rc}</span>))}
+                          </div>
+                          <button
+                            onClick={() => { navigator.clipboard.writeText(totpRecoveryCodes.join('\n')); alert('Recovery codes copied to clipboard.'); }}
+                            className="btn-secondary"
+                            style={{ marginTop: '0.6rem', padding: '0.3rem 0.7rem', fontSize: '0.72rem' }}
+                          >
+                            Copy codes
+                          </button>
+                        </div>
+                      )}
                       <button
                         onClick={() => {
                           setShowTOTPModal(false);
                           setTotpSuccess(false);
                           setTotpVerificationCode('');
+                          setTotpRecoveryCodes(null);
                         }}
                         className="btn-primary"
                         style={{ padding: '0.5rem 1.5rem', fontSize: '0.85rem' }}
@@ -8970,7 +9197,7 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         1. Scan this QR code with your mobile authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, or YubiKey):
                       </p>
 
-                      {/* QR Code Graphical Box */}
+                      {/* QR Code — real, issued by POST /api/2fa/setup */}
                       <div style={{
                         display: 'flex',
                         flexDirection: 'column',
@@ -8981,42 +9208,16 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         borderRadius: '10px',
                         margin: '0 auto 1rem auto',
                         width: '180px',
+                        minHeight: '180px',
                         boxShadow: '0 4px 20px rgba(15, 23, 42, 0.12)'
                       }}>
-                        <svg viewBox="0 0 100 100" width="150" height="150" style={{ shapeRendering: 'crispEdges' }}>
-                          {/* Corner Squares */}
-                          <rect x="5" y="5" width="30" height="30" fill="#0f172a" />
-                          <rect x="9" y="9" width="22" height="22" fill="#0f172a" />
-                          <rect x="13" y="13" width="14" height="14" fill="#0284c7" />
-
-                          <rect x="65" y="5" width="30" height="30" fill="#0f172a" />
-                          <rect x="69" y="9" width="22" height="22" fill="#0f172a" />
-                          <rect x="73" y="13" width="14" height="14" fill="#0284c7" />
-
-                          <rect x="5" y="65" width="30" height="30" fill="#0f172a" />
-                          <rect x="9" y="69" width="22" height="22" fill="#0f172a" />
-                          <rect x="13" y="73" width="14" height="14" fill="#0284c7" />
-
-                          {/* Data patterns */}
-                          <rect x="42" y="8" width="6" height="6" fill="#0f172a" />
-                          <rect x="52" y="8" width="6" height="6" fill="#0f172a" />
-                          <rect x="42" y="20" width="6" height="6" fill="#0f172a" />
-                          <rect x="52" y="26" width="6" height="6" fill="#0f172a" />
-                          <rect x="8" y="42" width="6" height="6" fill="#0f172a" />
-                          <rect x="20" y="42" width="6" height="6" fill="#0f172a" />
-                          <rect x="26" y="52" width="6" height="6" fill="#0f172a" />
-                          <rect x="40" y="40" width="20" height="20" fill="#0284c7" rx="3" />
-                          <circle cx="50" cy="50" r="5" fill="#0f172a" />
-                          <rect x="65" y="42" width="6" height="6" fill="#0f172a" />
-                          <rect x="78" y="42" width="6" height="6" fill="#0f172a" />
-                          <rect x="85" y="52" width="6" height="6" fill="#0f172a" />
-                          <rect x="42" y="65" width="6" height="6" fill="#0f172a" />
-                          <rect x="52" y="72" width="6" height="6" fill="#0f172a" />
-                          <rect x="42" y="85" width="6" height="6" fill="#0f172a" />
-                          <rect x="65" y="65" width="6" height="6" fill="#0f172a" />
-                          <rect x="75" y="75" width="6" height="6" fill="#0f172a" />
-                          <rect x="85" y="85" width="6" height="6" fill="#0f172a" />
-                        </svg>
+                        {totpLoading && !totpSetup ? (
+                          <span style={{ fontSize: '0.78rem', color: '#475569' }}>Generating secure QR…</span>
+                        ) : totpSetup?.qrDataUrl ? (
+                          <img src={totpSetup.qrDataUrl} alt="Authenticator setup QR code" width={150} height={150} style={{ imageRendering: 'pixelated' }} />
+                        ) : (
+                          <span style={{ fontSize: '0.78rem', color: '#dc2626', textAlign: 'center' }}>Could not load the QR code. Close and reopen to retry.</span>
+                        )}
                         <span style={{ fontSize: '0.65rem', fontWeight: 700, color: '#0f172a', marginTop: '0.35rem', letterSpacing: '0.04em' }}>
                           QUARKSHIELD 2FA
                         </span>
@@ -9028,14 +9229,16 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                           Manual Secret Key (Base32):
                         </span>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                          <code style={{ flex: 1, background: 'rgba(15, 23, 42, 0.032)', padding: '0.4rem 0.6rem', borderRadius: '4px', fontSize: '0.8rem', color: 'var(--accent-cyan, #0284c7)', border: '1px solid #e2e8f0', fontFamily: 'monospace' }}>
-                            QS2F-A7KX-99MN-PL38-KYBER
+                          <code style={{ flex: 1, background: 'rgba(15, 23, 42, 0.032)', padding: '0.4rem 0.6rem', borderRadius: '4px', fontSize: '0.8rem', color: 'var(--accent-cyan, #0284c7)', border: '1px solid #e2e8f0', fontFamily: 'monospace', wordBreak: 'break-all' }}>
+                            {totpSetup?.secret || '····················'}
                           </code>
                           <button
                             onClick={() => {
-                              navigator.clipboard.writeText('QS2F-A7KX-99MN-PL38-KYBER');
+                              if (!totpSetup?.secret) return;
+                              navigator.clipboard.writeText(totpSetup.secret);
                               alert('Base32 secret key copied to clipboard.');
                             }}
+                            disabled={!totpSetup?.secret}
                             className="btn-secondary"
                             style={{ padding: '0.4rem 0.7rem', fontSize: '0.75rem' }}
                           >
@@ -9072,29 +9275,27 @@ export const TenantPortal: React.FC<TenantPortalProps> = ({
                         />
                       </div>
 
+                      {totpError && (
+                        <div style={{ marginBottom: '0.9rem', padding: '0.5rem 0.75rem', background: 'rgba(220,38,38,0.08)', border: '1px solid rgba(220,38,38,0.3)', borderRadius: '6px', color: '#dc2626', fontSize: '0.8rem' }}>
+                          {totpError}
+                        </div>
+                      )}
+
                       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
                         <button
-                          onClick={() => {
-                            setShowTOTPModal(false);
-                            setTotpVerificationCode('');
-                          }}
+                          onClick={closeTotpModal}
                           className="btn-secondary"
                           style={{ padding: '0.45rem 1rem', fontSize: '0.82rem' }}
                         >
                           Cancel
                         </button>
                         <button
-                          onClick={() => {
-                            if (totpVerificationCode.length === 6) {
-                              setTotpSuccess(true);
-                            } else {
-                              alert('Please enter a valid 6-digit verification code from your authenticator app.');
-                            }
-                          }}
+                          onClick={submitTotpVerify}
+                          disabled={totpLoading || totpVerificationCode.length !== 6 || !totpSetup}
                           className="btn-primary"
-                          style={{ padding: '0.45rem 1.25rem', fontSize: '0.82rem' }}
+                          style={{ padding: '0.45rem 1.25rem', fontSize: '0.82rem', opacity: (totpLoading || totpVerificationCode.length !== 6 || !totpSetup) ? 0.6 : 1 }}
                         >
-                          Verify &amp; Activate 2FA
+                          {totpLoading ? 'Verifying…' : 'Verify & Activate 2FA'}
                         </button>
                       </div>
                     </div>

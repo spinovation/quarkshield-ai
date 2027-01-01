@@ -24,6 +24,24 @@ export class RevocationRefused extends Error {
 
 export type RevocationState = 'QUEUED' | 'REQUESTED' | 'FAILED' | 'CANCELLED';
 
+/**
+ * Whether the authority has published an accepted revocation.
+ * PENDING: a runner is still looking. CONFIRMED: seen in a list signed by the issuer.
+ * NOT_PUBLISHED: the certificate names no list. UNCONFIRMED: not seen within the time
+ * allowed. EXPIRED: the certificate expired first.
+ */
+export type ConfirmState = 'PENDING' | 'CONFIRMED' | 'NOT_PUBLISHED' | 'UNCONFIRMED' | 'EXPIRED';
+
+/** How long after the authority accepted a request the list is looked at for the first time. */
+export const CONFIRM_FIRST_MS = 15 * 60 * 1000;
+/** How long a runner keeps looking before the revocation is marked UNCONFIRMED. */
+export const CONFIRM_GIVE_UP_MS = 7 * 24 * 3600 * 1000;
+const CONFIRM_MAX_GAP_MS = 12 * 3600 * 1000;
+
+/** The wait before the next look: 15 minutes, doubling, at most 12 hours. `checks` counts the looks already made. */
+export const confirmDelayMs = (checks: number): number =>
+  Math.min(CONFIRM_MAX_GAP_MS, CONFIRM_FIRST_MS * 2 ** Math.max(0, Math.min(checks, 10)));
+
 const MAX_PEM = 16 * 1024;
 
 /** A serial number as an order writes it: lowercase hex with no leading zeros. */
@@ -53,6 +71,61 @@ export interface RevocationResult {
   outcome: 'done' | 'retry' | 'failed' | 'refused';
   fingerprintSha256?: string; alreadyRevoked?: boolean; errorCode?: string; message?: string; retryAfterSeconds?: number;
 }
+
+export interface ConfirmResult {
+  outcome: 'confirmed' | 'not_yet' | 'not_published' | 'unavailable' | 'expired';
+  fingerprintSha256?: string; sourceUrl?: string; revokedAt?: Date; listIssuedAt?: Date; message?: string;
+}
+
+const readUrl = (v: unknown): string => {
+  if (typeof v !== 'string' || v.length > 500 || !/^https?:\/\/[\x21-\x7e]+$/.test(v)) return refuse('source_url must be an http or https address');
+  try { new URL(v); } catch { return refuse('source_url must be an http or https address'); }
+  return v;
+};
+const readTime = (name: string, v: unknown): Date => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(v) || Number.isNaN(Date.parse(v))) return refuse(`${name} must be a time such as 2027-01-31T00:00:00Z`);
+  return new Date(v);
+};
+
+/** Reads a runner's report of one look at the revocation list and refuses any field it does not know. */
+export const parseConfirmResult = (body: unknown): ConfirmResult => {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return refuse('the result must be an object');
+  const b = body as Record<string, unknown>;
+  const allowed = ['outcome', 'fingerprint_sha256', 'source_url', 'revoked_at', 'list_issued_at', 'message'];
+  for (const k of Object.keys(b)) if (!allowed.includes(k)) refuse(`the result has an unknown field ${JSON.stringify(k)}`);
+  const outcome = b.outcome;
+  if (outcome !== 'confirmed' && outcome !== 'not_yet' && outcome !== 'not_published' && outcome !== 'unavailable' && outcome !== 'expired') {
+    return refuse('outcome must be one of: confirmed, not_yet, not_published, unavailable, expired');
+  }
+  const out: ConfirmResult = { outcome };
+  if (b.fingerprint_sha256 !== undefined && b.fingerprint_sha256 !== '') {
+    if (typeof b.fingerprint_sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(b.fingerprint_sha256)) refuse('fingerprint_sha256 must be 64 lowercase hex characters');
+    out.fingerprintSha256 = b.fingerprint_sha256 as string;
+  }
+  if (b.source_url !== undefined) out.sourceUrl = readUrl(b.source_url);
+  if (b.revoked_at !== undefined) out.revokedAt = readTime('revoked_at', b.revoked_at);
+  if (b.list_issued_at !== undefined) out.listIssuedAt = readTime('list_issued_at', b.list_issued_at);
+  if (b.message !== undefined) {
+    if (typeof b.message !== 'string') refuse('message must be text');
+    out.message = clean(b.message as string, 500);
+  }
+  if (outcome === 'confirmed' && (!out.fingerprintSha256 || !out.sourceUrl || !out.revokedAt)) refuse('a confirmed result needs fingerprint_sha256, source_url and revoked_at');
+  if (outcome !== 'confirmed' && out.revokedAt) refuse('revoked_at belongs to a confirmed result only');
+  return out;
+};
+
+/**
+ * What one look does to the confirmation. `sinceRequestedMs` is the time since the
+ * authority accepted the request. Pure, so it is tested without a database.
+ */
+export const confirmTransition = (r: ConfirmResult, checks: number, sinceRequestedMs: number): { state: ConfirmState; event: string | null; nextInMs: number | null } => {
+  if (r.outcome === 'confirmed') return { state: 'CONFIRMED', event: 'REVOCATION_CONFIRMED', nextInMs: null };
+  if (r.outcome === 'not_published') return { state: 'NOT_PUBLISHED', event: 'REVOCATION_NOT_PUBLISHED', nextInMs: null };
+  if (r.outcome === 'expired') return { state: 'EXPIRED', event: 'REVOCATION_CHECK_ENDED', nextInMs: null };
+  const wait = confirmDelayMs(checks);
+  if (sinceRequestedMs + wait > CONFIRM_GIVE_UP_MS) return { state: 'UNCONFIRMED', event: 'REVOCATION_UNCONFIRMED', nextInMs: null };
+  return { state: 'PENDING', event: null, nextInMs: wait };
+};
 
 const CODE_RE = /^[a-z0-9_]{1,40}$/;
 const clean = (s: string, max: number) => s.replace(/[^\x20-\x7e]/g, ' ').slice(0, max);
@@ -110,6 +183,12 @@ export const revocationView = (r: any) => ({
   attempts: r.attempts, retryAt: r.state === 'QUEUED' ? r.not_before : null,
   errorCode: r.error_code, errorMessage: r.error_message, approverKeyId: r.approver_key_id,
   expiresAt: r.expires_at, createdBy: r.created_by, createdAt: r.created_at, updatedAt: r.updated_at, closedAt: r.closed_at,
+  // Whether the authority has published the revocation. null until it accepted the request.
+  confirmation: r.confirm_state ? {
+    state: r.confirm_state as ConfirmState, checks: Number(r.confirm_checks || 0), checkedAt: r.confirm_checked_at || null,
+    nextCheckAt: r.confirm_state === 'PENDING' ? r.confirm_next_at : null, closedAt: r.confirm_closed_at || null,
+    revokedAt: r.confirm_revoked_at || null, source: r.confirm_source || null, message: r.confirm_message || null,
+  } : null,
 });
 
 /**
@@ -289,9 +368,14 @@ export const reportRevocation = async (d: JobDevice, id: string, input: Revocati
     const failed = t.state === 'FAILED' || t.retry;
     await client.query(
       `UPDATE clm_revocations SET state = $2, already_revoked = $3, lease_device_id = NULL, lease_expires_at = NULL, not_before = $4, error_code = $5, error_message = $6,
-              updated_at = $7::timestamptz, closed_at = CASE WHEN $8::boolean THEN $7::timestamptz ELSE NULL END WHERE id = $1`,
+              updated_at = $7::timestamptz, closed_at = CASE WHEN $8::boolean THEN $7::timestamptz ELSE NULL END,
+              confirm_state = $9, confirm_next_at = $10 WHERE id = $1`,
       [id, t.state, input.outcome === 'done' ? Boolean(input.alreadyRevoked) : null, notBefore,
-        failed ? (input.errorCode || input.outcome) : null, failed ? (input.message || null) : null, now, closed]);
+        failed ? (input.errorCode || input.outcome) : null, failed ? (input.message || null) : null, now, closed,
+        // A runner now looks for the revocation in the authority's list. A certificate that
+        // was revoked earlier should be there already, so it is looked for at once.
+        t.state === 'REQUESTED' ? 'PENDING' : null,
+        t.state === 'REQUESTED' ? new Date(now.getTime() + (input.alreadyRevoked ? 0 : CONFIRM_FIRST_MS)) : null]);
     const details: Record<string, unknown> = { order_id: id, binding_id: row.binding_id, fingerprint_sha256: row.cert_fingerprint, serial: row.cert_serial, reason: row.reason };
     if (input.outcome === 'done') details.already_revoked = Boolean(input.alreadyRevoked);
     if (input.errorCode) details.error_code = input.errorCode;
@@ -300,6 +384,109 @@ export const reportRevocation = async (d: JobDevice, id: string, input: Revocati
     await appendClmEvent(client, d.tenant, { eventType: t.event, actor: `device:${d.id}`, details }, now);
     await client.query('COMMIT');
     return { state: t.state };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+};
+
+const notAfterOf = (pem: string): Date | null => {
+  try { return new Date(new crypto.X509Certificate(pem).validTo); } catch { return null; }
+};
+
+/**
+ * Hands a runner the next accepted revocation whose publication is due to be looked
+ * for, or returns null. The runner fetches the revocation list the certificate names;
+ * the server never does.
+ */
+export const leaseConfirmation = async (d: JobDevice, now = new Date()): Promise<{ id: string; signed: Signed; certificate_pem: string } | null> => {
+  if (d.role !== 'runner') return null;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    // Nobody looked in time (no runner, or the grant went away): say so, instead of waiting for ever.
+    const stale = await client.query(
+      `UPDATE clm_revocations SET confirm_state = 'UNCONFIRMED', confirm_message = 'no runner found the revocation in a published list within the time allowed',
+              confirm_lease_device_id = NULL, confirm_lease_expires_at = NULL, confirm_next_at = NULL, confirm_closed_at = $2::timestamptz, updated_at = $2::timestamptz
+        WHERE tenant_name = $1 AND confirm_state = 'PENDING' AND closed_at <= $3::timestamptz AND (confirm_lease_expires_at IS NULL OR confirm_lease_expires_at <= $2::timestamptz)
+        RETURNING id, binding_id, cert_fingerprint, confirm_checks`, [d.tenant, now, new Date(now.getTime() - CONFIRM_GIVE_UP_MS - CONFIRM_MAX_GAP_MS)]);
+    for (const s of stale.rows) {
+      await appendClmEvent(client, d.tenant, { eventType: 'REVOCATION_UNCONFIRMED', actor: 'system',
+        details: { order_id: s.id, binding_id: s.binding_id, fingerprint_sha256: s.cert_fingerprint, checks: Number(s.confirm_checks) } }, now);
+    }
+    for (;;) {
+      const c = await client.query(
+        `SELECT r.* FROM clm_revocations r
+          WHERE r.tenant_name = $1 AND r.state = 'REQUESTED' AND r.confirm_state = 'PENDING' AND r.confirm_next_at <= $3::timestamptz
+            AND (r.confirm_lease_expires_at IS NULL OR r.confirm_lease_expires_at <= $3::timestamptz)
+            AND ${RUNNER_MAY}
+          ORDER BY r.confirm_next_at, r.id LIMIT 1 FOR UPDATE OF r SKIP LOCKED`, [d.tenant, d.keySha256, now]);
+      const row = c.rows[0];
+      if (!row) { await client.query('COMMIT'); return null; }
+      // Authorities drop expired certificates from their lists, so there is nothing left to find.
+      const notAfter = notAfterOf(row.certificate_pem);
+      if (notAfter && notAfter.getTime() <= now.getTime()) {
+        await client.query(
+          `UPDATE clm_revocations SET confirm_state = 'EXPIRED', confirm_message = 'the certificate expired before the revocation was seen in a published list',
+                  confirm_next_at = NULL, confirm_closed_at = $2::timestamptz, updated_at = $2::timestamptz WHERE id = $1`, [row.id, now]);
+        await appendClmEvent(client, d.tenant, { eventType: 'REVOCATION_CHECK_ENDED', actor: 'system',
+          details: { order_id: row.id, binding_id: row.binding_id, fingerprint_sha256: row.cert_fingerprint, checks: Number(row.confirm_checks), outcome: 'expired' } }, now);
+        continue;
+      }
+      const leaseExpires = new Date(Math.floor((now.getTime() + LEASE_MS) / 1000) * 1000);
+      await client.query(`UPDATE clm_revocations SET confirm_lease_device_id = $2, confirm_lease_expires_at = $3, updated_at = $4 WHERE id = $1`, [row.id, d.id, leaseExpires, now]);
+      await client.query('COMMIT');
+      return { id: row.id, signed: signedOfRevocation(row), certificate_pem: row.certificate_pem };
+    }
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+};
+
+/** Records what a runner found in the authority's revocation list. */
+export const reportConfirmation = async (d: JobDevice, id: string, input: ConfirmResult, now = new Date()): Promise<{ confirmation: ConfirmState }> => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const r = await client.query(`SELECT * FROM clm_revocations WHERE id = $1 AND tenant_name = $2 FOR UPDATE`, [id, d.tenant]);
+    const row = r.rows[0];
+    if (!row || row.confirm_state !== 'PENDING' || row.confirm_lease_device_id !== d.id || !row.confirm_lease_expires_at || new Date(row.confirm_lease_expires_at).getTime() <= now.getTime()) {
+      throw new RevocationRefused(409, 'This device does not hold a lease on a check of that revocation order.');
+    }
+    if (input.fingerprintSha256 && input.fingerprintSha256 !== row.cert_fingerprint) {
+      throw new RevocationRefused(400, 'The result was refused: the fingerprint is not that of the certificate this order names.');
+    }
+    if (input.revokedAt && input.revokedAt.getTime() > now.getTime() + 24 * 3600 * 1000) {
+      throw new RevocationRefused(400, 'The result was refused: revoked_at is in the future.');
+    }
+    const checks = Number(row.confirm_checks) + 1;
+    const t = confirmTransition(input, checks, now.getTime() - new Date(row.closed_at).getTime());
+    const closed = t.state !== 'PENDING';
+    const message = t.state === 'UNCONFIRMED'
+      ? `not seen in a published list within ${Math.round(CONFIRM_GIVE_UP_MS / 86400000)} days${input.message ? `; last answer: ${input.message}` : ''}`.slice(0, 500)
+      : (input.message || null);
+    await client.query(
+      `UPDATE clm_revocations SET confirm_state = $2, confirm_checks = $3, confirm_checked_at = $4::timestamptz, confirm_lease_device_id = NULL, confirm_lease_expires_at = NULL,
+              confirm_next_at = $5, confirm_closed_at = CASE WHEN $6::boolean THEN $4::timestamptz ELSE NULL END,
+              confirm_revoked_at = $7, confirm_source = $8, confirm_message = $9, updated_at = $4::timestamptz WHERE id = $1`,
+      [id, t.state, checks, now, t.nextInMs === null ? null : new Date(now.getTime() + t.nextInMs), closed,
+        t.state === 'CONFIRMED' ? input.revokedAt : null, input.sourceUrl || null, t.state === 'CONFIRMED' ? null : message]);
+    // One event when the answer is final. A look that found nothing yet is not an event.
+    if (t.event) {
+      const details: Record<string, unknown> = { order_id: id, binding_id: row.binding_id, fingerprint_sha256: row.cert_fingerprint, serial: row.cert_serial, checks };
+      if (input.sourceUrl) details.source_url = input.sourceUrl;
+      if (t.state === 'CONFIRMED') details.revoked_at = input.revokedAt!.toISOString();
+      if (input.listIssuedAt) details.list_issued_at = input.listIssuedAt.toISOString();
+      if (t.state !== 'CONFIRMED' && message) details.message = message;
+      await appendClmEvent(client, d.tenant, { eventType: t.event, actor: `device:${d.id}`, details }, now);
+    }
+    await client.query('COMMIT');
+    return { confirmation: t.state };
   } catch (err) {
     await client.query('ROLLBACK').catch(() => undefined);
     throw err;

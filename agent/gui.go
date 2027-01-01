@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-//go:embed web/index.html web/app_icon.png web/quarkshield-logo.png
+//go:embed web/index.html web/app_icon.png web/quarkshield-logo.png web/quarkshield-logo-light.png
 var embeddedWebFS embed.FS
 
 type ScanRequest struct {
@@ -716,6 +716,16 @@ func StartGUI(preferredPort int, defaultServer string, defaultToken string) erro
 	// Serve App Icon & Favicon & Logo
 	mux.HandleFunc("/quarkshield-logo.png", func(w http.ResponseWriter, r *http.Request) {
 		imgBytes, err := embeddedWebFS.ReadFile("web/quarkshield-logo.png")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "image/png")
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		_, _ = w.Write(imgBytes)
+	})
+	mux.HandleFunc("/quarkshield-logo-light.png", func(w http.ResponseWriter, r *http.Request) {
+		imgBytes, err := embeddedWebFS.ReadFile("web/quarkshield-logo-light.png")
 		if err != nil {
 			http.NotFound(w, r)
 			return

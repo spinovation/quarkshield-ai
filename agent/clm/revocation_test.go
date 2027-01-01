@@ -73,6 +73,20 @@ func TestRevokeAtPretendCA(t *testing.T) {
 	if reason, ok := ca.Revoked[order.FingerprintSHA256]; !ok || reason != 1 {
 		t.Fatalf("the CA did not record a key compromise revocation: %v", ca.Revoked)
 	}
+	// The authority accepted the request, but has not published it yet.
+	ca.HoldList = true
+	if c := CheckRevocationPublished(ctx, chain, nil, time.Now()); c.Outcome != RevocationNotYet || c.SourceURL != ca.Lists.URL+"/list.crl" {
+		t.Fatalf("before publication: %+v", c)
+	}
+	// Now it has. The leaf alone is enough: the issuer is fetched from the address it names.
+	ca.HoldList = false
+	leafOnly := chain[:strings.Index(chain, "-----END CERTIFICATE-----")+len("-----END CERTIFICATE-----\n")]
+	for _, text := range []string{chain, leafOnly} {
+		c := CheckRevocationPublished(ctx, text, nil, time.Now())
+		if c.Outcome != RevocationConfirmed || c.RevokedAt.IsZero() || time.Since(c.RevokedAt) > time.Hour {
+			t.Fatalf("after publication: %+v", c)
+		}
+	}
 	// A second request for the same certificate is the outcome asked for, not a failure.
 	res, err = Revoke(ctx, dir, order, chain)
 	if err != nil || !res.AlreadyRevoked {
@@ -81,6 +95,11 @@ func TestRevokeAtPretendCA(t *testing.T) {
 	// No new account was made along the way.
 	if ca.AccountsCreated != 1 {
 		t.Fatalf("accounts created: %d", ca.AccountsCreated)
+	}
+	// A certificate of the same CA that was not revoked is not in the list.
+	_, other, _ := issueFromPretendCA(t, ca)
+	if c := CheckRevocationPublished(ctx, other, nil, time.Now()); c.Outcome != RevocationNotYet {
+		t.Fatalf("a certificate that was not revoked: %+v", c)
 	}
 }
 
