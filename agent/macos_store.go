@@ -3,8 +3,6 @@
 package main
 
 import (
-	"crypto/ecdsa"
-	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/hex"
@@ -98,30 +96,7 @@ func AuditMacOSKeychains() []AuditResult {
 			seenFingerprints[fp] = true
 
 			// Determine Key Algorithm and Key Size
-			algo := "RSA"
-			keySize := 2048
-			riskLevel := "high"
-			explainer := "RSA prime factorization is vulnerable to Shor's Algorithm."
-
-			switch cert.PublicKeyAlgorithm {
-			case x509.RSA:
-				algo = "RSA"
-				if rsaKey, ok := cert.PublicKey.(*rsa.PublicKey); ok {
-					keySize = rsaKey.N.BitLen()
-				}
-				if keySize < 2048 {
-					riskLevel = "critical"
-				}
-				explainer = "RSA prime factorization is solved in polynomial time by Shor's Algorithm."
-			case x509.ECDSA:
-				algo = "ECDSA"
-				if ecdsaKey, ok := cert.PublicKey.(*ecdsa.PublicKey); ok {
-					keySize = ecdsaKey.Params().BitSize
-				}
-				explainer = "Elliptic curve discrete logarithm is solved in polynomial time by Shor's Algorithm."
-			default:
-				algo = cert.PublicKeyAlgorithm.String()
-			}
+			algo, keySize, riskLevel, explainer := storeKeyFacts(cert)
 
 			// KeyUsage Triaging: FIPS 203 ML-KEM (HNDL) vs FIPS 204 ML-DSA (Signatures)
 			isKeyEstablishment := cert.KeyUsage&(x509.KeyUsageKeyEncipherment|x509.KeyUsageDataEncipherment|x509.KeyUsageKeyAgreement) != 0
@@ -183,6 +158,10 @@ func AuditMacOSKeychains() []AuditResult {
 			plan := GenerateRemediationWithUsage("certificate", algo, keySize, subjectName, desc, kcPath, isKeyEstablishment, isSignature)
 
 			vulnerable := algoIsQuantumVulnerable(algo)
+			if !vulnerable {
+				quantumThreat, explainer, complianceViolations = "Post-Quantum Secure", postQuantumExplainer, nil
+				desc += classicalSignatureNote(cert, algo)
+			}
 			// Trust-anchor (self-signed root / system root keychain) + expiry context.
 			lk := strings.ToLower(kcPath)
 			isTrustAnchor := (issuerName != "" && issuerName == subjectName) || strings.Contains(lk, "systemroot") || strings.Contains(lk, "rootcertificate")
@@ -196,7 +175,9 @@ func AuditMacOSKeychains() []AuditResult {
 				}
 				status = "Trust Anchor (informational)"
 				recommendation = "Inventory/awareness only — this is a public trust-anchor (root/intermediate CA) in the system trust store. You do not own this key and cannot re-key it; the CA operator is responsible for its post-quantum migration. Remove it only if your organization no longer needs to trust this CA."
-				expl = "Root/intermediate CA certificates use classical algorithms a future quantum computer could forge, but they are public trust anchors managed by the CA — not operator-owned keys requiring re-key."
+				if vulnerable {
+					expl = "Root/intermediate CA certificates use classical algorithms a future quantum computer could forge, but they are public trust anchors managed by the CA — not operator-owned keys requiring re-key."
+				}
 			}
 			if isExpired {
 				if riskLevel == "high" || riskLevel == "critical" {
@@ -210,7 +191,7 @@ func AuditMacOSKeychains() []AuditResult {
 				Type:                 "certificate",
 				Name:                 fmt.Sprintf("macOS Keychain: %s", subjectName),
 				Path:                 fmt.Sprintf("%s — SHA-256 FP: %s", kcPath, fp),
-				Algorithm:            fmt.Sprintf("%s-%d", algo, keySize),
+				Algorithm:            keyLabel(algo, keySize),
 				KeySize:              keySize,
 				QuantumThreat:        quantumThreat,
 				IsVulnerable:         vulnerable,

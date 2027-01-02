@@ -19,6 +19,48 @@ func GenerateRemediationWithUsage(assetType string, algorithm string, keySize in
 	lowerDesc := strings.ToLower(description)
 	lowerPath := strings.ToLower(path)
 
+	// Key files are routed by asset type, never by name: a name ending in .pem or
+	// containing "key" says nothing about whether the file holds a private key.
+	lowerAlgo := strings.ToLower(algorithm)
+	isPQC := !algoIsQuantumVulnerable(algorithm) || strings.Contains(lowerAlgo, "sntrup")
+	algoText := algorithm
+	if keySize > 0 && !isPQC {
+		algoText = fmt.Sprintf("%s-%d", algorithm, keySize)
+	}
+
+	switch assetType {
+	case "ssh_key":
+		if isPQC {
+			return buildPQCRemediation(assetType, algoText, path)
+		}
+		return buildSSHRemediation(algorithm, algoText, keySize, path, false, false)
+	case "private_key":
+		// The wording AuditPEMCertificate uses for a key with a passphrase.
+		encrypted := strings.Contains(lowerDesc, "(encrypted") || strings.HasPrefix(lowerDesc, "encrypted private key")
+		if isPQC {
+			return buildPQCRemediation(assetType, algoText, path)
+		}
+		if isSSHPrivateKey(lowerName, lowerDesc) {
+			return buildSSHRemediation(algorithm, algoText, keySize, path, true, encrypted)
+		}
+		return buildPrivateKeyRemediation(algorithm, keySize, path, encrypted)
+	case "public_key":
+		return buildPublicMaterialRemediation("public key", "openssl pkey -pubin -in", algoText, path, isPQC)
+	case "certificate_request":
+		return buildPublicMaterialRemediation("certificate signing request", "openssl req -in", algoText, path, isPQC)
+	case "certificate":
+		// Older callers report PEM public keys and signing requests as certificates.
+		if strings.Contains(lowerDesc, " public key file") {
+			return buildPublicMaterialRemediation("public key", "openssl pkey -pubin -in", algoText, path, isPQC)
+		}
+		if strings.Contains(lowerDesc, " certificate request file") {
+			return buildPublicMaterialRemediation("certificate signing request", "openssl req -in", algoText, path, isPQC)
+		}
+		if isPQC {
+			return buildPQCRemediation(assetType, algoText, path)
+		}
+	}
+
 	// 1. Intune / MDM / Active Directory Device Certificates
 	if strings.Contains(lowerDesc, "intune") || strings.Contains(lowerName, "intune") || strings.Contains(lowerPath, "intune") || strings.Contains(lowerDesc, "device ca") {
 		return RemediationPlan{
@@ -67,27 +109,6 @@ Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.Issuer -match "Intune" } 
 		return buildCertRemediation(algorithm, keySize, name, path, lowerName, lowerPath, isKeyEstablishment, isSignature, true)
 	}
 
-	// 4. Plaintext Private Keys on Disk (Chain.pem, id_rsa, *.key)
-	if assetType == "private_key" || strings.Contains(lowerName, "key") || strings.HasSuffix(lowerName, ".pem") {
-		storageDesc := "macOS Keychain / Secure Enclave, cloud KMS (AWS KMS / GCP KMS), or HashiCorp Vault"
-		if runtime.GOOS == "windows" {
-			storageDesc = "Windows DPAPI, Azure Key Vault, or TPM"
-		} else if runtime.GOOS == "linux" {
-			storageDesc = "Linux Kernel Keyring / TPM2, cloud KMS, or HashiCorp Vault"
-		}
-		return RemediationPlan{
-			Recommendation: fmt.Sprintf("Migrate plaintext private key off disk into %s. Generate ML-DSA-65 / Kyber-768 replacement keypair.", storageDesc),
-			Steps: []string{
-				"Remove unencrypted private key files from disk to prevent local credential harvesting.",
-				fmt.Sprintf("Store private keys in hardware-backed storage (%s).", storageDesc),
-				"Generate quantum-safe replacement keypair using OpenSSL 3.3+ with oqsprovider or QuarkShield PQC generator.",
-			},
-			CodeSnippet: `# Generate post-quantum ML-DSA-65 signature keypair (via OpenSSL oqsprovider):
-openssl genpkey -algorithm mldsa65 -out mldsa65_private.pem
-openssl pkey -in mldsa65_private.pem -pubout -out mldsa65_public.pem`,
-		}
-	}
-
 	// 5. Windows Schannel / TLS Protocol Violations
 	if assetType == "config" && (strings.Contains(lowerName, "schannel") || strings.Contains(lowerName, "tls") || strings.Contains(lowerName, "ssl")) {
 		proto := "TLS 1.0"
@@ -114,11 +135,11 @@ Set-ItemProperty $path -Name "DisabledByDefault" -Value 1 -Type DWord`,
 	// 6. Symmetric ciphers (AES-128 → Grover; RC4/DES/3DES/Blowfish/CAST5/RC2 →
 	//    classically broken). These migrate to AES-256-GCM, NOT to a PQC KEM/
 	//    signature — route them here so they don't fall through to the PQC fallback.
-	if strings.Contains(lowerName, "aes128") || strings.Contains(lowerName, "aes-128") || strings.Contains(lowerDesc, "grover") ||
+	if assetType != "certificate" && (strings.Contains(lowerName, "aes128") || strings.Contains(lowerName, "aes-128") || strings.Contains(lowerDesc, "grover") ||
 		strings.Contains(lowerName, "3des") || strings.Contains(lowerName, "blowfish") || strings.Contains(lowerName, "rc4") ||
 		strings.Contains(lowerName, "arcfour") || strings.Contains(lowerName, "cast5") || strings.Contains(lowerName, "rc2") ||
 		strings.Contains(lowerName, "_des_") || strings.Contains(lowerName, "des-") || strings.Contains(lowerName, "des_") ||
-		strings.Contains(lowerDesc, "classically broken") {
+		strings.Contains(lowerDesc, "classically broken")) {
 		return RemediationPlan{
 			Recommendation: "Upgrade AES-128 to AES-256-GCM. Under Grover's Algorithm, AES-128 effective security is halved to 64 bits, violating NSA CNSA 2.0.",
 			Steps: []string{
@@ -132,22 +153,7 @@ Set-ItemProperty $path -Name "DisabledByDefault" -Value 1 -Type DWord`,
 		}
 	}
 
-	// 7. SSH Keys (id_rsa, id_ecdsa)
-	if strings.Contains(lowerName, "ssh") || strings.Contains(lowerName, "id_rsa") || strings.Contains(lowerName, "id_ecdsa") {
-		return RemediationPlan{
-			Recommendation: "Upgrade OpenSSH to v9.0+ and generate hybrid post-quantum key: 'ssh-keygen -t sntrup761x25519-sha512@openssh.com' or 'ssh-keygen -t ml-dsa-65'.",
-			Steps: []string{
-				"Verify OpenSSH version is 9.0 or higher: ssh -V",
-				"Generate hybrid post-quantum SSH key: ssh-keygen -t sntrup761x25519-sha512@openssh.com -f ~/.ssh/id_pqc",
-				"Copy public key to remote servers: ssh-copy-id -i ~/.ssh/id_pqc.pub user@server",
-				"Deprecate and delete classical RSA/ECDSA keys from ~/.ssh/authorized_keys to eliminate HNDL session risk.",
-			},
-			CodeSnippet: `# Generate Hybrid Quantum-Resistant OpenSSH Keypair:
-ssh-keygen -t sntrup761x25519-sha512@openssh.com -f "$HOME\.ssh\id_pqc" -C "quantum-safe-workstation"`,
-		}
-	}
-
-	// 8. All remaining X.509 certificate findings → canonical 4-phase PQC remediation,
+	// 7. All remaining X.509 certificate findings → canonical 4-phase PQC remediation,
 	//    tailored to the cert's function (FIPS 204 ML-DSA signatures vs FIPS 203 ML-KEM
 	//    key establishment — never conflated). Covers signature, key-establishment,
 	//    dual-purpose and undetermined-usage certs.
@@ -198,13 +204,13 @@ func buildCertRemediation(algorithm string, keySize int, name, path, lowerName, 
 		subject = "This database root CA"
 	}
 
-	rec := fmt.Sprintf("%s (%s) uses a classical algorithm (RSA/ECDSA) vulnerable to Shor's algorithm on a future CRQC. Function: %s. %s Remediate in phases. IMPORTANT: enforcing TLS 1.3 + full certificate validation (and adding a PQC root to the trust store) are hardening prerequisites — they do NOT by themselves make the connection quantum-resistant. The entire path must be PQC-capable: CA signature → certificate signature (ML-DSA, FIPS 204) and TLS key establishment (ML-KEM, FIPS 203, or a hybrid group). FIPS 203 (ML-KEM) and FIPS 204 (ML-DSA) address different functions — do not conflate them.", subject, algoText, funcDesc, riskDesc)
+	rec := fmt.Sprintf("%s (%s) uses a classical public-key algorithm vulnerable to Shor's algorithm on a future CRQC. Function: %s. %s Remediate in phases. IMPORTANT: enforcing TLS 1.3 + full certificate validation (and adding a PQC root to the trust store) are hardening prerequisites — they do NOT by themselves make the connection quantum-resistant. The entire path must be PQC-capable: CA signature → certificate signature (ML-DSA, FIPS 204) and TLS key establishment (ML-KEM, FIPS 203, or a hybrid group). FIPS 203 (ML-KEM) and FIPS 204 (ML-DSA) address different functions — do not conflate them.", subject, algoText, funcDesc, riskDesc)
 
 	hardeningStep := "Phase 1 — Hardening (prerequisite, NOT yet PQC): require TLS 1.3 where supported (TLS 1.2 minimum), enforce full certificate-chain + hostname validation, and remove trust in expired/weak/unneeded CAs. Confirm this certificate's signature algorithm and expiry."
-	readinessStep := "Phase 2 — PQC readiness assessment: determine whether the serving stack, its TLS library, and EACH client support PQC/hybrid TLS (capabilities differ widely — do NOT assume a single provider like liboqs / Bouncy Castle applies everywhere). Identify where the chain is RSA/ECDSA-only and whether key establishment is classical or hybrid."
+	readinessStep := "Phase 2 — PQC readiness assessment: determine whether the serving stack, its TLS library, and EACH client support PQC/hybrid TLS (capabilities differ widely — do NOT assume a single provider like liboqs / Bouncy Castle applies everywhere). Identify where the chain is classical-only and whether key establishment is classical or hybrid."
 	if isDatabase {
 		hardeningStep = "Phase 1 — Hardening (prerequisite, NOT yet PQC): require TLS 1.3 where the DB supports it (TLS 1.2 minimum), enforce full chain + hostname validation (PostgreSQL: sslmode=verify-full with the correct sslrootcert), and remove trust in expired/weak/unneeded CAs. Confirm this certificate's signature algorithm and expiry."
-		readinessStep = "Phase 2 — PQC readiness assessment: determine whether this specific database engine, its TLS library, and EACH client driver support PQC/hybrid TLS (capabilities differ widely across libpq, JDBC, ODBC, SQL Server, Oracle, MySQL — do NOT assume a single provider like liboqs / Bouncy Castle applies everywhere). Identify where the chain is RSA/ECDSA-only and whether key establishment is classical or hybrid."
+		readinessStep = "Phase 2 — PQC readiness assessment: determine whether this specific database engine, its TLS library, and EACH client driver support PQC/hybrid TLS (capabilities differ widely across libpq, JDBC, ODBC, SQL Server, Oracle, MySQL — do NOT assume a single provider like liboqs / Bouncy Castle applies everywhere). Identify where the chain is classical-only and whether key establishment is classical or hybrid."
 	}
 	verifyStep := "Phase 4 — Verification: prove it on a LIVE connection — confirm the negotiated certificate algorithm, chain trust, TLS version, TLS signature algorithm, and key-exchange/KEM — not just the static certificate file."
 
@@ -245,6 +251,122 @@ func buildCertRemediation(algorithm string, keySize int, name, path, lowerName, 
 		Recommendation: rec,
 		Steps:          []string{hardeningStep, readinessStep, migrateStep, verifyStep},
 		CodeSnippet:    snippet,
+	}
+}
+
+const weakRSANote = "%d-bit RSA is below the NIST-mandated 2048-bit minimum and is within reach of well-resourced classical attackers; replace it now. "
+
+// isSSHPrivateKey recognises OpenSSH-format keys and the default ssh-keygen file names.
+func isSSHPrivateKey(lowerName, lowerDesc string) bool {
+	if strings.Contains(lowerDesc, "openssh private key") {
+		return true
+	}
+	for _, prefix := range []string{"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"} {
+		if strings.HasPrefix(lowerName, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func privateKeyStorage() string {
+	if runtime.GOOS == "windows" {
+		return "Windows DPAPI, Azure Key Vault, or TPM"
+	} else if runtime.GOOS == "linux" {
+		return "Linux Kernel Keyring / TPM2, cloud KMS, or HashiCorp Vault"
+	}
+	return "macOS Keychain / Secure Enclave, cloud KMS (AWS KMS / GCP KMS), or HashiCorp Vault"
+}
+
+func buildPrivateKeyRemediation(algorithm string, keySize int, path string, encrypted bool) RemediationPlan {
+	storageDesc := privateKeyStorage()
+	rec := fmt.Sprintf("Migrate plaintext private key off disk into %s. Generate ML-DSA-65 / Kyber-768 replacement keypair.", storageDesc)
+	removeStep := "Remove unencrypted private key files from disk to prevent local credential harvesting."
+	if encrypted {
+		rec = fmt.Sprintf("This private key is already protected by a passphrase. Prefer keeping it in %s, and generate an ML-DSA-65 / Kyber-768 replacement keypair.", storageDesc)
+		removeStep = "Keep the passphrase out of scripts and configuration files, and remove copies of the key file that are no longer needed."
+	}
+	if strings.Contains(strings.ToUpper(algorithm), "RSA") && keySize > 0 && keySize <= 1024 {
+		rec = fmt.Sprintf(weakRSANote, keySize) + rec
+	}
+	return RemediationPlan{
+		Recommendation: rec,
+		Steps: []string{
+			removeStep,
+			fmt.Sprintf("Store private keys in hardware-backed storage (%s).", storageDesc),
+			"Generate quantum-safe replacement keypair using OpenSSL 3.3+ with oqsprovider or QuarkShield PQC generator.",
+		},
+		CodeSnippet: `# Inspect the existing private key (prints key material, run in private):
+openssl pkey -in "` + path + `" -noout -text
+# Generate post-quantum ML-DSA-65 signature keypair (via OpenSSL oqsprovider):
+openssl genpkey -algorithm mldsa65 -out mldsa65_private.pem
+openssl pkey -in mldsa65_private.pem -pubout -out mldsa65_public.pem`,
+	}
+}
+
+// buildSSHRemediation covers SSH public keys, authorized_keys and SSH private keys.
+func buildSSHRemediation(algorithm, algoText string, keySize int, path string, private, encrypted bool) RemediationPlan {
+	rec := fmt.Sprintf("This SSH key (%s) uses a classical signature algorithm that Shor's algorithm could forge on a future CRQC. OpenSSH does not yet offer a post-quantum key type by default: keep an inventory of where this key is trusted so it can be replaced, and require hybrid post-quantum key exchange (mlkem768x25519-sha256 or sntrup761x25519-sha512) to protect recorded sessions.", algoText)
+	upper := strings.ToUpper(algorithm)
+	if strings.Contains(upper, "RSA") && keySize > 0 && keySize <= 1024 {
+		rec = fmt.Sprintf(weakRSANote, keySize) + rec
+	} else if upper == "DSA" {
+		rec = "DSA SSH keys are obsolete and disabled by current OpenSSH; replace this key with Ed25519 now. " + rec
+	}
+	steps := []string{
+		"Identify the key and its fingerprint: ssh-keygen -l -f <path>",
+		"Record every host and account that trusts it, and remove it where it is no longer needed.",
+		"Require hybrid post-quantum key exchange on clients and servers (KexAlgorithms; OpenSSH 9.0 or later).",
+		"Replace the key with a post-quantum signature key once your OpenSSH release supports one.",
+	}
+	if encrypted {
+		rec += fmt.Sprintf(" This private key is already protected by a passphrase; hardware-backed storage is stronger still (%s).", privateKeyStorage())
+		steps = append(steps, "Consider moving the private key off disk into hardware-backed storage.")
+	} else if private {
+		rec += fmt.Sprintf(" Also move this private key off disk or protect it with a passphrase (%s).", privateKeyStorage())
+		steps = append(steps, "Add a passphrase (ssh-keygen -p -f <path>) or move the private key off disk into hardware-backed storage.")
+	}
+	return RemediationPlan{
+		Recommendation: rec,
+		Steps:          steps,
+		CodeSnippet: `# Show the key's fingerprint, size and type:
+ssh-keygen -l -f "` + path + `"
+# List the key exchange methods this OpenSSH supports (look for mlkem / sntrup):
+ssh -Q kex`,
+	}
+}
+
+// buildPublicMaterialRemediation covers PEM files that hold no private key and are not certificates.
+func buildPublicMaterialRemediation(kind, inspectCmd, algoText, path string, isPQC bool) RemediationPlan {
+	rec := fmt.Sprintf("This %s (%s) uses a classical public-key algorithm vulnerable to Shor's algorithm on a future CRQC. It holds no secret, so the action is on the key pair behind it: find where it is used and plan its replacement with ML-DSA (FIPS 204) for signatures or ML-KEM (FIPS 203) for key establishment.", kind, algoText)
+	if isPQC {
+		rec = fmt.Sprintf("This %s (%s) already uses a post-quantum algorithm. No algorithm migration is needed.", kind, algoText)
+	}
+	return RemediationPlan{
+		Recommendation: rec,
+		Steps: []string{
+			"Identify the key pair this file belongs to and which systems use it.",
+			"Keep the matching private key in protected storage and remove stale copies of this file.",
+		},
+		CodeSnippet: "# Inspect the " + kind + ":\n" + inspectCmd + ` "` + path + `" -noout -text`,
+	}
+}
+
+// buildPQCRemediation covers assets that already use a post-quantum algorithm.
+func buildPQCRemediation(assetType, algoText, path string) RemediationPlan {
+	kind, cmd := "certificate", `openssl x509 -in "`+path+`" -noout -text`
+	steps := []string{"No algorithm migration is required.", "Keep tracking expiry and the NIST standards this asset depends on."}
+	switch assetType {
+	case "ssh_key":
+		kind, cmd = "SSH key", `ssh-keygen -l -f "`+path+`"`
+	case "private_key":
+		kind, cmd = "private key", `openssl pkey -in "`+path+`" -noout -text`
+		steps = append(steps, fmt.Sprintf("Keep the private key in protected storage (%s), not in a plaintext file.", privateKeyStorage()))
+	}
+	return RemediationPlan{
+		Recommendation: fmt.Sprintf("This %s (%s) already uses a post-quantum algorithm. No algorithm migration is needed.", kind, algoText),
+		Steps:          steps,
+		CodeSnippet:    "# Inspect the " + kind + ":\n" + cmd,
 	}
 }
 

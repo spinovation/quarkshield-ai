@@ -101,7 +101,7 @@ func registerWindowsUninstall() {
 	hideConsole(c1)
 	_ = c1.Run()
 
-	c2 := exec.Command(winSystem32("reg.exe"), "add", key, "/v", "DisplayVersion", "/d", "2.0.0", "/f")
+	c2 := exec.Command(winSystem32("reg.exe"), "add", key, "/v", "DisplayVersion", "/d", AgentReleaseVersion, "/f")
 	hideConsole(c2)
 	_ = c2.Run()
 
@@ -244,13 +244,19 @@ func probeHandler(probe func(string) ([]AuditResult, error)) http.HandlerFunc {
 		remediation := ""
 		explainer := ""
 
+		// The verdict is about the session key: an endpoint is secure only when its
+		// key exchange is post-quantum. A post-quantum certificate on a classical
+		// key exchange still leaves recorded traffic open to later decryption.
+		sawKeyExchange, probeFindings, vulnerableFindings := false, 0, 0
 		for _, f := range findings {
 			if f.Type == "network_probe" {
-				if !f.IsVulnerable {
-					isPQSecure = true
-					threatLevel = "SECURE"
+				probeFindings++
+				if f.IsVulnerable {
+					vulnerableFindings++
 				}
 				if strings.Contains(f.Name, "Key Exchange") {
+					sawKeyExchange = true
+					isPQSecure = !f.IsVulnerable
 					suiteStr = f.Algorithm
 					keySizeStr = fmt.Sprintf("%d-bit", f.KeySize)
 					detailedAudit = f.Description
@@ -258,6 +264,14 @@ func probeHandler(probe func(string) ([]AuditResult, error)) http.HandlerFunc {
 					explainer = f.Explainer
 				}
 			}
+		}
+
+		// No key exchange finding at all: secure only if nothing probed is vulnerable.
+		if !sawKeyExchange {
+			isPQSecure = probeFindings > 0 && vulnerableFindings == 0
+		}
+		if isPQSecure {
+			threatLevel = "SECURE"
 		}
 
 		if suiteStr == "" && len(findings) > 0 {
@@ -284,6 +298,348 @@ func probeHandler(probe func(string) ([]AuditResult, error)) http.HandlerFunc {
 			"count":              len(findings),
 		})
 	}
+}
+
+// exitHandler answers the Exit control, then runs shutdown once the reply has gone out.
+func exitHandler(shutdown func()) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{"status": "shutting_down"})
+		go func() {
+			time.Sleep(500 * time.Millisecond)
+			shutdown()
+		}()
+	}
+}
+
+// uninstallResult tells the page what an uninstall did. The lists are only filled in on
+// Linux; on the other systems the app removes itself after the reply.
+type uninstallResult struct {
+	Status  string   `json:"status"` // "uninstalled", "incomplete" or "nothing_found"
+	Removed []string `json:"removed"`
+	Failed  []string `json:"failed"`
+	Kept    []string `json:"kept"`
+}
+
+func (u *linuxUninstall) result() uninstallResult {
+	r := uninstallResult{Status: "uninstalled", Removed: u.removed, Failed: u.failed, Kept: u.kept}
+	if len(u.failed) > 0 {
+		r.Status = "incomplete"
+	} else if len(u.removed) == 0 {
+		r.Status = "nothing_found"
+	}
+	return r
+}
+
+func uninstallFromGUI() uninstallResult {
+	if runtime.GOOS == "linux" {
+		u := newLinuxUninstall()
+		u.run()
+		return u.result()
+	}
+	unregisterWindowsUninstall()
+	return uninstallResult{Status: "uninstalled"}
+}
+
+// deleteRunningApp removes the app itself on Windows and macOS.
+func deleteRunningApp() {
+	if runtime.GOOS != "windows" && runtime.GOOS != "darwin" {
+		return
+	}
+	target, err := os.Executable()
+	if err != nil {
+		return
+	}
+	if app, _, ok := strings.Cut(target, ".app/Contents/MacOS"); ok && runtime.GOOS == "darwin" {
+		target = app + ".app"
+	}
+	scheduleSelfDelete(target)
+}
+
+// uninstallHandler runs the uninstall and answers with its result. deleteApp has to
+// finish before stop: closing the server makes main return, which ends the process.
+func uninstallHandler(uninstall func() uninstallResult, deleteApp, stop func()) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		result := uninstall()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(result)
+		go func() {
+			time.Sleep(600 * time.Millisecond)
+			deleteApp()
+			stop()
+		}()
+	}
+}
+
+// resolveScanPath expands a leading "~" (the page offers paths like ~/.ssh) and
+// requires the result to be an existing directory or regular file.
+func resolveScanPath(p string) (string, error) {
+	p = strings.TrimSpace(p)
+	if p == "~" || strings.HasPrefix(p, "~/") || strings.HasPrefix(p, `~\`) {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("cannot expand %q: %w", p, err)
+		}
+		p = filepath.Join(home, p[1:])
+	}
+	info, err := os.Stat(p)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return "", fmt.Errorf("path does not exist: %s", p)
+	case err != nil:
+		return "", fmt.Errorf("cannot read path %s: %w", p, err)
+	case !info.IsDir() && !info.Mode().IsRegular():
+		return "", fmt.Errorf("path is not a file or directory: %s", p)
+	}
+	return p, nil
+}
+
+// folderDialogAvailable reports whether pickFolderOS can show a dialog at all. On
+// Linux that takes a desktop session and one of the dialog tools it shells out to.
+func folderDialogAvailable() bool {
+	if runtime.GOOS != "linux" {
+		return runtime.GOOS == "windows" || runtime.GOOS == "darwin"
+	}
+	if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
+		return false
+	}
+	for _, tool := range []string{"zenity", "kdialog", "yad", "qarma"} {
+		if _, err := exec.LookPath(tool); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// browseHandler opens the native folder picker. An empty path with available=true
+// means the dialog was closed without a choice.
+func browseHandler(available func() bool, pick func() string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		ok := available()
+		selectedPath := ""
+		if ok {
+			selectedPath = pick()
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"path": selectedPath, "available": ok})
+	}
+}
+
+// handleScanStart starts an asynchronous scan. The page polls /api/scan/progress.
+func handleScanStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var req ScanRequest
+	_ = json.NewDecoder(r.Body).Decode(&req)
+
+	// Refuse a custom path that is not there, rather than reporting a clean audit of
+	// nothing. The SBOM and quick scans ignore the path.
+	if !req.Quick && req.Path != "" && !strings.EqualFold(req.Mode, "sbom") {
+		resolved, err := resolveScanPath(req.Path)
+		if err != nil {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{"started": false, "error": err.Error()})
+			return
+		}
+		req.Path = resolved
+	}
+
+	currentScanState.Lock()
+	if currentScanState.Running {
+		currentScanState.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"started": false,
+			"message": "A scan is already actively running.",
+		})
+		return
+	}
+
+	lic := GetLicenseInfo()
+	if !lic.CanScan {
+		currentScanState.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusPaymentRequired)
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"started": false,
+			"error":   "Your 7-day trial has expired. Please activate a partner or corporate license key.",
+		})
+		return
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	currentScanState.Running = true
+	currentScanState.Canceled = false
+	currentScanState.Complete = false
+	currentScanState.CurrentPath = "Initializing post-quantum cryptographic auditor..."
+	currentScanState.ScannedFiles = 0
+	currentScanState.FoundAssets = 0
+	currentScanState.Error = ""
+	currentScanState.ScanType = req.Mode
+	currentScanState.Findings = nil
+	currentScanState.cancelFunc = cancel
+	currentScanState.generation++
+	myGen := currentScanState.generation
+	currentScanState.Unlock()
+
+	go func(quick bool, targetPath string, mode string, scanCtx context.Context) {
+		defer func() {
+			if r := recover(); r != nil {
+				currentScanState.Lock()
+				if currentScanState.generation != myGen {
+					currentScanState.Unlock()
+					return
+				}
+				currentScanState.Running = false
+				currentScanState.Error = fmt.Sprintf("Audit engine recovered from unexpected fault: %v", r)
+				currentScanState.CurrentPath = "Scan terminated safely."
+				currentScanState.Unlock()
+			}
+		}()
+
+		progressCb := func(curPath string, scanned int, found int) {
+			currentScanState.Lock()
+			if currentScanState.generation != myGen {
+				currentScanState.Unlock()
+				return
+			}
+			currentScanState.CurrentPath = curPath
+			currentScanState.ScannedFiles = scanned
+			currentScanState.FoundAssets = found
+			currentScanState.Unlock()
+		}
+
+		var findings []AuditResult
+		var scannedCount int
+		var err error
+
+		if strings.ToLower(mode) == "sbom" {
+			findings, scannedCount, err = RunSbomScanWithProgress(scanCtx, progressCb)
+		} else {
+			findings, scannedCount, err = RunScanWithProgress(scanCtx, quick, targetPath, progressCb)
+		}
+
+		currentScanState.Lock()
+		defer currentScanState.Unlock()
+		if currentScanState.generation != myGen {
+			// A newer scan was started after this one was canceled; discard.
+			return
+		}
+		currentScanState.Running = false
+
+		if err != nil {
+			if errors.Is(err, context.Canceled) || scanCtx.Err() != nil {
+				currentScanState.Canceled = true
+				currentScanState.CurrentPath = "Scan canceled by user."
+				currentScanState.Findings = findings
+				currentScanState.FoundAssets = len(findings)
+			} else {
+				currentScanState.Error = err.Error()
+				currentScanState.CurrentPath = "Scan error: " + err.Error()
+			}
+		} else {
+			currentScanState.Complete = true
+			currentScanState.ScannedFiles = scannedCount
+			currentScanState.FoundAssets = len(findings)
+			currentScanState.Findings = findings
+			currentScanState.CurrentPath = "Audit complete."
+
+			findingsMutex.Lock()
+			cachedFindings = findings
+			findingsMutex.Unlock()
+
+			scanType := "full"
+			if strings.ToLower(mode) == "sbom" {
+				scanType = "sbom"
+			} else if quick {
+				scanType = "quick"
+			} else if targetPath != "" {
+				scanType = "custom"
+			}
+
+			currentScanState.ScanType = scanType
+			_, _ = SaveScanResult(scanType, targetPath, scannedCount, findings)
+		}
+	}(req.Quick, req.Path, req.Mode, ctx)
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"started": true,
+	})
+}
+
+// handleLegacyScan is the synchronous scan endpoint.
+func handleLegacyScan(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var req ScanRequest
+	_ = json.NewDecoder(r.Body).Decode(&req)
+
+	lic := GetLicenseInfo()
+	if !lic.CanScan {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusPaymentRequired)
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"error": "Your 7-day trial has expired. Please activate a partner or corporate license key.",
+		})
+		return
+	}
+
+	if !req.Quick && req.Path != "" {
+		resolved, err := resolveScanPath(req.Path)
+		if err != nil {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{"error": err.Error()})
+			return
+		}
+		req.Path = resolved
+	}
+
+	findings, scannedCount, err := RunScan(req.Quick, req.Path)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Scan failed: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	findingsMutex.Lock()
+	cachedFindings = findings
+	findingsMutex.Unlock()
+
+	scanType := "full"
+	if req.Quick {
+		scanType = "quick"
+	} else if req.Path != "" {
+		scanType = "custom"
+	}
+	_, _ = SaveScanResult(scanType, req.Path, scannedCount, findings)
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"status":       "complete",
+		"scannedFiles": scannedCount,
+		"findings":     findings,
+		"count":        len(findings),
+	})
 }
 
 func StartGUI(preferredPort int, defaultServer string, defaultToken string) error {
@@ -433,138 +789,7 @@ func StartGUI(preferredPort int, defaultServer string, defaultToken string) erro
 	mux.HandleFunc("/api/license/activate", HandleActivateLicenseAPI)
 
 	// 3. Asynchronous Scan Management APIs with Live Progress & Cancel
-	mux.HandleFunc("/api/scan/start", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-
-		var req ScanRequest
-		_ = json.NewDecoder(r.Body).Decode(&req)
-
-		currentScanState.Lock()
-		if currentScanState.Running {
-			currentScanState.Unlock()
-			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]interface{}{
-				"started": false,
-				"message": "A scan is already actively running.",
-			})
-			return
-		}
-
-		lic := GetLicenseInfo()
-		if !lic.CanScan {
-			currentScanState.Unlock()
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusPaymentRequired)
-			_ = json.NewEncoder(w).Encode(map[string]interface{}{
-				"started": false,
-				"error":   "Your 7-day trial has expired. Please activate a partner or corporate license key.",
-			})
-			return
-		}
-
-		ctx, cancel := context.WithCancel(context.Background())
-		currentScanState.Running = true
-		currentScanState.Canceled = false
-		currentScanState.Complete = false
-		currentScanState.CurrentPath = "Initializing post-quantum cryptographic auditor..."
-		currentScanState.ScannedFiles = 0
-		currentScanState.FoundAssets = 0
-		currentScanState.Error = ""
-		currentScanState.ScanType = req.Mode
-		currentScanState.Findings = nil
-		currentScanState.cancelFunc = cancel
-		currentScanState.generation++
-		myGen := currentScanState.generation
-		currentScanState.Unlock()
-
-		go func(quick bool, targetPath string, mode string, scanCtx context.Context) {
-			defer func() {
-				if r := recover(); r != nil {
-					currentScanState.Lock()
-					if currentScanState.generation != myGen {
-						currentScanState.Unlock()
-						return
-					}
-					currentScanState.Running = false
-					currentScanState.Error = fmt.Sprintf("Audit engine recovered from unexpected fault: %v", r)
-					currentScanState.CurrentPath = "Scan terminated safely."
-					currentScanState.Unlock()
-				}
-			}()
-
-			progressCb := func(curPath string, scanned int, found int) {
-				currentScanState.Lock()
-				if currentScanState.generation != myGen {
-					currentScanState.Unlock()
-					return
-				}
-				currentScanState.CurrentPath = curPath
-				currentScanState.ScannedFiles = scanned
-				currentScanState.FoundAssets = found
-				currentScanState.Unlock()
-			}
-
-			var findings []AuditResult
-			var scannedCount int
-			var err error
-
-			if strings.ToLower(mode) == "sbom" {
-				findings, scannedCount, err = RunSbomScanWithProgress(scanCtx, progressCb)
-			} else {
-				findings, scannedCount, err = RunScanWithProgress(scanCtx, quick, targetPath, progressCb)
-			}
-
-			currentScanState.Lock()
-			defer currentScanState.Unlock()
-			if currentScanState.generation != myGen {
-				// A newer scan was started after this one was canceled; discard.
-				return
-			}
-			currentScanState.Running = false
-
-			if err != nil {
-				if errors.Is(err, context.Canceled) || scanCtx.Err() != nil {
-					currentScanState.Canceled = true
-					currentScanState.CurrentPath = "Scan canceled by user."
-					currentScanState.Findings = findings
-					currentScanState.FoundAssets = len(findings)
-				} else {
-					currentScanState.Error = err.Error()
-					currentScanState.CurrentPath = "Scan error: " + err.Error()
-				}
-			} else {
-				currentScanState.Complete = true
-				currentScanState.ScannedFiles = scannedCount
-				currentScanState.FoundAssets = len(findings)
-				currentScanState.Findings = findings
-				currentScanState.CurrentPath = "Audit complete."
-
-				findingsMutex.Lock()
-				cachedFindings = findings
-				findingsMutex.Unlock()
-
-				scanType := "full"
-				if strings.ToLower(mode) == "sbom" {
-					scanType = "sbom"
-				} else if quick {
-					scanType = "quick"
-				} else if targetPath != "" {
-					scanType = "custom"
-				}
-
-				currentScanState.ScanType = scanType
-				_, _ = SaveScanResult(scanType, targetPath, scannedCount, findings)
-			}
-		}(req.Quick, req.Path, req.Mode, ctx)
-
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{
-			"started": true,
-		})
-	})
+	mux.HandleFunc("/api/scan/start", handleScanStart)
 
 	mux.HandleFunc("/api/scan/progress", func(w http.ResponseWriter, r *http.Request) {
 		currentScanState.Lock()
@@ -597,51 +822,7 @@ func StartGUI(preferredPort int, defaultServer string, defaultToken string) erro
 	mux.HandleFunc("/api/probe", probeHandler(ProbeEndpoint))
 
 	// Legacy synchronous endpoint
-	mux.HandleFunc("/api/scan", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-
-		var req ScanRequest
-		_ = json.NewDecoder(r.Body).Decode(&req)
-
-		lic := GetLicenseInfo()
-		if !lic.CanScan {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusPaymentRequired)
-			_ = json.NewEncoder(w).Encode(map[string]interface{}{
-				"error": "Your 7-day trial has expired. Please activate a partner or corporate license key.",
-			})
-			return
-		}
-
-		findings, scannedCount, err := RunScan(req.Quick, req.Path)
-		if err != nil {
-			http.Error(w, fmt.Sprintf("Scan failed: %v", err), http.StatusInternalServerError)
-			return
-		}
-
-		findingsMutex.Lock()
-		cachedFindings = findings
-		findingsMutex.Unlock()
-
-		scanType := "full"
-		if req.Quick {
-			scanType = "quick"
-		} else if req.Path != "" {
-			scanType = "custom"
-		}
-		_, _ = SaveScanResult(scanType, req.Path, scannedCount, findings)
-
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{
-			"status":       "complete",
-			"scannedFiles": scannedCount,
-			"findings":     findings,
-			"count":        len(findings),
-		})
-	})
+	mux.HandleFunc("/api/scan", handleLegacyScan)
 
 	// Scan History APIs
 	mux.HandleFunc("/api/scans", func(w http.ResponseWriter, r *http.Request) {
@@ -902,66 +1083,23 @@ func StartGUI(preferredPort int, defaultServer string, defaultToken string) erro
 
 	// 6. Graceful Exit API
 	var server *http.Server
-	mux.HandleFunc("/api/exit", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-			return
+	mux.HandleFunc("/api/exit", exitHandler(func() {
+		if server != nil {
+			_ = server.Close()
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"status": "shutting_down"})
-		go func() {
-			time.Sleep(500 * time.Millisecond)
-			if server != nil {
-				_ = server.Close()
-			}
-			os.Exit(0)
-		}()
-	})
+		os.Exit(0)
+	}))
 
 	// 7. Complete Uninstall API
-	mux.HandleFunc("/api/uninstall", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-			return
+	mux.HandleFunc("/api/uninstall", uninstallHandler(uninstallFromGUI, deleteRunningApp, func() {
+		if server != nil {
+			_ = server.Close()
 		}
-		unregisterWindowsUninstall()
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"status": "uninstalled"})
-		go func() {
-			time.Sleep(600 * time.Millisecond)
-			if server != nil {
-				_ = server.Close()
-			}
-			if runtime.GOOS == "windows" {
-				exePath, err := os.Executable()
-				if err == nil {
-					scheduleSelfDelete(exePath)
-				}
-			} else if runtime.GOOS == "darwin" {
-				exePath, err := os.Executable()
-				if err == nil {
-					targetToRemove := exePath
-					if strings.Contains(exePath, ".app/Contents/MacOS") {
-						parts := strings.Split(exePath, ".app/Contents/MacOS")
-						targetToRemove = parts[0] + ".app"
-					}
-					scheduleSelfDelete(targetToRemove)
-				}
-			}
-			os.Exit(0)
-		}()
-	})
+		os.Exit(0)
+	}))
 
 	// 8. Native Folder Picker API
-	mux.HandleFunc("/api/browse", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-		selectedPath := pickFolderOS()
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"path": selectedPath})
-	})
+	mux.HandleFunc("/api/browse", browseHandler(folderDialogAvailable, pickFolderOS))
 
 	// Find an available port starting at preferredPort
 	port := preferredPort

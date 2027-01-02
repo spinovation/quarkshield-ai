@@ -217,7 +217,7 @@ export const getAIChatResponse = async (req: Request, res: Response) => {
       "6. Complete QuarkShield.ai Platform Processes, Workflows, and Next Steps: " +
       "   • TENANT ONBOARDING & 'NEXT STEPS' WORKFLOW: " +
       "     - Step 1 (Admin Login & Initial Credentials): After onboarding and license assignment, the Corporate Admin / Partner Admin receives their Welcome & 'Next Steps' email from support@quarkshield.ai. They log in at https://quarkshield.ai/?view=console or their dedicated tenant workspace (e.g., https://quarkshield.ai/?tenant=YOURTENANT or /tenant/YOURTENANT). Initial credentials include their corporate admin email and initial password (a customer-assigned secure password). Admins establish 2FA/MFA and verify allocated seats. " +
-      "     - Step 2 (First Host / Endpoint PQC Scan): Go to Fleet Overview or Settings > Deployment. Download macOS DMG or run 1-click curl command (curl -sSL https://quarkshield.ai/api/scan/agent/install.sh | bash -s -- --token YOUR_TOKEN); on Windows run PowerShell installer with FedMitigate code-signing certs; on Linux run linux-amd64 binary. The scanner audits local certificate stores, private keys (PEM/DER/PKCS#12), SSH host/user keys, browser keychains, and OpenSSL configs, publishing a CycloneDX 1.6+ CBOM inventory back to the dashboard with zero host reboots. " +
+      "     - Step 2 (First Host / Endpoint PQC Scan): Go to Fleet Overview or Settings > Deployment. Download macOS DMG or run 1-click curl command (curl -fsSL https://quarkshield.ai/api/scan/agent/install.sh | sudo bash -s -- --token YOUR_TOKEN); on Windows run PowerShell installer with FedMitigate code-signing certs; on Linux run linux-amd64 binary. The scanner audits local certificate stores, private keys (PEM/DER/PKCS#12), SSH host/user keys, browser keychains, and OpenSSL configs, publishing a CycloneDX 1.6+ CBOM inventory back to the dashboard with zero host reboots. " +
       "     - Step 3 (Staff Onboarding & Seat Allocation): Go to Settings > Users & Access (or Tenant Portal > Users & Access), click '+ Invite User', enter corporate email, assign RBAC role (Corporate Admin, Cryptographer, Auditor, Viewer), track license seat count, and set tenant 2FA enforcement policies. " +
       "     - Step 4 (Documentation & Online Help): Access downloadable guides under Downloads & Resources (Enterprise PQC Deployment Guide, Customer PQC Readiness Guide DOCX, OS User Guides, root CAs) or contact support@quarkshield.ai. " +
       "   • 3-TIER ENTERPRISE PQC DEPLOYMENT STRATEGY: " +
@@ -546,9 +546,9 @@ export const getAIChatResponse = async (req: Request, res: Response) => {
              "4. **Security Hardening**: Log in, establish **Phishing-Resistant MFA (TOTP / FIDO2 WebAuthn)**, and verify your allocated seat count under *License & Seats*.\n\n" +
              "#### Step 2: Run Your First Host / Workstation PQC Scan\n" +
              "Deploy the QuarkShield lightweight scanner to establish your baseline Cryptographic Bill of Materials (CBOM):\n" +
-             "• **macOS (1-Click CLI)**: `curl -sSL https://quarkshield.ai/api/scan/agent/install.sh | bash -s -- --token YOUR_TENANT_TOKEN` (or download `QuarkShield-Scanner.dmg`).\n" +
+             "• **macOS (1-Click CLI)**: `curl -fsSL https://quarkshield.ai/api/scan/agent/install.sh | sudo bash -s -- --token YOUR_TENANT_TOKEN` (or download `QuarkShield-Scanner.dmg`).\n" +
              "• **Windows (PowerShell)**: `iwr -useb https://quarkshield.ai/api/scan/agent/install.ps1 | iex` (signed with FedMitigate certs).\n" +
-             "• **Linux**: `curl -sSL https://quarkshield.ai/api/scan/agent/install-linux.sh | sudo bash -s -- --token YOUR_TENANT_TOKEN`.\n" +
+             "• **Linux**: `curl -fsSL https://quarkshield.ai/api/scan/agent/install.sh | sudo bash -s -- --token YOUR_TENANT_TOKEN`.\n" +
              "• **Zero Reboot Guarantee**: The audit is 100% read-only, non-disruptive, uses < 1% CPU, and never requires a system reboot.\n\n" +
              "#### Step 3: Staff Onboarding & Seat Allocation\n" +
              "1. Navigate to **Tenant Portal > Users & Access** (or *Settings > Users*).\n" +
@@ -583,7 +583,7 @@ export const getAIChatResponse = async (req: Request, res: Response) => {
              "#### 1. Quick 1-Click Terminal / Console Commands:\n\n" +
              "**macOS**:\n" +
              "```bash\n" +
-             "curl -sSL https://quarkshield.ai/api/scan/agent/install.sh | bash -s -- --token YOUR_TENANT_TOKEN\n" +
+             "curl -fsSL https://quarkshield.ai/api/scan/agent/install.sh | sudo bash -s -- --token YOUR_TENANT_TOKEN\n" +
              "```\n\n" +
              "**Windows (Run in Administrative PowerShell)**:\n" +
              "```powershell\n" +
@@ -591,7 +591,7 @@ export const getAIChatResponse = async (req: Request, res: Response) => {
              "```\n\n" +
              "**Linux (Ubuntu / RHEL / CentOS / Debian)**:\n" +
              "```bash\n" +
-             "curl -sSL https://quarkshield.ai/api/scan/agent/install-linux.sh | sudo bash -s -- --token YOUR_TENANT_TOKEN\n" +
+             "curl -fsSL https://quarkshield.ai/api/scan/agent/install.sh | sudo bash -s -- --token YOUR_TENANT_TOKEN\n" +
              "```\n\n" +
              "#### 2. What the Scanner Discovers:\n" +
              "• **X.509 Certificates**: System keychain, Windows Certificate Store (MY/ROOT/CA), and `/etc/ssl/certs`.\n" +

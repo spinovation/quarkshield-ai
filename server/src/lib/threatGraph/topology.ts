@@ -231,7 +231,7 @@ export const inferTopology = (src: SourceData): Topology => {
     }
     if (!assetId) continue;
     addCrypto(`cf:${f.id}`, assetId, f);
-    if (/certificate|keystore/.test(f.type) || /certificate/i.test(f.name)) certFindingsByHost.push({ assetId, f });
+    if (f.type !== 'certificate_request' && (/certificate|keystore/.test(f.type) || /certificate/i.test(f.name))) certFindingsByHost.push({ assetId, f });
   }
 
   // ---- Git repositories -------------------------------------------------------

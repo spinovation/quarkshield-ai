@@ -77,3 +77,36 @@ func TestProbeHandlerErrors(t *testing.T) {
 		t.Errorf("GET: status %d, want 405", rec.Code)
 	}
 }
+
+// A post-quantum certificate must not make an endpoint with a classical key
+// exchange read as secure.
+func TestProbeVerdictFollowsKeyExchange(t *testing.T) {
+	verdict := func(findings []AuditResult) (bool, string) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/probe", strings.NewReader(`{"target":"example.test:443"}`))
+		probeHandler(func(string) ([]AuditResult, error) { return findings, nil })(rec, req)
+		var out struct {
+			IsSecure bool   `json:"isSecure"`
+			Level    string `json:"quantumThreatLevel"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatalf("response is not JSON: %v", err)
+		}
+		return out.IsSecure, out.Level
+	}
+	classicalKex := AuditResult{Name: "TLS Key Exchange (example.test:443)", Type: "network_probe", Algorithm: "X25519", IsVulnerable: true}
+	hybridKex := AuditResult{Name: "TLS Key Exchange (example.test:443)", Type: "network_probe", Algorithm: "X25519MLKEM768"}
+	pqCert := AuditResult{Name: "Leaf Cert (example.test)", Type: "network_probe", Algorithm: "ML-DSA-65"}
+	rsaCert := AuditResult{Name: "Leaf Cert (example.test)", Type: "network_probe", Algorithm: "RSA", IsVulnerable: true}
+
+	if secure, level := verdict([]AuditResult{classicalKex, pqCert}); secure || level == "SECURE" {
+		t.Errorf("classical key exchange with a post-quantum certificate: secure=%v level=%s, want not secure", secure, level)
+	}
+	if secure, level := verdict([]AuditResult{hybridKex, rsaCert}); !secure || level != "SECURE" {
+		t.Errorf("post-quantum key exchange: secure=%v level=%s, want secure", secure, level)
+	}
+	if secure, _ := verdict([]AuditResult{rsaCert}); secure {
+		t.Error("no key exchange finding and a vulnerable certificate: want not secure")
+	}
+}

@@ -78,6 +78,8 @@ func AuditWindowsCertStore() []AuditResult {
 		au := strings.ToUpper(algo)
 		cleanAlgo := "RSA"
 		switch {
+		case !algoIsQuantumVulnerable(algo):
+			cleanAlgo = algo // ML-DSA / SLH-DSA: must not fall into the "DSA" case below
 		case strings.Contains(au, "ECDSA") || strings.Contains(au, "ECC") || strings.Contains(au, "ELLIPTIC") || strings.Contains(au, "ECPUBLICKEY"):
 			cleanAlgo = "ECDSA"
 		case strings.Contains(au, "RSA"):

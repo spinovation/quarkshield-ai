@@ -162,43 +162,12 @@ func auditOpenSslPackage() (AuditResult, bool) {
 		Algorithm: "TLS 1.3 / AES-256-GCM / SHA-256 / Classical RSA-ECC",
 	}
 
-	lowerVer := strings.ToLower(versionStr)
-	if strings.Contains(lowerVer, "1.1.1") || strings.Contains(lowerVer, "1.0.") {
-		res.IsVulnerable = true
-		res.RiskLevel = "critical"
-		res.Status = "Critical Vulnerability (OpenSSL 1.x EOL)"
-		res.CveID = "CVE-2023-0286"
-		res.Cvss = 7.5
-		res.CveDetails = "X.400 address type confusion vulnerability leading to certificate spoofing in TLS handshakes (OpenSSL 1.x EOL)."
-		res.QuantumThreat = "Shor's Factorization (RSA/ECC Only)"
-		res.Description = fmt.Sprintf("%s. OpenSSL 1.1.1 reached official End-of-Life in Sept 2023. Vulnerable to CVE-2023-0464, CVE-2023-0286, and lacks lattice PQC agility.", versionStr)
-		res.Recommendation = getUpgradeCommand("openssl", "brew install openssl@3", "sudo apt-get --only-upgrade install openssl libssl-dev", "winget upgrade ShiningLight.OpenSSL")
-		res.CodeSnippet = res.Recommendation
-		res.RemediationSteps = []string{
-			"Upgrade OpenSSL to supported 3.x release series.",
-			"Install the OpenSSL OQS Provider (liboqs / oqsprovider) for native ML-KEM and ML-DSA support.",
-			"Deprecate legacy RSA/ECDSA key pairs and re-issue credentials using hybrid PQC.",
-		}
-		res.Explainer = "OpenSSL 1.x lacks cryptographic agility and modular provider architecture. Classical RSA and ECC public keys are crackable by Shor's algorithm."
-		res.ComplianceViolations = []string{"NIST SP 800-131A", "CNSA 2.0", "CISA KEV"}
-	} else if strings.Contains(lowerVer, "3.0.") && (strings.Contains(lowerVer, "3.0.0") || strings.Contains(lowerVer, "3.0.1") || strings.Contains(lowerVer, "3.0.2") || strings.Contains(lowerVer, "3.0.7") || strings.Contains(lowerVer, "3.0.12")) {
-		res.IsVulnerable = true
-		res.RiskLevel = "high"
-		res.Status = "Vulnerable (CVE-2024-0727)"
-		res.CveID = "CVE-2024-0727"
-		res.Cvss = 7.5
-		res.CveDetails = "PKCS12 NULL pointer dereference parsing maliciously crafted certificates."
-		res.QuantumThreat = "Classical Provider Architecture"
-		res.Description = fmt.Sprintf("%s. Vulnerable to CVE-2024-0727 (PKCS12 NULL pointer dereference) and requires upgrading to 3.0.13+ or 3.3+.", versionStr)
-		res.Recommendation = getUpgradeCommand("openssl", "brew upgrade openssl@3", "sudo apt-get --only-upgrade install openssl libssl-dev", "winget upgrade ShiningLight.OpenSSL")
-		res.CodeSnippet = res.Recommendation
-		res.RemediationSteps = []string{
-			"Update OpenSSL to 3.0.13 or 3.3.x.",
-			"Enable oqsprovider for hybrid post-quantum key exchange.",
-		}
-		res.Explainer = "OpenSSL 3.x provider architecture enables post-quantum hybrid algorithms, but installed version contains unpatched vulnerabilities."
-		res.ComplianceViolations = []string{"NIST SP 800-52r2"}
-	} else {
+	// Matched on the reported version only: LibreSSL and a failed run carry none.
+	version := ""
+	if m := regexp.MustCompile(`OpenSSL\s+([0-9]+\.[0-9]+\.[0-9]+[a-z]*)`).FindStringSubmatch(versionStr); len(m) >= 2 {
+		version = m[1]
+	}
+	if !applyOpenSslRules(&res, versionStr, version, distroPackageVersion(binPath)) {
 		res.IsVulnerable = false
 		res.RiskLevel = "secure"
 		res.Status = "OpenSSL 3.x (provider architecture)"
@@ -252,39 +221,34 @@ func auditOpenSshPackage() (AuditResult, bool) {
 		Algorithm: "SSH-2.0 / sntrup761x25519-sha512 / mlkem768x25519-sha256",
 	}
 
-	verMatch := regexp.MustCompile(`OpenSSH_([0-9]+)\.([0-9]+)`).FindStringSubmatch(versionStr)
-	isOld := false
-	isPqcReady := false
-	if len(verMatch) >= 3 {
-		major, _ := strconv.Atoi(verMatch[1])
-		minor, _ := strconv.Atoi(verMatch[2])
-		if major < 9 || (major == 9 && minor < 8) {
-			isOld = true
-		}
-		if major > 9 || (major == 9 && minor >= 8) {
-			isPqcReady = true
-		}
+	version, distroVer := parseSshBanner(versionStr)
+	if v := distroPackageVersion(binPath); v != "" {
+		distroVer = v
 	}
+	applyOpenSshFindings(&res, versionStr, version, distroVer)
 
-	if isOld {
-		res.IsVulnerable = true
-		res.RiskLevel = "critical"
-		res.Status = "Critical Vulnerability (CVE-2024-6387 regreSSHion)"
-		res.CveID = "CVE-2024-6387"
-		res.Cvss = 9.8
-		res.CveDetails = "regreSSHion: unauthenticated remote code execution as root via signal handler race condition in sshd."
-		res.QuantumThreat = "Shor's Factorization & Harvest-Now-Decrypt-Later"
-		res.Description = fmt.Sprintf("%s. Signal handler race condition allows unauthenticated remote code execution as root on glibc systems (CVE-2024-6387). Lacks default ML-KEM-768 post-quantum key exchange.", versionStr)
-		res.Recommendation = getUpgradeCommand("openssh", "brew install openssh && brew link openssh", "sudo apt-get --only-upgrade install openssh-client openssh-server", "winget upgrade Microsoft.OpenSSH.Beta")
-		res.CodeSnippet = res.Recommendation
-		res.RemediationSteps = []string{
-			"Upgrade OpenSSH to version 9.8p1 or newer.",
-			"Current OpenSSH offers hybrid post-quantum key exchange by default; remove any older KexAlgorithms line that overrides it.",
-			"Deprecate RSA and DSA host keys in /etc/ssh/sshd_config.",
-		}
-		res.Explainer = "OpenSSH versions prior to 9.8 suffer from regreSSHion (CVE-2024-6387) and do not enable post-quantum ML-KEM key exchange by default."
-		res.ComplianceViolations = []string{"CNSA 2.0", "NIST FIPS 203 (ML-KEM)", "CISA KEV"}
-	} else if isPqcReady {
+	return res, true
+}
+
+// parseSshBanner splits `ssh -V` output into the OpenSSH version and, when the build
+// names its distro ("OpenSSH_9.6p1 Ubuntu-3ubuntu13.20"), the full package version.
+func parseSshBanner(banner string) (version, distroVersion string) {
+	m := regexp.MustCompile(`OpenSSH_(?:for_Windows_)?([0-9]+\.[0-9]+[0-9a-z.]*)(?: [A-Za-z]+-([^\s,]+))?`).FindStringSubmatch(banner)
+	if m == nil {
+		return "", ""
+	}
+	if m[2] != "" {
+		distroVersion = m[1] + "-" + m[2]
+	}
+	return m[1], distroVersion
+}
+
+func applyOpenSshFindings(res *AuditResult, versionStr, version, distroVer string) {
+	if applyOpenSshRules(res, versionStr, version, distroVer) {
+		return
+	}
+	// Hybrid key exchange is on by default since 9.0. The Windows port is not assumed to match.
+	if versionAtLeast(version, "9.0") && !strings.Contains(versionStr, "OpenSSH_for_Windows") {
 		res.IsVulnerable = false
 		res.RiskLevel = "secure"
 		res.Status = "Hybrid PQ key exchange supported by this version"
@@ -300,17 +264,15 @@ func auditOpenSshPackage() (AuditResult, bool) {
 		res.IsVulnerable = true
 		res.RiskLevel = "medium"
 		res.Status = "Classical SSH Configuration"
-		res.CveID = "CVE-2023-38408"
-		res.Cvss = 9.8
-		res.CveDetails = "Remote code execution in OpenSSH pkcs11 provider via forwarded agent socket."
+		res.CveID = "None"
+		res.Cvss = 0.0
+		res.CveDetails = "No built-in known-vulnerable version rule matched. This is not a live NVD or CISA KEV lookup."
 		res.QuantumThreat = "Harvest Now Decrypt Later (HNDL)"
 		res.Description = fmt.Sprintf("%s. Supports classical Diffie-Hellman and ECDH key exchanges.", versionStr)
 		res.Recommendation = "Upgrade to OpenSSH 9.8+ and configure hybrid PQC KEX."
 		res.Explainer = "SSH traffic negotiated over classical ECDH can be harvested and decrypted retrospectively."
 		res.ComplianceViolations = []string{"CNSA 2.0"}
 	}
-
-	return res, true
 }
 
 func auditCurlPackage() (AuditResult, bool) {
@@ -352,44 +314,21 @@ func auditCurlPackage() (AuditResult, bool) {
 		Algorithm: "TLS 1.3 / HTTPS Network Transport",
 	}
 
-	verMatch := regexp.MustCompile(`curl ([0-9]+)\.([0-9]+)\.?([0-9]*)`).FindStringSubmatch(firstLine)
-	isVuln := false
-	if len(verMatch) >= 3 {
-		major, _ := strconv.Atoi(verMatch[1])
-		minor, _ := strconv.Atoi(verMatch[2])
-		if major < 8 || (major == 8 && minor < 4) {
-			isVuln = true
-		}
+	version := ""
+	if m := regexp.MustCompile(`curl ([0-9]+\.[0-9]+[0-9.]*)`).FindStringSubmatch(firstLine); m != nil {
+		version = m[1]
 	}
-
-	if isVuln {
-		res.IsVulnerable = true
-		res.RiskLevel = "critical"
-		res.Status = "Critical Vulnerability (CVE-2023-38545)"
-		res.CveID = "CVE-2023-38545"
-		res.Cvss = 9.8
-		res.CveDetails = "SOCKS5 heap buffer overflow in libcurl TLS socket handshake during hostname resolution."
-		res.QuantumThreat = "Classical Transport Stack"
-		res.Description = fmt.Sprintf("%s. SOCKS5 heap buffer overflow vulnerability (CVE-2023-38545) allows remote code execution during hostname resolution.", firstLine)
-		res.Recommendation = getUpgradeCommand("curl", "brew upgrade curl", "sudo apt-get --only-upgrade install curl libcurl4", "winget upgrade cURL.cURL")
-		res.CodeSnippet = res.Recommendation
-		res.RemediationSteps = []string{
-			"Upgrade curl to version 8.4.0 or newer.",
-			"Verify that TLS 1.3 is enabled in client requests.",
-		}
-		res.Explainer = "curl < 8.4.0 contains a CVSS 9.8 remote buffer overflow flaw when resolving hostnames over SOCKS5 proxies."
-		res.ComplianceViolations = []string{"CISA KEV"}
-	} else {
+	if !applyCurlRules(&res, firstLine, version, distroPackageVersion(binPath)) {
 		res.IsVulnerable = false
 		res.RiskLevel = "secure"
-		res.Status = "Patched Transport (curl 8.4+)"
+		res.Status = ternary(versionAtLeast(version, "8.4.0"), "Patched Transport (curl 8.4+)", "Installed (no rule match)")
 		res.CveID = "None"
 		res.Cvss = 0.0
 		res.CveDetails = "No built-in known-vulnerable version rule matched. This is not a live NVD or CISA KEV lookup."
 		res.QuantumThreat = "PQC key exchange not verified"
-		res.Description = fmt.Sprintf("%s. Secure network transport library.", firstLine)
+		res.Description = fmt.Sprintf("%s. Network transport library.", firstLine)
 		res.Recommendation = "Maintain curl updates. Ensure HTTPS endpoints negotiate TLS 1.3."
-		res.Explainer = "Up-to-date cURL client supporting modern TLS 1.3 ciphersuites."
+		res.Explainer = "cURL client with no match in the built-in known-vulnerable version rules."
 		res.ComplianceViolations = []string{}
 	}
 
@@ -472,11 +411,12 @@ func auditPythonCrypto() (AuditResult, bool) {
 		return AuditResult{}, false
 	}
 
-	out, err := exec.Command(pyBin, "-c", "import cryptography; print(cryptography.__version__)").CombinedOutput()
+	out, err := exec.Command(pyBin, "-c", "import cryptography; print(cryptography.__version__); print(cryptography.__file__)").Output()
 	if err != nil || len(out) == 0 {
 		return AuditResult{}, false
 	}
-	ver := strings.TrimSpace(string(out))
+	ver, modulePath, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
+	ver, modulePath = strings.TrimSpace(ver), strings.TrimSpace(modulePath)
 
 	res := AuditResult{
 		ID:        "pkg-python-cryptography",
@@ -489,44 +429,18 @@ func auditPythonCrypto() (AuditResult, bool) {
 		Algorithm: "PyCA / OpenSSL Backend / Classical & Hybrid",
 	}
 
-	verParts := strings.Split(ver, ".")
-	isVuln := false
-	if len(verParts) >= 2 {
-		major, _ := strconv.Atoi(verParts[0])
-		minor, _ := strconv.Atoi(verParts[1])
-		if major < 42 || (major == 42 && minor == 0) {
-			isVuln = true
-		}
-	}
-
-	if isVuln {
-		res.IsVulnerable = true
-		res.RiskLevel = "high"
-		res.Status = "Vulnerable (CVE-2024-26130)"
-		res.CveID = "CVE-2024-26130"
-		res.Cvss = 7.5
-		res.CveDetails = "NULL pointer dereference in PKCS12 serialization when loading certificates."
-		res.QuantumThreat = "Shor's Factorization (RSA/ECC PyCA)"
-		res.Description = fmt.Sprintf("Python cryptography %s. NULL pointer dereference in PKCS12 serialization (CVE-2024-26130).", ver)
-		res.Recommendation = "pip install --upgrade 'cryptography>=42.0.4'"
-		res.CodeSnippet = "pip install --upgrade 'cryptography>=42.0.4'"
-		res.RemediationSteps = []string{
-			"Run: pip install --upgrade 'cryptography>=42.0.4'",
-			"Verify installed version: python3 -c 'import cryptography; print(cryptography.__version__)'",
-		}
-		res.Explainer = "Python cryptography library wraps OpenSSL; versions prior to 42.0.4 suffer from memory safety vulnerabilities in PKCS12 parsing."
-		res.ComplianceViolations = []string{"NIST SP 800-52r2"}
-	} else {
+	label := fmt.Sprintf("Python cryptography %s", ver)
+	if !applyPythonCryptoRules(&res, label, ver, distroPackageVersion(modulePath)) {
 		res.IsVulnerable = false
 		res.RiskLevel = "secure"
-		res.Status = "Current (PyCA 42+)"
+		res.Status = ternary(versionAtLeast(ver, "42.0.4"), "Current (PyCA 42+)", "Installed (no rule match)")
 		res.CveID = "None"
 		res.Cvss = 0.0
 		res.CveDetails = "No built-in known-vulnerable version rule matched. This is not a live NVD or CISA KEV lookup."
 		res.QuantumThreat = "PQC support not verified"
-		res.Description = fmt.Sprintf("Python cryptography %s. Modern cryptographic primitives with OpenSSL 3.x binding.", ver)
+		res.Description = fmt.Sprintf("%s. Cryptographic primitives with an OpenSSL binding.", label)
 		res.Recommendation = "Maintain Python cryptography package updates."
-		res.Explainer = "Up-to-date Python cryptography runtime."
+		res.Explainer = "Python cryptography runtime with no match in the built-in known-vulnerable version rules."
 		res.ComplianceViolations = []string{}
 	}
 
@@ -844,13 +758,13 @@ func parseManifestForCryptoDependencies(filePath, fileName string) []AuditResult
 						Purl:           fmt.Sprintf("pkg:npm/jsonwebtoken@%s", cleanVer),
 						Algorithm:      "RSA-2048 / HMAC-SHA256 / ECDSA (JWT)",
 						IsVulnerable:   isVuln,
-						RiskLevel:      ternary(isVuln, "critical", "secure"),
-						Status:         ternary(isVuln, "Critical CVE-2022-23529", "Patched"),
-						CveID:          ternary(isVuln, "CVE-2022-23529", "None"),
-						Cvss:           ternaryFloat(isVuln, 9.8, 0.0),
-						CveDetails:     ternary(isVuln, "Insecure key retrieval allows remote code execution when verifying untrusted tokens with malicious key objects.", "No built-in known-vulnerable version rule matched. This is not a live NVD or CISA KEV lookup."),
+						RiskLevel:      ternary(isVuln, "high", "secure"),
+						Status:         ternary(isVuln, "High CVE-2022-23540", "Patched"),
+						CveID:          ternary(isVuln, "CVE-2022-23540", "None"),
+						Cvss:           ternaryFloat(isVuln, 7.6, 0.0),
+						CveDetails:     ternary(isVuln, "jwt.verify() without an explicit algorithms list accepts the insecure default, which can allow signature validation bypass (fixed in 9.0.0).", "No built-in known-vulnerable version rule matched. This is not a live NVD or CISA KEV lookup."),
 						QuantumThreat:  "Shor's Factorization (RSA JWTs)",
-						Description:    fmt.Sprintf("npm/jsonwebtoken@%s in %s. Insecure key retrieval allows remote code execution when verifying untrusted tokens with malicious key objects.", depVer, filePath),
+						Description:    fmt.Sprintf("npm/jsonwebtoken@%s in %s. Versions before 9.0.0 can accept tokens signed with an unintended algorithm when jwt.verify() is called without an algorithms list.", depVer, filePath),
 						Recommendation: "npm install jsonwebtoken@^9.0.2",
 						CodeSnippet:    "npm install jsonwebtoken@^9.0.2",
 						RemediationSteps: []string{
@@ -861,7 +775,13 @@ func parseManifestForCryptoDependencies(filePath, fileName string) []AuditResult
 						ComplianceViolations: []string{"CNSA 2.0", "CISA KEV"},
 					})
 				} else if depName == "axios" {
-					isVuln := strings.HasPrefix(cleanVer, "0.") || (strings.HasPrefix(cleanVer, "1.") && cleanVer < "1.7.4")
+					cve, status, details := "None", "Patched", "No built-in known-vulnerable version rule matched. This is not a live NVD or CISA KEV lookup."
+					if ruleAxiosXsrf.assess(cleanVer, "") == verdictVulnerable {
+						cve, status, details = ruleAxiosXsrf.cve, "High CVE-2023-45857 (CSRF)", "The XSRF-TOKEN cookie value is sent in a header to every host requested (CVE-2023-45857)."
+					} else if ruleAxiosSsrf.assess(cleanVer, "") == verdictVulnerable {
+						cve, status, details = ruleAxiosSsrf.cve, "High CVE-2024-39338 (SSRF)", "Path-relative URLs are processed as protocol-relative URLs, allowing server-side request forgery (CVE-2024-39338)."
+					}
+					isVuln := cve != "None"
 					findings = append(findings, AuditResult{
 						ID:             fmt.Sprintf("pkg-npm-axios-%s", filepath.Base(filepath.Dir(filePath))),
 						Type:           "package",
@@ -873,12 +793,12 @@ func parseManifestForCryptoDependencies(filePath, fileName string) []AuditResult
 						Algorithm:      "HTTPS Client / TLS 1.3 Transport",
 						IsVulnerable:   isVuln,
 						RiskLevel:      ternary(isVuln, "high", "secure"),
-						Status:         ternary(isVuln, "High CVE-2023-45857 (CSRF)", "Patched"),
-						CveID:          ternary(isVuln, "CVE-2023-45857", "None"),
+						Status:         status,
+						CveID:          cve,
 						Cvss:           ternaryFloat(isVuln, 7.5, 0.0),
-						CveDetails:     ternary(isVuln, "Confidential headers forwarded during cross-domain redirects (CVE-2023-45857).", "No built-in known-vulnerable version rule matched. This is not a live NVD or CISA KEV lookup."),
+						CveDetails:     details,
 						QuantumThreat:  "TLS Session Exposure",
-						Description:    fmt.Sprintf("npm/axios@%s in %s. Confidential headers forwarded during cross-domain redirects (CVE-2023-45857).", depVer, filePath),
+						Description:    fmt.Sprintf("npm/axios@%s in %s. %s", depVer, filePath, details),
 						Recommendation: "npm install axios@^1.7.4",
 						CodeSnippet:    "npm install axios@^1.7.4",
 						RemediationSteps: []string{
@@ -946,6 +866,558 @@ func parseManifestForCryptoDependencies(filePath, fileName string) []AuditResult
 }
 
 // -----------------------------------------------------------------------------
+// Version Rules
+// -----------------------------------------------------------------------------
+
+// upstreamVersion is the upstream part of a version string: dotted numbers, then
+// either an OpenSSH portable level (9.6p1) or an OpenSSL patch letter (1.1.1w, 1.0.2zg).
+type upstreamVersion struct {
+	nums   []int
+	patch  int
+	letter string
+}
+
+var (
+	versionEpochRe    = regexp.MustCompile(`^\d+:`)
+	versionNumbersRe  = regexp.MustCompile(`^(\d+(?:\.\d+)+)(.*)$`)
+	versionPortableRe = regexp.MustCompile(`^_?p(\d+)`)
+	versionLetterRe   = regexp.MustCompile(`^([a-z]{1,2})(?:[^0-9a-z]|$)`)
+)
+
+// parseUpstreamVersion reads an upstream version, ignoring a distro epoch and revision
+// ("1:9.6p1-3ubuntu13.20" is 9.6p1). ok is false when there is no usable version.
+func parseUpstreamVersion(s string) (v upstreamVersion, ok bool) {
+	s = versionEpochRe.ReplaceAllString(strings.ToLower(strings.TrimSpace(s)), "")
+	m := versionNumbersRe.FindStringSubmatch(s)
+	if m == nil {
+		return v, false
+	}
+	for _, part := range strings.Split(m[1], ".") {
+		n, err := strconv.Atoi(part)
+		if err != nil {
+			return upstreamVersion{}, false
+		}
+		v.nums = append(v.nums, n)
+	}
+	if p := versionPortableRe.FindStringSubmatch(m[2]); p != nil {
+		v.patch, _ = strconv.Atoi(p[1])
+	} else if l := versionLetterRe.FindStringSubmatch(m[2]); l != nil {
+		v.letter = l[1]
+	}
+	return v, true
+}
+
+// compare returns -1, 0 or 1. Missing numeric components count as zero.
+func (v upstreamVersion) compare(o upstreamVersion) int {
+	for i := 0; i < len(v.nums) || i < len(o.nums); i++ {
+		a, b := 0, 0
+		if i < len(v.nums) {
+			a = v.nums[i]
+		}
+		if i < len(o.nums) {
+			b = o.nums[i]
+		}
+		if a != b {
+			return ternaryInt(a < b, -1, 1)
+		}
+	}
+	if v.patch != o.patch {
+		return ternaryInt(v.patch < o.patch, -1, 1)
+	}
+	// OpenSSL letters run a..z, then za..zz.
+	if len(v.letter) != len(o.letter) {
+		return ternaryInt(len(v.letter) < len(o.letter), -1, 1)
+	}
+	return strings.Compare(v.letter, o.letter)
+}
+
+// versionAtLeast reports whether version is known and not older than min.
+func versionAtLeast(version, min string) bool {
+	v, ok := parseUpstreamVersion(version)
+	m, _ := parseUpstreamVersion(min)
+	return ok && v.compare(m) >= 0
+}
+
+// compareDistroVersions orders two versions of the same distro package by the dpkg
+// algorithm, without the epoch. rpm releases of one lineage order the same way.
+func compareDistroVersions(a, b string) int {
+	a = versionEpochRe.ReplaceAllString(a, "")
+	b = versionEpochRe.ReplaceAllString(b, "")
+	isDigit := func(s string) bool { return s != "" && s[0] >= '0' && s[0] <= '9' }
+	order := func(s string) int {
+		switch {
+		case s == "" || isDigit(s):
+			return 0
+		case s[0] == '~':
+			return -1
+		case (s[0] >= 'a' && s[0] <= 'z') || (s[0] >= 'A' && s[0] <= 'Z'):
+			return int(s[0])
+		default:
+			return int(s[0]) + 256
+		}
+	}
+	number := func(s string) (digits, rest string) {
+		i := 0
+		for isDigit(s[i:]) {
+			i++
+		}
+		return strings.TrimLeft(s[:i], "0"), s[i:]
+	}
+	for a != "" || b != "" {
+		for (a != "" && !isDigit(a)) || (b != "" && !isDigit(b)) {
+			if x, y := order(a), order(b); x != y {
+				return ternaryInt(x < y, -1, 1)
+			}
+			// Equal order means the same non-digit character on both sides.
+			a, b = a[1:], b[1:]
+		}
+		var x, y string
+		x, a = number(a)
+		y, b = number(b)
+		if len(x) != len(y) {
+			return ternaryInt(len(x) < len(y), -1, 1)
+		}
+		if x != y {
+			return strings.Compare(x, y)
+		}
+	}
+	return 0
+}
+
+// versionRange is the half-open upstream range [introduced, fixed).
+type versionRange struct{ introduced, fixed string }
+
+// distroFix records the package revision in which one distro release backported a fix.
+type distroFix struct {
+	release *regexp.Regexp // package versions (without epoch) belonging to that release
+	fixed   string
+	// otherStreams marks releases whose older minor streams get the fix under lower
+	// revisions (RHEL EUS), so an older revision is unknown rather than vulnerable.
+	otherStreams bool
+}
+
+type versionRule struct {
+	cve         string
+	affected    []versionRange
+	distroFixes []distroFix
+}
+
+type ruleVerdict int
+
+const (
+	verdictNoMatch ruleVerdict = iota
+	verdictNeedsReview
+	verdictVulnerable
+)
+
+// assess checks a version against the rule. distroVersion is the full distro package
+// version, or empty for an upstream build. A distro build in the upstream range is only
+// called vulnerable when its release is known to have been fixed in a later revision.
+func (r versionRule) assess(version, distroVersion string) ruleVerdict {
+	v, ok := parseUpstreamVersion(version)
+	if !ok {
+		return verdictNoMatch
+	}
+	affected := false
+	for _, rng := range r.affected {
+		lo, _ := parseUpstreamVersion(rng.introduced)
+		hi, _ := parseUpstreamVersion(rng.fixed)
+		if v.compare(lo) >= 0 && v.compare(hi) < 0 {
+			affected = true
+			break
+		}
+	}
+	if !affected {
+		return verdictNoMatch
+	}
+	if distroVersion == "" {
+		return verdictVulnerable
+	}
+	distroVersion = versionEpochRe.ReplaceAllString(distroVersion, "")
+	for _, f := range r.distroFixes {
+		if !f.release.MatchString(distroVersion) {
+			continue
+		}
+		if compareDistroVersions(distroVersion, f.fixed) >= 0 {
+			return verdictNoMatch
+		}
+		if f.otherStreams {
+			return verdictNeedsReview
+		}
+		return verdictVulnerable
+	}
+	return verdictNeedsReview
+}
+
+// Upstream ranges come from the upstream advisories; distro revisions from the Ubuntu,
+// Debian and Red Hat security trackers.
+var (
+	ruleOpenSslX400 = versionRule{
+		cve:      "CVE-2023-0286",
+		affected: []versionRange{{"1.0.0", "1.0.2zg"}, {"1.1.0", "1.1.1t"}},
+		distroFixes: []distroFix{
+			{release: regexp.MustCompile(`^1\.1\.1f-1ubuntu2([.+].*)?$`), fixed: "1.1.1f-1ubuntu2.17"},
+		},
+	}
+	ruleOpenSslPkcs12 = versionRule{
+		cve:      "CVE-2024-0727",
+		affected: []versionRange{{"1.0.2", "1.0.2zj"}, {"1.1.1", "1.1.1x"}, {"3.0.0", "3.0.13"}, {"3.1.0", "3.1.5"}, {"3.2.0", "3.2.1"}},
+		distroFixes: []distroFix{
+			{release: regexp.MustCompile(`^3\.0\.2-0ubuntu1([.+].*)?$`), fixed: "3.0.2-0ubuntu1.14"},
+			{release: regexp.MustCompile(`^3\.0\.\d+-1~deb12u\d+$`), fixed: "3.0.13-1~deb12u1"},
+			{release: regexp.MustCompile(`^3\.0\.7-\d+\.el9`), fixed: "3.0.7-27.el9", otherStreams: true},
+		},
+	}
+	ruleRegreSshion = versionRule{
+		cve: "CVE-2024-6387",
+		// Reintroduced in 8.5p1; releases between 4.4p1 and 8.5p1 are not affected.
+		affected: []versionRange{{"0.0", "4.4"}, {"8.5", "9.8"}},
+		distroFixes: []distroFix{
+			{release: regexp.MustCompile(`^8\.9p1-3(ubuntu0([.+].*)?)?$`), fixed: "8.9p1-3ubuntu0.10"},
+			{release: regexp.MustCompile(`^9\.3p1-1ubuntu3([.+].*)?$`), fixed: "9.3p1-1ubuntu3.6"},
+			{release: regexp.MustCompile(`^9\.6p1-3ubuntu13([.+].*)?$`), fixed: "9.6p1-3ubuntu13.3"},
+			{release: regexp.MustCompile(`^9\.2p1-2(\+deb12u\d+)?$`), fixed: "9.2p1-2+deb12u3"},
+			{release: regexp.MustCompile(`^8\.7p1-30\.el9_2(\.\d+)?$`), fixed: "8.7p1-30.el9_2.4", otherStreams: true},
+			{release: regexp.MustCompile(`^8\.7p1-\d+\.el9(_\d+(\.\d+)?)?$`), fixed: "8.7p1-38.el9_4.1", otherStreams: true},
+		},
+	}
+	ruleSshAgentPkcs11 = versionRule{
+		cve:      "CVE-2023-38408",
+		affected: []versionRange{{"0.0", "9.3p2"}},
+		distroFixes: []distroFix{
+			{release: regexp.MustCompile(`^8\.2p1-4(ubuntu0([.+].*)?)?$`), fixed: "8.2p1-4ubuntu0.8"},
+			{release: regexp.MustCompile(`^8\.9p1-3(ubuntu0([.+].*)?)?$`), fixed: "8.9p1-3ubuntu0.3"},
+			{release: regexp.MustCompile(`^9\.3p1-1ubuntu\d+([.+].*)?$`), fixed: "9.3p1-1ubuntu2"},
+			{release: regexp.MustCompile(`^9\.2p1-2(\+deb12u\d+)?$`), fixed: "9.2p1-2+deb12u1"},
+			{release: regexp.MustCompile(`^8\.0p1-\d+\.el8(_\d+(\.\d+)?)?$`), fixed: "8.0p1-19.el8_8", otherStreams: true},
+			{release: regexp.MustCompile(`^8\.7p1-\d+\.el9(_\d+(\.\d+)?)?$`), fixed: "8.7p1-30.el9_2", otherStreams: true},
+		},
+	}
+	ruleCurlSocks5 = versionRule{
+		cve:      "CVE-2023-38545",
+		affected: []versionRange{{"7.69.0", "8.4.0"}},
+		distroFixes: []distroFix{
+			{release: regexp.MustCompile(`^7\.81\.0-1ubuntu1([.+].*)?$`), fixed: "7.81.0-1ubuntu1.14"},
+			{release: regexp.MustCompile(`^8\.2\.1-1ubuntu3([.+].*)?$`), fixed: "8.2.1-1ubuntu3.1"},
+			{release: regexp.MustCompile(`^7\.88\.1-10(\+deb12u\d+)?$`), fixed: "7.88.1-10+deb12u4"},
+			{release: regexp.MustCompile(`^7\.76\.1-23\.el9_2(\.\d+)?$`), fixed: "7.76.1-23.el9_2.4", otherStreams: true},
+			{release: regexp.MustCompile(`^7\.76\.1-\d+\.el9(_\d+(\.\d+)?)?$`), fixed: "7.76.1-26.el9_3.2", otherStreams: true},
+		},
+	}
+	rulePyPkcs12 = versionRule{
+		cve:      "CVE-2024-26130",
+		affected: []versionRange{{"38.0.0", "42.0.4"}},
+		distroFixes: []distroFix{
+			{release: regexp.MustCompile(`^41\.0\.7-4(build\d+|ubuntu0([.+].*)?)?$`), fixed: "41.0.7-4ubuntu0.1"},
+			{release: regexp.MustCompile(`^38\.0\.4-3(\+deb12u\d+)?$`), fixed: "38.0.4-3+deb12u1"},
+		},
+	}
+	// The advisory covers everything before 42.0.0. The rule stops at 38.0.0, where
+	// CVE-2024-26130 takes over, because only one CVE is reported per package.
+	rulePyRsaTiming = versionRule{
+		cve:      "CVE-2023-50782",
+		affected: []versionRange{{"0.0", "38.0.0"}},
+		distroFixes: []distroFix{
+			{release: regexp.MustCompile(`^2\.8-3(ubuntu0([.+].*)?)?$`), fixed: "2.8-3ubuntu0.3"},
+			{release: regexp.MustCompile(`^3\.4\.8-1ubuntu2([.+].*)?$`), fixed: "3.4.8-1ubuntu2.2"},
+		},
+	}
+	ruleLibsshProxy = versionRule{
+		cve:      "CVE-2023-6004",
+		affected: []versionRange{{"0.8.0", "0.9.8"}, {"0.10.0", "0.10.6"}},
+		distroFixes: []distroFix{
+			{release: regexp.MustCompile(`^0\.9\.3-2ubuntu2([.+].*)?$`), fixed: "0.9.3-2ubuntu2.5"},
+			{release: regexp.MustCompile(`^0\.9\.6-2ubuntu0\.22\.04\.\d+$`), fixed: "0.9.6-2ubuntu0.22.04.3"},
+			{release: regexp.MustCompile(`^0\.10\.5-3ubuntu1([.+].*)?$`), fixed: "0.10.5-3ubuntu1.2"},
+			{release: regexp.MustCompile(`^0\.9\.6-\d+\.el8`), fixed: "0.9.6-14.el8", otherStreams: true},
+			{release: regexp.MustCompile(`^0\.10\.4-\d+\.el9`), fixed: "0.10.4-13.el9", otherStreams: true},
+		},
+	}
+	ruleAxiosXsrf = versionRule{
+		cve:      "CVE-2023-45857",
+		affected: []versionRange{{"0.8.1", "0.28.0"}, {"1.0.0", "1.6.0"}},
+	}
+	ruleAxiosSsrf = versionRule{
+		cve:      "CVE-2024-39338",
+		affected: []versionRange{{"1.3.2", "1.7.4"}},
+	}
+)
+
+// The same source package ships under several names; unrelated packages that merely
+// contain "openssl" or "libssh" (python3-openssl, libssh2) must not match.
+var (
+	opensslPkgRe = regexp.MustCompile(`(?i)^(openssl([@ ]\d.*)?|openssl-libs|libssl\d[\d.]*(t64)?)$`)
+	opensshPkgRe = regexp.MustCompile(`(?i)^openssh(-clients?|-server)?(-default|-common)?$`)
+	curlPkgRe    = regexp.MustCompile(`(?i)^(curl|libcurl\d*(t64)?)(-minimal|-gnutls|-nss)?$`)
+	libsshPkgRe  = regexp.MustCompile(`(?i)^libssh(-gcrypt)?(-?4)?$`)
+)
+
+// distroPackageVersion returns the version of the dpkg, rpm or apk package that owns
+// path, or "" when no distro package does (an upstream, Homebrew or pip install).
+func distroPackageVersion(path string) string {
+	if runtime.GOOS != "linux" {
+		return ""
+	}
+	if bin := findExecutable("dpkg-query", []string{"/usr/bin/dpkg-query", "/bin/dpkg-query"}); bin != "" {
+		if out, err := exec.Command(bin, "-S", path).Output(); err == nil {
+			if pkg := dpkgOwner(string(out), path); pkg != "" {
+				if ver, err := exec.Command(bin, "-W", "-f=${Version}", pkg).Output(); err == nil {
+					return strings.TrimSpace(string(ver))
+				}
+			}
+		}
+	}
+	if bin := findExecutable("rpm", []string{"/usr/bin/rpm", "/bin/rpm"}); bin != "" {
+		if out, err := exec.Command(bin, "-qf", "--qf", "%{VERSION}-%{RELEASE}\n", path).Output(); err == nil {
+			return strings.TrimSpace(strings.SplitN(string(out), "\n", 2)[0])
+		}
+	}
+	if bin := findExecutable("apk", []string{"/sbin/apk", "/usr/bin/apk"}); bin != "" {
+		if out, err := exec.Command(bin, "info", "--who-owns", path).Output(); err == nil {
+			return apkOwnerVersion(string(out))
+		}
+	}
+	return ""
+}
+
+// dpkgOwner picks the package from `dpkg-query -S path` output ("pkg[:arch]: path"),
+// skipping "diversion by ..." lines.
+func dpkgOwner(out, path string) string {
+	for _, line := range strings.Split(out, "\n") {
+		owners, ok := strings.CutSuffix(strings.TrimSpace(line), ": "+path)
+		if ok && !strings.HasPrefix(owners, "diversion ") {
+			return strings.TrimSpace(strings.Split(owners, ",")[0])
+		}
+	}
+	return ""
+}
+
+// apkOwnerVersion reads "path is owned by name-1.2.3-r4".
+func apkOwnerVersion(out string) string {
+	m := regexp.MustCompile(`is owned by \S+-([^-\s]+-r\d+)\s*$`).FindStringSubmatch(out)
+	if m == nil {
+		return ""
+	}
+	return m[1]
+}
+
+// markNeedsReview reports a distro build whose upstream version is in a CVE's range but
+// whose revision may carry the fix. CveID stays "None" because the CVE is not confirmed.
+func markNeedsReview(res *AuditResult, pkg, cve, label string) {
+	res.IsVulnerable = false
+	res.RiskLevel = "medium"
+	res.Status = "Needs Review — distro package may carry a backported fix"
+	res.CveID = "None"
+	res.Cvss = 0.0
+	res.CveDetails = fmt.Sprintf("The upstream version is in the affected range of %s, but distributions fix packages without changing the upstream version. Not confirmed as vulnerable.", cve)
+	res.QuantumThreat = "PQC support not verified"
+	res.Description = fmt.Sprintf("%s. This distro build matches the upstream affected range of %s; its revision is not one this scan knows to be fixed.", label, cve)
+	res.Recommendation = fmt.Sprintf("Check the package changelog for %s: `apt changelog %s` (Debian/Ubuntu) or `rpm -q --changelog %s` (RHEL/Fedora/SUSE), or look it up in your distribution's security tracker.", cve, pkg, pkg)
+	res.RemediationSteps = []string{
+		fmt.Sprintf("Search the package changelog for %s.", cve),
+		"If it is not listed, install the distribution's pending security updates and check again.",
+	}
+	res.Explainer = "Distributions backport security fixes into older upstream versions, so the upstream version number alone does not show whether a package is vulnerable."
+	res.ComplianceViolations = []string{}
+}
+
+// applyOpenSslRules fills res when a rule matches and reports whether one did. label
+// describes the install in the finding text; distroVersion is empty for upstream builds.
+func applyOpenSslRules(res *AuditResult, label, version, distroVersion string) bool {
+	if _, ok := parseUpstreamVersion(version); !ok {
+		return false
+	}
+	x400 := ruleOpenSslX400.assess(version, distroVersion)
+	pkcs12 := ruleOpenSslPkcs12.assess(version, distroVersion)
+
+	if !versionAtLeast(version, "3.0.0") {
+		if distroVersion != "" && x400 != verdictVulnerable {
+			// Enterprise and LTS distros maintain 1.x beyond the upstream end of life.
+			markNeedsReview(res, "openssl", ruleOpenSslPkcs12.cve, label)
+			res.Status = "Needs Review — OpenSSL 1.x is EOL upstream; the distro may still maintain it"
+			res.CveDetails = "OpenSSL 1.x is End-of-Life upstream, but some distributions keep patching it. Not confirmed as vulnerable."
+			res.Description = fmt.Sprintf("%s. OpenSSL 1.x is End-of-Life upstream. Confirm that your distribution release is still supported and that this package has its latest security update.", label)
+			return true
+		}
+		res.IsVulnerable = true
+		res.RiskLevel = "critical"
+		res.Status = "Critical Vulnerability (OpenSSL 1.x EOL)"
+		if x400 == verdictVulnerable {
+			res.CveID = ruleOpenSslX400.cve
+			res.Cvss = 7.5
+			res.CveDetails = "X.400 address type confusion vulnerability leading to certificate spoofing in TLS handshakes (OpenSSL 1.x EOL)."
+		} else if pkcs12 == verdictVulnerable {
+			res.CveID = ruleOpenSslPkcs12.cve
+			res.Cvss = 7.5
+			res.CveDetails = "PKCS12 NULL pointer dereference parsing maliciously crafted certificates (OpenSSL 1.x EOL)."
+		} else {
+			res.CveID = "None"
+			res.Cvss = 0.0
+			res.CveDetails = "No built-in CVE rule matched, but this release series no longer receives public security fixes."
+		}
+		res.QuantumThreat = "Shor's Factorization (RSA/ECC Only)"
+		res.Description = fmt.Sprintf("%s. OpenSSL releases before 3.0 are End-of-Life (1.1.1 since Sept 2023), receive no public security fixes, and lack lattice PQC agility.", label)
+		res.Recommendation = getUpgradeCommand("openssl", "brew install openssl@3", "sudo apt-get --only-upgrade install openssl libssl-dev", "winget upgrade ShiningLight.OpenSSL")
+		res.CodeSnippet = res.Recommendation
+		res.RemediationSteps = []string{
+			"Upgrade OpenSSL to supported 3.x release series.",
+			"Install the OpenSSL OQS Provider (liboqs / oqsprovider) for native ML-KEM and ML-DSA support.",
+			"Deprecate legacy RSA/ECDSA key pairs and re-issue credentials using hybrid PQC.",
+		}
+		res.Explainer = "OpenSSL 1.x lacks cryptographic agility and modular provider architecture. Classical RSA and ECC public keys are crackable by Shor's algorithm."
+		res.ComplianceViolations = []string{"NIST SP 800-131A", "CNSA 2.0", "CISA KEV"}
+		return true
+	}
+
+	switch pkcs12 {
+	case verdictNeedsReview:
+		markNeedsReview(res, "openssl", ruleOpenSslPkcs12.cve, label)
+		return true
+	case verdictVulnerable:
+		res.IsVulnerable = true
+		res.RiskLevel = "high"
+		res.Status = "Vulnerable (CVE-2024-0727)"
+		res.CveID = ruleOpenSslPkcs12.cve
+		res.Cvss = 7.5
+		res.CveDetails = "PKCS12 NULL pointer dereference parsing maliciously crafted certificates."
+		res.QuantumThreat = "Classical Provider Architecture"
+		res.Description = fmt.Sprintf("%s. Vulnerable to CVE-2024-0727 (PKCS12 NULL pointer dereference). Fixed upstream in 3.0.13, 3.1.5 and 3.2.1.", label)
+		res.Recommendation = getUpgradeCommand("openssl", "brew upgrade openssl@3", "sudo apt-get --only-upgrade install openssl libssl-dev", "winget upgrade ShiningLight.OpenSSL")
+		res.CodeSnippet = res.Recommendation
+		res.RemediationSteps = []string{
+			"Update OpenSSL to a supported release that includes the fix (3.0.13, 3.1.5, 3.2.1 or newer).",
+			"Enable oqsprovider for hybrid post-quantum key exchange.",
+		}
+		res.Explainer = "OpenSSL 3.x provider architecture enables post-quantum hybrid algorithms, but installed version contains unpatched vulnerabilities."
+		res.ComplianceViolations = []string{"NIST SP 800-52r2"}
+		return true
+	}
+	return false
+}
+
+// applyOpenSshRules is the OpenSSH counterpart of applyOpenSslRules.
+func applyOpenSshRules(res *AuditResult, label, version, distroVersion string) bool {
+	regresshion := ruleRegreSshion.assess(version, distroVersion)
+	if strings.Contains(label, "OpenSSH_for_Windows") {
+		regresshion = verdictNoMatch // the race is in glibc's syslog()
+	}
+	agent := ruleSshAgentPkcs11.assess(version, distroVersion)
+
+	switch {
+	case regresshion == verdictVulnerable:
+		res.IsVulnerable = true
+		res.RiskLevel = "critical"
+		res.Status = "Critical Vulnerability (CVE-2024-6387 regreSSHion)"
+		res.CveID = ruleRegreSshion.cve
+		res.Cvss = 9.8
+		res.CveDetails = "regreSSHion: unauthenticated remote code execution as root via signal handler race condition in sshd."
+		res.QuantumThreat = "Shor's Factorization & Harvest-Now-Decrypt-Later"
+		res.Description = fmt.Sprintf("%s. Signal handler race condition allows unauthenticated remote code execution as root on glibc systems (CVE-2024-6387). Lacks default ML-KEM-768 post-quantum key exchange.", label)
+		res.Recommendation = getUpgradeCommand("openssh", "brew install openssh && brew link openssh", "sudo apt-get --only-upgrade install openssh-client openssh-server", "winget upgrade Microsoft.OpenSSH.Beta")
+		res.CodeSnippet = res.Recommendation
+		res.RemediationSteps = []string{
+			"Upgrade OpenSSH to version 9.8p1 or newer, or to your distribution's patched package.",
+			"Current OpenSSH offers hybrid post-quantum key exchange by default; remove any older KexAlgorithms line that overrides it.",
+			"Deprecate RSA and DSA host keys in /etc/ssh/sshd_config.",
+		}
+		res.Explainer = "Upstream OpenSSH 8.5p1 through 9.7p1 suffers from regreSSHion (CVE-2024-6387) and does not enable post-quantum ML-KEM key exchange by default."
+		res.ComplianceViolations = []string{"CNSA 2.0", "NIST FIPS 203 (ML-KEM)", "CISA KEV"}
+	case agent == verdictVulnerable:
+		res.IsVulnerable = true
+		res.RiskLevel = "high"
+		res.Status = "Vulnerable (CVE-2023-38408)"
+		res.CveID = ruleSshAgentPkcs11.cve
+		res.Cvss = 9.8
+		res.CveDetails = "Remote code execution in OpenSSH pkcs11 provider via forwarded agent socket."
+		res.QuantumThreat = "Harvest Now Decrypt Later (HNDL)"
+		res.Description = fmt.Sprintf("%s. ssh-agent before 9.3p2 can be made to load attacker-chosen libraries when the agent is forwarded to a hostile host (CVE-2023-38408).", label)
+		res.Recommendation = getUpgradeCommand("openssh", "brew install openssh && brew link openssh", "sudo apt-get --only-upgrade install openssh-client openssh-server", "winget upgrade Microsoft.OpenSSH.Beta")
+		res.CodeSnippet = res.Recommendation
+		res.RemediationSteps = []string{
+			"Upgrade OpenSSH to a current release, or to your distribution's patched package.",
+			"Until then, do not forward ssh-agent to hosts you do not trust.",
+		}
+		res.Explainer = "OpenSSH before 9.3p2 is exposed to CVE-2023-38408 when agent forwarding is used."
+		res.ComplianceViolations = []string{"CNSA 2.0"}
+	case regresshion == verdictNeedsReview:
+		markNeedsReview(res, "openssh-server", ruleRegreSshion.cve, label)
+	case agent == verdictNeedsReview:
+		markNeedsReview(res, "openssh-client", ruleSshAgentPkcs11.cve, label)
+	default:
+		return false
+	}
+	return true
+}
+
+// applyCurlRules is the curl counterpart of applyOpenSslRules.
+func applyCurlRules(res *AuditResult, label, version, distroVersion string) bool {
+	switch ruleCurlSocks5.assess(version, distroVersion) {
+	case verdictNeedsReview:
+		markNeedsReview(res, "curl", ruleCurlSocks5.cve, label)
+		return true
+	case verdictVulnerable:
+		res.IsVulnerable = true
+		res.RiskLevel = "critical"
+		res.Status = "Critical Vulnerability (CVE-2023-38545)"
+		res.CveID = ruleCurlSocks5.cve
+		res.Cvss = 9.8
+		res.CveDetails = "SOCKS5 heap buffer overflow in libcurl TLS socket handshake during hostname resolution."
+		res.QuantumThreat = "Classical Transport Stack"
+		res.Description = fmt.Sprintf("%s. SOCKS5 heap buffer overflow vulnerability (CVE-2023-38545) allows remote code execution during hostname resolution.", label)
+		res.Recommendation = getUpgradeCommand("curl", "brew upgrade curl", "sudo apt-get --only-upgrade install curl libcurl4", "winget upgrade cURL.cURL")
+		res.CodeSnippet = res.Recommendation
+		res.RemediationSteps = []string{
+			"Upgrade curl to version 8.4.0 or newer, or to your distribution's patched package.",
+			"Verify that TLS 1.3 is enabled in client requests.",
+		}
+		res.Explainer = "curl 7.69.0 through 8.3.0 contains a CVSS 9.8 remote buffer overflow flaw when resolving hostnames over SOCKS5 proxies."
+		res.ComplianceViolations = []string{"CISA KEV"}
+		return true
+	}
+	return false
+}
+
+// applyPythonCryptoRules is the PyCA cryptography counterpart of applyOpenSslRules.
+func applyPythonCryptoRules(res *AuditResult, label, version, distroVersion string) bool {
+	for _, rule := range []versionRule{rulePyPkcs12, rulePyRsaTiming} {
+		verdict := rule.assess(version, distroVersion)
+		if verdict == verdictNoMatch {
+			continue
+		}
+		if verdict == verdictNeedsReview {
+			markNeedsReview(res, "python3-cryptography", rule.cve, label)
+			return true
+		}
+		res.IsVulnerable = true
+		res.RiskLevel = "high"
+		res.Status = fmt.Sprintf("Vulnerable (%s)", rule.cve)
+		res.CveID = rule.cve
+		res.Cvss = 7.5
+		res.CveDetails = "NULL pointer dereference in PKCS12 serialization when loading certificates."
+		if rule.cve == rulePyRsaTiming.cve {
+			res.CveDetails = "Bleichenbacher timing oracle in RSA PKCS#1 v1.5 decryption can expose TLS traffic that uses RSA key exchange."
+		}
+		res.QuantumThreat = "Shor's Factorization (RSA/ECC PyCA)"
+		res.Description = fmt.Sprintf("%s. %s (%s)", label, res.CveDetails, rule.cve)
+		res.Recommendation = "pip install --upgrade 'cryptography>=42.0.4'"
+		res.CodeSnippet = res.Recommendation
+		res.RemediationSteps = []string{
+			"Run: pip install --upgrade 'cryptography>=42.0.4'",
+			"Verify installed version: python3 -c 'import cryptography; print(cryptography.__version__)'",
+		}
+		if distroVersion != "" {
+			res.Recommendation = "Install your distribution's security update for python3-cryptography."
+			res.CodeSnippet = "sudo apt-get --only-upgrade install python3-cryptography"
+			res.RemediationSteps = []string{"Run: " + res.CodeSnippet}
+		}
+		res.Explainer = "Python cryptography library wraps OpenSSL; versions prior to 42.0.4 contain known flaws in PKCS12 and RSA handling."
+		res.ComplianceViolations = []string{"NIST SP 800-52r2"}
+		return true
+	}
+	return false
+}
+
+// -----------------------------------------------------------------------------
 // Helper Functions
 // -----------------------------------------------------------------------------
 
@@ -1005,20 +1477,25 @@ func createPkgAuditResult(name, version, ecosystem, path string) AuditResult {
 		Algorithm: "OS Package / Security Runtime",
 	}
 
-	lower := strings.ToLower(name)
-	if strings.Contains(lower, "openssl") && strings.Contains(version, "1.1.1") {
-		res.IsVulnerable = true
-		res.RiskLevel = "critical"
-		res.Status = "Critical Vulnerability (OpenSSL 1.x EOL)"
-		res.CveID = "CVE-2023-0286"
-		res.Cvss = 7.5
-		res.CveDetails = "X.400 address type confusion vulnerability leading to arbitrary memory read and certificate spoofing in TLS handshakes."
-		res.QuantumThreat = "Shor's Factorization (RSA/ECC Only)"
-		res.Description = fmt.Sprintf("%s (%s) version %s is End-of-Life. Vulnerable to CVE-2023-0286.", name, ecosystem, version)
-		res.Recommendation = "Upgrade to OpenSSL 3.x series."
-		res.CodeSnippet = getUpgradeCommand(name, "brew install openssl@3", "sudo apt-get --only-upgrade install openssl", "winget upgrade ShiningLight.OpenSSL")
-		res.ComplianceViolations = []string{"NIST SP 800-131A", "CNSA 2.0"}
-	} else if strings.Contains(lower, "libssh") && (strings.HasPrefix(version, "0.9.") || strings.HasPrefix(version, "0.8.")) {
+	// dpkg, rpm and apk packages may carry backported fixes; the others ship upstream.
+	distroVer := ""
+	if ecosystem == "deb" || ecosystem == "rpm" || ecosystem == "apk" {
+		distroVer = version
+	}
+	label := fmt.Sprintf("%s (%s) version %s", name, ecosystem, version)
+	libsshVerdict := verdictNoMatch
+	if libsshPkgRe.MatchString(name) {
+		libsshVerdict = ruleLibsshProxy.assess(version, distroVer)
+	}
+
+	if (opensslPkgRe.MatchString(name) && applyOpenSslRules(&res, label, version, distroVer)) ||
+		(opensshPkgRe.MatchString(name) && applyOpenSshRules(&res, label, version, distroVer)) ||
+		(curlPkgRe.MatchString(name) && applyCurlRules(&res, label, version, distroVer)) {
+		return res
+	}
+	if libsshVerdict == verdictNeedsReview {
+		markNeedsReview(&res, name, ruleLibsshProxy.cve, label)
+	} else if libsshVerdict == verdictVulnerable {
 		res.IsVulnerable = true
 		res.RiskLevel = "high"
 		res.Status = "Vulnerable (CVE-2023-6004)"
@@ -1027,7 +1504,7 @@ func createPkgAuditResult(name, version, ecosystem, path string) AuditResult {
 		res.CveDetails = "ProxyCommand arbitrary command injection vulnerability in libssh client."
 		res.QuantumThreat = "Transport Vulnerability"
 		res.Description = fmt.Sprintf("%s (%s) version %s contains proxy command injection vulnerability (CVE-2023-6004).", name, ecosystem, version)
-		res.Recommendation = "Upgrade to libssh 0.10.6 or newer."
+		res.Recommendation = "Upgrade to libssh 0.9.8, 0.10.6 or newer, or to your distribution's patched package."
 		res.CodeSnippet = getUpgradeCommand(name, "brew upgrade libssh", "sudo apt-get --only-upgrade install libssh-4", "winget upgrade libssh")
 		res.ComplianceViolations = []string{"CISA KEV"}
 	} else {
@@ -1061,6 +1538,13 @@ func getUpgradeCommand(pkg, brewCmd, aptCmd, wingetCmd string) string {
 }
 
 func ternary(cond bool, a, b string) string {
+	if cond {
+		return a
+	}
+	return b
+}
+
+func ternaryInt(cond bool, a, b int) int {
 	if cond {
 		return a
 	}

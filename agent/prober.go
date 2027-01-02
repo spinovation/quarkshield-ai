@@ -1,10 +1,9 @@
 package main
 
 import (
-	"crypto/ecdsa"
-	"crypto/rsa"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"net"
 	"strings"
@@ -40,6 +39,53 @@ func describeGroup(id tls.CurveID) (name string, quantumSafe bool, size int) {
 		return "secp521r1 / P-521 (Classical ECDH)", false, 521
 	}
 	return fmt.Sprintf("Curve 0x%04x", uint16(id)), false, 256
+}
+
+// probeChainNote says why the served chain did not verify. It does not change the
+// quantum risk level. Returns "" when there is nothing to report.
+func probeChainNote(leaf *x509.Certificate, verifyErr error, host string) string {
+	if verifyErr == nil {
+		return ""
+	}
+
+	// Verification stops at the first failure, so check self-signature and
+	// hostname separately rather than letting one hide the others.
+	var reasons []string
+	var invalid x509.CertificateInvalidError
+	var hostname x509.HostnameError
+	var unknown x509.UnknownAuthorityError
+	selfSigned := string(leaf.RawSubject) == string(leaf.RawIssuer) &&
+		leaf.CheckSignature(leaf.SignatureAlgorithm, leaf.RawTBSCertificate, leaf.Signature) == nil
+	if errors.As(verifyErr, &invalid) && invalid.Reason == x509.Expired {
+		reasons = append(reasons, "expired or not yet valid")
+	}
+	if selfSigned {
+		reasons = append(reasons, "self-signed")
+	} else if errors.As(verifyErr, &unknown) {
+		reasons = append(reasons, "unknown authority")
+	}
+	if errors.As(verifyErr, &hostname) || leaf.VerifyHostname(host) != nil {
+		reasons = append(reasons, "hostname mismatch")
+	}
+	if len(reasons) == 0 {
+		reasons = append(reasons, verifyErr.Error())
+	}
+	return fmt.Sprintf(" NOTE: certificate chain did not verify (%s).", strings.Join(reasons, ", "))
+}
+
+// probeCertLabel names a served certificate by its place in the chain. Matching subject
+// and issuer names are not enough for a root: the certificate must have signed itself
+// and be allowed to act as a CA.
+func probeCertLabel(d *CertDetail, position int) string {
+	switch {
+	case d.SelfSigned && d.IsCA:
+		return fmt.Sprintf("%s (Root Trust Anchor)", d.SubjectCN)
+	case d.SelfSigned:
+		return fmt.Sprintf("%s (Self-signed Leaf)", d.SubjectCN)
+	case position > 0:
+		return fmt.Sprintf("%s (Intermediate CA %d)", d.SubjectCN, position)
+	}
+	return fmt.Sprintf("%s (Leaf Cert)", d.SubjectCN)
 }
 
 // probeEndpointInProcess performs an active outbound TCP/TLS socket handshake against a target host:port
@@ -80,8 +126,13 @@ func probeEndpointInProcess(rawTarget string) ([]AuditResult, error) {
 		InsecureSkipVerify: false,
 	}
 
+	var verifyErr error // why the chain did not verify, reported on the leaf certificate
 	conn, err := tls.DialWithDialer(dialer, "tcp", target, tlsConfig)
 	if err != nil {
+		var certErr *tls.CertificateVerificationError
+		if errors.As(err, &certErr) {
+			verifyErr = certErr.Err
+		}
 		// If verification failed due to internal CA or self-signed cert, retry with InsecureSkipVerify
 		// to still inspect the cryptographic parameters and certificate chain
 		tlsConfig.InsecureSkipVerify = true
@@ -149,45 +200,26 @@ byte[] sharedSecret = session.getDerivedKey(); // HKDF(ECDHE-P384 || Kyber-768)`
 
 	// 2. Peer Certificates (Leaf, Intermediates, Root - Shor's Algorithm Assessment)
 	for i, cert := range cs.PeerCertificates {
-		certAlgo := "RSA"
-		keySize := 2048
-		switch cert.PublicKeyAlgorithm {
-		case x509.RSA:
-			certAlgo = "RSA"
-			if rsaKey, ok := cert.PublicKey.(*rsa.PublicKey); ok && rsaKey != nil && rsaKey.N != nil {
-				keySize = rsaKey.N.BitLen()
-			}
-		case x509.ECDSA:
-			certAlgo = "ECDSA"
-			keySize = 256
-			if ecdsaKey, ok := cert.PublicKey.(*ecdsa.PublicKey); ok && ecdsaKey != nil && ecdsaKey.Params() != nil {
-				keySize = ecdsaKey.Params().BitSize
-			}
-		default:
-			certAlgo = cert.PublicKeyAlgorithm.String()
-		}
-
-		label := fmt.Sprintf("%s (Leaf Cert)", cert.Subject.CommonName)
-		if i > 0 {
-			label = fmt.Sprintf("%s (Intermediate CA %d)", cert.Subject.CommonName, i)
-		}
-		if cert.Subject.CommonName == cert.Issuer.CommonName {
-			label = fmt.Sprintf("%s (Root Trust Anchor)", cert.Subject.CommonName)
-		}
+		certAlgo, keySize := publicKeyFacts(cert)
+		detail := newCertDetail(cert, "")
 
 		desc := fmt.Sprintf("X.509 Certificate in peer chain. Subject: %s. Signature: %s. Expiry: %s.",
 			cert.Subject.CommonName, cert.SignatureAlgorithm.String(), cert.NotAfter.Format("2006-01-02"))
+		desc += validityNote(cert, time.Now())
+		if i == 0 {
+			desc += probeChainNote(cert, verifyErr, host)
+		}
 
-		findings = append(findings, AuditResult{
+		finding := AuditResult{
 			ID:             generateID(),
 			Type:           "network_probe",
-			Name:           label,
+			Name:           probeCertLabel(detail, i),
 			Path:           target,
-			Algorithm:      fmt.Sprintf("%s-%d", certAlgo, keySize),
+			Algorithm:      keyLabel(certAlgo, keySize),
 			KeySize:        keySize,
 			QuantumThreat:  "Shor's Algorithm (Asymmetric Factorization/DLP)",
 			IsVulnerable:   algoIsQuantumVulnerable(certAlgo),
-			RiskLevel:      "high",
+			RiskLevel:      classicalRisk(certAlgo, keySize),
 			Status:         certStatus(algoIsQuantumVulnerable(certAlgo)),
 			Description:    desc,
 			Recommendation: fmt.Sprintf("⚠️ SHOR'S FORGERY RISK: Upgrade certificate chain to support NIST FIPS 204 (ML-DSA) composite signatures prior to CRQC realization."),
@@ -200,8 +232,15 @@ byte[] sharedSecret = session.getDerivedKey(); // HKDF(ECDHE-P384 || Kyber-768)`
 openssl s_client -connect ` + target + ` -servername ` + host + ` -showcerts`,
 			Explainer:            "RSA and ECDSA signatures can be forged by Shor's algorithm, allowing adversaries to impersonate servers.",
 			ComplianceViolations: []string{"NIST FIPS 204", "CNSA 2.0"},
-			Certificate:          newCertDetail(cert, ""),
-		})
+			Certificate:          detail,
+		}
+		if !finding.IsVulnerable {
+			finding.QuantumThreat, finding.RiskLevel = "Post-Quantum Secure", "secure"
+			finding.Description += classicalSignatureNote(cert, certAlgo)
+			finding.Recommendation, finding.RemediationSteps = postQuantumRecommendation, nil
+			finding.Explainer, finding.ComplianceViolations = postQuantumExplainer, nil
+		}
+		findings = append(findings, finding)
 	}
 
 	// 3. Negotiated Symmetric Cipher Suite (Grover's Algorithm Assessment)

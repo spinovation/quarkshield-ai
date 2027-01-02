@@ -12,14 +12,8 @@ import (
 	"testing"
 )
 
-// The probe child is this same binary. Under "go test" that is the test binary, so it
-// has to answer the child flag the way main does.
-func TestMain(m *testing.M) {
-	if len(os.Args) == 2 && os.Args[1] == probeChildFlag {
-		os.Exit(probeChildMain(os.Stdin, os.Stdout))
-	}
-	os.Exit(m.Run())
-}
+// The probe child is this same binary. Under "go test" that is the test binary, so
+// TestMain (main_test.go) answers the child flag the way main does.
 
 // forceProbeChild sends probes through the child process even in a build without FIPS
 // mode, so the path is tested in every mode.

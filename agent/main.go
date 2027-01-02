@@ -2,15 +2,24 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/x509"
+	"encoding/hex"
 	"encoding/json"
+	"encoding/pem"
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
+	"net/http"
 	"os"
+	"os/exec"
+	"os/user"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 )
@@ -110,6 +119,125 @@ func headlessScan(quick bool, customPath string, includeSbom bool) ([]AuditResul
 	return findings, scanned, nil
 }
 
+// checkScanPath reports why an explicitly requested scan target cannot be scanned,
+// so a mistyped --path is an error instead of a "complete" scan that never looked at it.
+func checkScanPath(path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("cannot scan path: %w", err)
+	}
+	if !info.IsDir() && !info.Mode().IsRegular() {
+		return nil // opening a FIFO or device can block; the walk ignores these
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("cannot scan path: %w", err)
+	}
+	defer f.Close()
+	if info.IsDir() {
+		if _, err := f.Readdirnames(1); err != nil && err != io.EOF {
+			return fmt.Errorf("cannot scan path: %w", err)
+		}
+	}
+	return nil
+}
+
+// scanRoot returns the directory to walk for a scan target. WalkDir does not enter a
+// root that is a symlink, so that one link is resolved; links inside the tree are still
+// not followed.
+func scanRoot(target string) string {
+	link, err := os.Lstat(target)
+	if err != nil || link.Mode()&os.ModeSymlink == 0 {
+		return target
+	}
+	real, err := filepath.EvalSymlinks(target)
+	if err != nil {
+		return target
+	}
+	if info, err := os.Stat(real); err != nil || !info.IsDir() {
+		return target // a link to a file is read through the link
+	}
+	return real
+}
+
+// pemCertificates parses each PEM block of a file, in the order AuditPEMBundle
+// reports them. Blocks that are not a readable certificate are nil.
+func pemCertificates(content string) []*x509.Certificate {
+	var out []*x509.Certificate
+	rest := []byte(content)
+	for {
+		var block *pem.Block
+		block, rest = pem.Decode(rest)
+		if block == nil {
+			return out
+		}
+		var cert *x509.Certificate
+		if block.Type == "CERTIFICATE" {
+			cert, _ = x509.ParseCertificate(block.Bytes)
+		}
+		out = append(out, cert)
+	}
+}
+
+// storeFPMark separates the file from the fingerprint in the Path of a Linux trust
+// store finding (processCertBytes).
+const storeFPMark = " — SHA-256 FP: "
+
+// walkCert is what mergeTrustStore needs to know about a certificate file. The parsed
+// certificates are not kept: a large tree holds thousands of them.
+type walkCert struct {
+	fingerprint string
+	isCA        bool
+}
+
+func newWalkCert(cert *x509.Certificate) walkCert {
+	sum := sha256.Sum256(cert.Raw)
+	return walkCert{hex.EncodeToString(sum[:]), certIsCA(cert)}
+}
+
+// mergeTrustStore joins the file-walk findings with the Linux trust store audit so
+// that a certificate both of them read is listed once. walkCerts describes the
+// certificate behind walked[i].
+//
+//   - A public CA in a trust store location keeps its trust store entry. The bundle
+//     and the per-CA files hold the same CAs, so repeats inside the walk go as well.
+//   - Any other certificate (a server certificate, a private CA) keeps its file
+//     entry, which grades it as the operator's own, and the store entry for that
+//     same file goes.
+//
+// Copies in other locations are kept: each one has to be replaced separately.
+func mergeTrustStore(walked []AuditResult, walkCerts map[int]walkCert, store []AuditResult) []AuditResult {
+	inStore := map[string]bool{}
+	for _, s := range store {
+		if _, fp, ok := strings.Cut(s.Path, storeFPMark); ok {
+			inStore[fp] = true
+		}
+	}
+	merged := []AuditResult{}
+	ownFiles := map[string]bool{}
+	seenCA := map[string]bool{}
+	for i, w := range walked {
+		if cert, ok := walkCerts[i]; ok {
+			fp := cert.fingerprint
+			if cert.isCA && isPublicTrustStore(w.Path) {
+				if inStore[fp] || seenCA[fp] {
+					continue
+				}
+				seenCA[fp] = true
+			} else {
+				ownFiles[w.Path+storeFPMark+fp] = true
+			}
+		}
+		merged = append(merged, w)
+	}
+	for _, s := range store {
+		if !ownFiles[s.Path] {
+			merged = append(merged, s)
+		}
+	}
+	return merged
+}
+
 // RunScanWithProgress audits the workstation with real-time path updates and cancellation support
 func RunScanWithProgress(ctx context.Context, quick bool, customPath string, onProgress func(currentPath string, scannedCount int, foundCount int)) ([]AuditResult, int, error) {
 	osName := runtime.GOOS
@@ -182,18 +310,25 @@ func RunScanWithProgress(ctx context.Context, quick bool, customPath string, onP
 			targetPaths = append(targetPaths, filepath.Join(systemRoot, "System32", "OpenSSH"))
 		}
 	} else {
-		if customPath == "" {
+		explicitPath := customPath != ""
+		if !explicitPath {
 			customPath = "."
 		}
 		absPath, err := filepath.Abs(customPath)
 		if err != nil {
 			return []AuditResult{}, 0, err
 		}
+		if explicitPath {
+			if err := checkScanPath(absPath); err != nil {
+				return []AuditResult{}, 0, err
+			}
+		}
 		targetPaths = append(targetPaths, absPath)
 	}
 
 	assets := []AuditResult{}
 	configViolations := []AuditResult{}
+	walkCerts := map[int]walkCert{} // by index in assets
 	scannedFilesCount := 0
 	lastReportTime := time.Now()
 
@@ -202,12 +337,21 @@ func RunScanWithProgress(ctx context.Context, quick bool, customPath string, onP
 			continue // Skip non-existent directories in quick mode
 		}
 
-		_ = filepath.WalkDir(targetPath, func(path string, d fs.DirEntry, err error) error {
+		walkRoot := scanRoot(targetPath)
+		if walkRoot != targetPath && slices.Contains(targetPaths, walkRoot) {
+			continue // scanned under its own name
+		}
+
+		_ = filepath.WalkDir(walkRoot, func(path string, d fs.DirEntry, err error) error {
 			if ctx != nil && ctx.Err() != nil {
 				return ctx.Err()
 			}
 			if err != nil {
 				return nil
+			}
+			isRoot := path == walkRoot
+			if walkRoot != targetPath {
+				path = filepath.Join(targetPath, strings.TrimPrefix(path, walkRoot)) // report the path that was asked for
 			}
 
 			// Throttle live UI progress updates (every 80ms)
@@ -247,7 +391,8 @@ func RunScanWithProgress(ctx context.Context, quick bool, customPath string, onP
 
 				// Skip build caches, node_modules, and pure OS update/manifest caches
 				// (Note: $Recycle.Bin and C:\Windows legitimate directories are audited for residual crypto)
-				if (strings.HasPrefix(name, ".") && name != ".ssh" && name != ".kube" && name != ".gnupg" && name != ".aws" && name != ".azure") ||
+				// The scan target itself was asked for, whatever it is called.
+				if !isRoot && ((strings.HasPrefix(name, ".") && name != ".ssh" && name != ".kube" && name != ".gnupg" && name != ".aws" && name != ".azure") ||
 					lowerName == "node_modules" || lowerName == "dist" || lowerName == "vendor" || lowerName == "build" ||
 					lowerName == "temp" || lowerName == "tmp" ||
 					lowerName == "system volume information" || lowerName == "cache" ||
@@ -257,7 +402,7 @@ func RunScanWithProgress(ctx context.Context, quick bool, customPath string, onP
 					lowerName == "catroot2" || lowerName == "prefetch" || lowerName == "microsoft.net" ||
 					lowerName == "systemapps" || lowerName == "recovery" || lowerName == "msocache" ||
 					lowerName == "syswow64" || lowerName == "wbem" || lowerName == "spool" ||
-					lowerName == "logfiles" || lowerName == "dism" || lowerName == "winevt" {
+					lowerName == "logfiles" || lowerName == "dism" || lowerName == "winevt") {
 					return filepath.SkipDir
 				}
 
@@ -290,15 +435,24 @@ func RunScanWithProgress(ctx context.Context, quick bool, customPath string, onP
 				assets = append(assets, keystoreFinding("GPG keyring", "OpenPGP (RSA/ECC keys)", fileName, path,
 					"A GnuPG keyring was found; OpenPGP keys are typically RSA or ECC and quantum-vulnerable."))
 			} else if strings.Contains(content, "-----BEGIN ") {
+				for i, cert := range pemCertificates(content) {
+					if cert != nil {
+						walkCerts[len(assets)+i] = newWalkCert(cert)
+					}
+				}
 				assets = append(assets, AuditPEMBundle(content, fileName, path)...)
 			} else if cert, err := x509.ParseCertificate(contentBytes); err == nil {
 				// Binary DER certificate (.cer, .crt, .der)
 				audit := AuditDERCertificate(cert, fileName, path)
+				walkCerts[len(assets)] = newWalkCert(cert)
 				assets = append(assets, audit)
-			} else if strings.HasPrefix(trimmed, "ssh-") || strings.HasPrefix(trimmed, "ecdsa-") {
-				// SSH Public Key
-				audit := AuditSSHKey(content, fileName, path)
-				assets = append(assets, audit)
+			} else if block := derPrivateKey(contentBytes); block != nil {
+				assets = append(assets, AuditPEMCertificate(string(pem.EncodeToMemory(block)), fileName, path))
+			} else if strings.Contains(strings.ToLower(fileName), "known_hosts") {
+				assets = append(assets, AuditKnownHosts(content, fileName, path)...)
+			} else if isSSHKeyType(trimmed) || strings.Contains(strings.ToLower(fileName), "authorized_keys") {
+				// SSH public key, or a list of them
+				assets = append(assets, AuditSSHPublicKeys(content, fileName, path)...)
 			} else if strings.HasSuffix(fileName, ".conf") || strings.HasSuffix(fileName, ".config") ||
 				strings.Contains(fileName, "sshd_config") || strings.Contains(fileName, "nginx.conf") ||
 				strings.HasSuffix(fileName, ".ovpn") || strings.HasSuffix(fileName, ".cfg") ||
@@ -361,10 +515,12 @@ func RunScanWithProgress(ctx context.Context, quick bool, customPath string, onP
 		onProgress(storeDesc, scannedFilesCount, len(assets)+len(configViolations))
 	}
 	sysAssets, sysViolations := AuditPlatformSystemStores()
-	if len(sysAssets) > 0 {
+	if osName == "linux" {
+		assets = mergeTrustStore(assets, walkCerts, sysAssets)
+	} else {
 		assets = append(assets, sysAssets...)
-		scannedFilesCount += len(sysAssets)
 	}
+	scannedFilesCount += len(sysAssets)
 	if len(sysViolations) > 0 {
 		configViolations = append(configViolations, sysViolations...)
 	}
@@ -374,6 +530,146 @@ func RunScanWithProgress(ctx context.Context, quick bool, customPath string, onP
 		allFindings = []AuditResult{}
 	}
 	return allFindings, scannedFilesCount, nil
+}
+
+// guiExit turns the result of StartGUI into the closing message and exit code. A
+// second instance (or the Exit button) closes the server on purpose: not a failure.
+func guiExit(err error) (string, int) {
+	switch {
+	case err == nil:
+		return "", 0
+	case errors.Is(err, http.ErrServerClosed):
+		return "✓ Post-Quantum Guard GUI closed.", 0
+	}
+	return fmt.Sprintf("❌ Failed to start Post-Quantum Guard GUI: %v", err), 1
+}
+
+// linuxUninstall removes what install-linux.sh, the service and the GUI put on a Linux
+// host, like uninstall-linux.sh. Only the fixed paths below are ever deleted. Each
+// user's own scan history and enrollment (~/.quarkshield) are kept.
+type linuxUninstall struct {
+	root    string   // "/" (a temp directory in tests)
+	homes   []string // home directories that may hold shortcuts or a per-user install
+	isRoot  bool
+	command func(name string, args ...string) error
+
+	removed, failed, kept []string
+}
+
+func newLinuxUninstall() *linuxUninstall {
+	u := &linuxUninstall{root: "/", isRoot: os.Geteuid() == 0, command: func(name string, args ...string) error {
+		return exec.Command(name, args...).Run()
+	}}
+	if home, err := os.UserHomeDir(); err == nil && filepath.IsAbs(home) {
+		u.homes = append(u.homes, home)
+	}
+	// sudo points HOME at root's home; the shortcuts are in the invoking user's.
+	if name := os.Getenv("SUDO_USER"); u.isRoot && name != "" {
+		if usr, err := user.Lookup(name); err == nil && filepath.IsAbs(usr.HomeDir) && (len(u.homes) == 0 || usr.HomeDir != u.homes[0]) {
+			u.homes = append(u.homes, usr.HomeDir)
+		}
+	}
+	return u
+}
+
+func exists(path string) bool {
+	_, err := os.Lstat(path)
+	return err == nil
+}
+
+// remove deletes one known path and records the outcome. A missing path is ignored.
+func (u *linuxUninstall) remove(path string, needsRoot bool) {
+	if !exists(path) {
+		return
+	}
+	if needsRoot && !u.isRoot {
+		u.failed = append(u.failed, path+" (needs root)")
+		return
+	}
+	if err := os.RemoveAll(path); err != nil {
+		u.failed = append(u.failed, fmt.Sprintf("%s (%v)", path, err))
+		return
+	}
+	u.removed = append(u.removed, path)
+}
+
+func (u *linuxUninstall) run() {
+	sys := func(p string) string { return filepath.Join(u.root, p) }
+
+	// The service goes first, so systemd does not restart a deleted binary.
+	unit := sys("etc/systemd/system/quarkshield.service")
+	if exists(unit) && u.isRoot {
+		for _, action := range []string{"stop", "disable"} {
+			if err := u.command("systemctl", action, "quarkshield.service"); err != nil {
+				u.failed = append(u.failed, fmt.Sprintf("systemctl %s quarkshield.service (%v)", action, err))
+			}
+		}
+		u.remove(unit, true)
+		_ = u.command("systemctl", "daemon-reload")
+	} else {
+		u.remove(unit, true)
+	}
+	u.remove(sys("etc/quarkshield"), true)     // holds the enrollment token
+	u.remove(sys("var/lib/quarkshield"), true) // the service's own state, enrollment included
+
+	// The command: a link to /opt/quarkshield, or the binary itself from older
+	// installers. A link to anywhere else was not made by the installer.
+	appDir := sys("opt/quarkshield")
+	for _, name := range []string{"quarkshield-scanner", "pqc-scanner"} {
+		link := sys("usr/local/bin/" + name)
+		if target, err := os.Readlink(link); err == nil && filepath.Dir(target) != appDir {
+			u.kept = append(u.kept, fmt.Sprintf("%s (links to %s, not created by the installer)", link, target))
+			continue
+		}
+		u.remove(link, true)
+	}
+	if exists(filepath.Join(appDir, "quarkshield-scanner")) {
+		u.remove(appDir, true)
+	} else if exists(appDir) {
+		u.kept = append(u.kept, appDir+" (does not contain the agent)")
+	}
+
+	for _, home := range u.homes {
+		u.remove(filepath.Join(home, ".local/share/applications/quarkshield.desktop"), false)
+		u.remove(filepath.Join(home, "Desktop/quarkshield.desktop"), false)
+		u.remove(filepath.Join(home, ".local/bin/quarkshield-scanner"), false)
+		if data := filepath.Join(home, ".quarkshield"); exists(data) {
+			u.kept = append(u.kept, data+" (scan history and enrollment)")
+		}
+	}
+}
+
+// report prints what happened and returns the exit code.
+func (u *linuxUninstall) report(w io.Writer) int {
+	list := func(title string, items []string) {
+		if len(items) == 0 {
+			return
+		}
+		fmt.Fprintln(w, title)
+		for _, item := range items {
+			fmt.Fprintf(w, "   • %s\n", item)
+		}
+	}
+	fmt.Fprintln(w, "==================================================")
+	fmt.Fprintln(w, " 🛡️ QuarkShield Post-Quantum Guard — Uninstall")
+	list("Removed:", u.removed)
+	list("Could not be removed:", u.failed)
+	list("Left in place (delete manually if no longer needed):", u.kept)
+	code := 0
+	switch {
+	case len(u.failed) > 0 && !u.isRoot:
+		fmt.Fprintln(w, "❌ Uninstall is incomplete. Run it with sudo to remove the system service and files.")
+		code = 1
+	case len(u.failed) > 0:
+		fmt.Fprintln(w, "❌ Uninstall is incomplete.")
+		code = 1
+	case len(u.removed) > 0:
+		fmt.Fprintln(w, "✓ Uninstalled from this workstation.")
+	default:
+		fmt.Fprintln(w, "Nothing to remove: no installed service, command or shortcut was found.")
+	}
+	fmt.Fprintln(w, "==================================================")
+	return code
 }
 
 func main() {
@@ -405,15 +701,16 @@ func main() {
 	licenseFlag := flag.String("license", "", "QuarkShield Enterprise/Partner License Key")
 	registerFlag := flag.Bool("register", false, "Register findings in the central fleet database")
 	outputFlag := flag.String("output", "", "Output file path to save report")
-	quickFlag := flag.Bool("quick", false, "Quick scan common credential directories (~/.ssh, /etc/ssl, etc.)")
+	quickFlag := flag.Bool("quick", false, "Quick scan of common locations only: credential folders in your home directory (.ssh, .kube, .gnupg, .aws, .azure, certs, certificates, ssl, keys), your Downloads, Documents and Desktop folders, system certificate, SSH and VPN folders, and the system trust store. OS packages are not included unless the scan is sent to the fleet")
 	cbomFlag := flag.Bool("cbom", false, "Format output as standardized CycloneDX 1.6 CBOM JSON")
 	guiFlag := flag.Bool("gui", false, "Launch interactive Post-Quantum Guard Web GUI")
+	versionFlag := flag.Bool("version", false, "Print the agent version and exit")
 	uninstallFlag := flag.Bool("uninstall", false, "Uninstall Post-Quantum Guard from this workstation")
 	probeFlag := flag.String("probe", "", "Active outbound TCP/TLS socket probe against target (e.g. microsoft.com:443)")
 	adcsFlag := flag.Bool("adcs", false, "Discover Active Directory Certificate Services (Windows) and report the CA inventory to the server")
 	pollFlag := flag.Bool("poll", false, "Check the server for pending on-demand commands (e.g. scan-now) and act on them")
 	daemonFlag := flag.Bool("daemon", false, "Run as a persistent background service: continuously poll for on-demand commands and perform scheduled syncs (works with no GUI open)")
-	sbomFlag := flag.Bool("sbom", true, "Collect the OS-package software bill of materials (openssh-server, nginx, postgresql, openssl, ...) during fleet sync. Enabled by default; the server uses these components to classify servers and map network services in the Threat Graph. Pass --sbom=false for a crypto-only scan.")
+	sbomFlag := flag.Bool("sbom", true, "Collect the OS-package software bill of materials (openssh-server, nginx, postgresql, openssl, ...) in full and --path scans, and in any scan sent to the fleet. A --quick scan that is not sent to the fleet never includes it. The server uses these components to classify servers and map network services in the Threat Graph. Pass --sbom=false for a crypto-only scan.")
 
 	flag.StringVar(pathFlag, "p", ".", "Target directory path (shorthand)")
 	flag.StringVar(serverFlag, "s", "https://quarkshield.ai", "Server URL (shorthand)")
@@ -440,6 +737,10 @@ func main() {
 	}
 
 	flag.Parse()
+	if *versionFlag {
+		fmt.Println(AgentReleaseVersion)
+		return
+	}
 	// Allow the token to come from the environment so service managers can keep it
 	// in a 0600 EnvironmentFile instead of a world-readable unit file / process args.
 	if *tokenFlag == "" {
@@ -719,13 +1020,20 @@ func main() {
 
 		if *outputFlag != "" {
 			var outData []byte
+			var err error
 			if *cbomFlag {
 				hName, _ := os.Hostname()
-				outData, _ = GenerateCycloneDXCBOM(findings, hName, runtime.GOOS)
+				outData, err = GenerateCycloneDXCBOM(findings, hName, runtime.GOOS)
 			} else {
-				outData, _ = json.MarshalIndent(findings, "", "  ")
+				outData, err = json.MarshalIndent(findings, "", "  ")
 			}
-			_ = os.WriteFile(*outputFlag, outData, 0644)
+			if err == nil {
+				err = os.WriteFile(*outputFlag, outData, 0644)
+			}
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "❌ Failed to write report to %s: %v\n", *outputFlag, err)
+				os.Exit(1)
+			}
 			fmt.Printf("✦ Report saved to: %s\n", *outputFlag)
 		}
 		return
@@ -733,6 +1041,11 @@ func main() {
 
 	// Handle Uninstall
 	if *uninstallFlag {
+		if runtime.GOOS == "linux" {
+			u := newLinuxUninstall()
+			u.run()
+			os.Exit(u.report(os.Stdout))
+		}
 		removeBackgroundService()
 		unregisterWindowsUninstall()
 		fmt.Println("==================================================")
@@ -751,12 +1064,11 @@ func main() {
 	// 2. Interactive Post-Quantum Guard GUI Mode
 	// If executed with zero arguments (double-clicked in Windows/Mac/Linux Explorer) OR explicitly with --gui:
 	if len(os.Args) == 1 || *guiFlag {
-		err := StartGUI(48291, *serverFlag, *tokenFlag)
-		if err != nil {
-			fmt.Printf("❌ Failed to start Post-Quantum Guard GUI: %v\n", err)
-			os.Exit(1)
+		msg, code := guiExit(StartGUI(48291, *serverFlag, *tokenFlag))
+		if msg != "" {
+			fmt.Println(msg)
 		}
-		return
+		os.Exit(code)
 	}
 
 	// 3. Headless CLI Mode (for scripts, Intune, Jamf, Ansible, CI/CD)
@@ -768,30 +1080,46 @@ func main() {
 	osName := runtime.GOOS
 	archName := runtime.GOARCH
 
-	fmt.Printf("==================================================\n")
-	fmt.Printf(" 🛡️ QuarkShield.AI Host PQC Scanner (v2.0.0)\n")
-	fmt.Printf(" Host: %s (%s/%s) | IP: %s\n", hostname, osName, archName, localIP)
-	fmt.Printf("==================================================\n")
+	// When the report itself goes to stdout, everything for humans goes to stderr so
+	// stdout is exactly one JSON document (e.g. `--cbom | jq`).
+	sendingTelemetry := tokenVal != "" || *registerFlag
+	reportToStdout := *outputFlag == "" && !sendingTelemetry
+	var out io.Writer = os.Stdout
+	if reportToStdout {
+		out = os.Stderr
+	}
+
+	fmt.Fprintf(out, "==================================================\n")
+	fmt.Fprintf(out, " 🛡️ QuarkShield.AI Host PQC Scanner (v%s)\n", AgentReleaseVersion)
+	fmt.Fprintf(out, " Host: %s (%s/%s) | IP: %s\n", hostname, osName, archName, localIP)
+	fmt.Fprintf(out, "==================================================\n")
 
 	if *quickFlag {
-		fmt.Printf("✦ Quick Mode: Auditing standard credential directories...\n")
+		fmt.Fprintf(out, "✦ Quick Mode: Auditing standard credential directories...\n")
 	} else {
-		fmt.Printf("Scanning target: %s\n", *pathFlag)
+		fmt.Fprintf(out, "Scanning target: %s\n", *pathFlag)
 	}
 
 	// Include the OS-package SBOM audit whenever we are enrolling/syncing to the
 	// fleet (so the server can classify this host and draw service nodes), or for a
 	// full local scan. A pure --quick scan that is NOT syncing stays crypto-only so
 	// its stdout output is unchanged. --sbom=false opts out entirely.
-	sendingTelemetry := tokenVal != "" || *registerFlag
 	includeSbom := *sbomFlag && (sendingTelemetry || !*quickFlag)
 	if includeSbom {
-		fmt.Printf("✦ Including OS-package SBOM audit (software bill of materials)...\n")
+		fmt.Fprintf(out, "✦ Including OS-package SBOM audit (software bill of materials)...\n")
 	}
 
-	allFindings, scannedFilesCount, err := headlessScan(*quickFlag, *pathFlag, includeSbom)
+	// Only a path the user asked for has to be readable; the default is best effort.
+	scanPath := ""
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "path" || f.Name == "p" {
+			scanPath = *pathFlag
+		}
+	})
+
+	allFindings, scannedFilesCount, err := headlessScan(*quickFlag, scanPath, includeSbom)
 	if err != nil {
-		fmt.Printf("❌ Scan error: %v\n", err)
+		fmt.Fprintf(os.Stderr, "❌ Scan error: %v\n", err)
 		os.Exit(1)
 	}
 
@@ -805,20 +1133,20 @@ func main() {
 		}
 	}
 
-	fmt.Printf("--------------------------------------------------\n")
-	fmt.Printf(" Scan Complete:\n")
-	fmt.Printf(" • Scanned Files: %d\n", scannedFilesCount)
-	fmt.Printf(" • Cryptographic Assets: %d\n", assetsCount)
-	fmt.Printf(" • Configuration Vulnerabilities: %d\n", configCount)
-	fmt.Printf(" • Total Findings: %d\n", len(allFindings))
-	fmt.Printf("--------------------------------------------------\n")
+	fmt.Fprintf(out, "--------------------------------------------------\n")
+	fmt.Fprintf(out, " Scan Complete:\n")
+	fmt.Fprintf(out, " • Scanned Files: %d\n", scannedFilesCount)
+	fmt.Fprintf(out, " • Cryptographic Assets: %d\n", assetsCount)
+	fmt.Fprintf(out, " • Configuration Vulnerabilities: %d\n", configCount)
+	fmt.Fprintf(out, " • Total Findings: %d\n", len(allFindings))
+	fmt.Fprintf(out, "--------------------------------------------------\n")
 
 	// 4. Serialize Output (CycloneDX 1.6 CBOM vs Standard JSON)
 	var outputBytes []byte
 	if *cbomFlag {
 		cbomData, err := GenerateCycloneDXCBOM(allFindings, hostname, osName)
 		if err != nil {
-			fmt.Printf("Failed to generate CycloneDX CBOM: %v\n", err)
+			fmt.Fprintf(os.Stderr, "Failed to generate CycloneDX CBOM: %v\n", err)
 			outputBytes, _ = json.MarshalIndent(allFindings, "", "  ")
 		} else {
 			outputBytes = cbomData
@@ -836,19 +1164,21 @@ func main() {
 	}
 	_, _ = SaveScanResult(cliScanType, *pathFlag, scannedFilesCount, allFindings)
 
+	reportFailed := false
 	if *outputFlag != "" {
 		err := os.WriteFile(*outputFlag, outputBytes, 0644)
 		if err != nil {
-			fmt.Printf("Failed to write report to %s: %v\n", *outputFlag, err)
+			reportFailed = true
+			fmt.Fprintf(os.Stderr, "❌ Failed to write report to %s: %v\n", *outputFlag, err)
 		} else {
 			fmt.Printf("✓ Report saved to %s\n", *outputFlag)
 		}
-	} else if !*registerFlag && tokenVal == "" {
+	} else if reportToStdout {
 		fmt.Println(string(outputBytes))
 	}
 
 	// 6. Send Telemetry to QuarkShield.AI Central Platform
-	if tokenVal != "" || *registerFlag {
+	if sendingTelemetry {
 		lic := GetLicenseInfo()
 
 		// If a license key was provided or token starts with QS-, try activating if not yet licensed
@@ -871,5 +1201,8 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Printf("✓ Success! Machine '%s' enrolled and %d assets synchronized.\n", hostname, len(allFindings))
+	}
+	if reportFailed {
+		os.Exit(1)
 	}
 }

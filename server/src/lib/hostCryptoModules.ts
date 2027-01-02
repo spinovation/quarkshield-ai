@@ -498,7 +498,7 @@ const SYSTEM_MODULE_KEY: Record<string, string> = {
   windows: 'windows-cng', macos: 'apple-corecrypto',
   rhel: 'openssl', ubuntu: 'openssl', amzn: 'openssl', ol: 'openssl',
 };
-const SYSTEM_ATTRIBUTED_TYPES = new Set(['certificate', 'private_key', 'ssh_key', 'ca_root', 'asymmetric_key']);
+const SYSTEM_ATTRIBUTED_TYPES = new Set(['certificate', 'private_key', 'ssh_key', 'ca_root', 'asymmetric_key', 'public_key', 'certificate_request']);
 
 /** Is this finding key or certificate material held on the host itself? */
 export const isSystemAttributable = (type: unknown, path: unknown): boolean =>

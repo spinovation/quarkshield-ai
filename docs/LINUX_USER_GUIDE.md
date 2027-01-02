@@ -63,9 +63,9 @@ All Linux binaries are statically linked with no external dependencies (runs out
 ### Mode A: 1-Click Terminal Automated Installer
 Run the automated installer script directly via `curl` or `wget`:
 ```bash
-curl -fsSL https://quarkshield.ai/api/scan/agent/install.sh | bash
+curl -fsSL https://quarkshield.ai/api/scan/agent/install.sh | sudo bash -s -- --token YOUR_FLEET_TOKEN
 ```
-The installer detects your CPU architecture (`x86_64` vs `aarch64`), downloads the correct binary, sets executable permissions, and launches the scanner.
+The installer detects your CPU architecture (`x86_64` vs `aarch64`), downloads the correct binary into `/usr/local/bin` (hence `sudo`), and runs a quick scan that enrolls the host. It does not set up a background service; for that, use `install.sh` from the Linux package.
 
 ### Mode B: Manual Download & Interactive Web GUI
 If you are running a Linux desktop (Ubuntu Desktop, Fedora, Arch, Mint):
@@ -91,7 +91,7 @@ On cloud servers, headless VPS instances, or CI/CD pipelines:
 ./quarkshield-scanner --path /etc/ssl
 
 # Output raw CycloneDX 1.6 CBOM in JSON format
-./quarkshield-scanner --quick --json > cbom-linux.json
+./quarkshield-scanner --quick --cbom -o cbom-linux.json
 ```
 
 ---
@@ -218,10 +218,10 @@ QuarkShield generates standard **Cryptographic Bill of Materials (CBOM)** compli
 ### CLI Export Commands
 ```bash
 # Generate full CycloneDX 1.6 JSON CBOM
-./quarkshield-scanner --quick --json > cbom-system.json
+./quarkshield-scanner --quick --cbom -o cbom-system.json
 
 # Audit custom application directory and save CBOM
-./quarkshield-scanner --path "/var/www/my-app" --json > app-cbom.json
+./quarkshield-scanner --path "/var/www/my-app" --cbom -o app-cbom.json
 ```
 
 ---
@@ -244,7 +244,7 @@ To stream real-time cryptographic posture data from Linux servers into your cent
 ### In the Web GUI
 1. Open `http://127.0.0.1:48291`.
 2. Click **🌐 Connect to Fleet** in the top navigation bar.
-3. Enter your **Enterprise Fleet Token** and click **Transmit & Sync**.
+3. Enter your **Fleet Enrollment Token** and click **Sync Telemetry Now**.
 
 ---
 
@@ -259,7 +259,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/quarkshield-scanner --server https://quarkshield.ai --token YOUR_FLEET_TOKEN --quick --silent
+ExecStart=/usr/local/bin/quarkshield-scanner --server https://quarkshield.ai --token YOUR_FLEET_TOKEN --register --quick
 User=root
 
 [Install]
@@ -295,7 +295,7 @@ sudo systemctl enable --now quarkshield-audit.timer
         mode: '0755'
 
     - name: Run audit and register with central fleet
-      command: /usr/local/bin/quarkshield-scanner --server https://quarkshield.ai --token "{{ fleet_token }}" --register --quick --silent
+      command: /usr/local/bin/quarkshield-scanner --server https://quarkshield.ai --token "{{ fleet_token }}" --register --quick
 ```
 
 ### 3. Docker Container Scan
@@ -335,18 +335,27 @@ Major Linux enterprise distributions (Ubuntu 24.04+, RHEL 9.4+, Debian 13) and u
 ## 11. Uninstallation & Troubleshooting
 
 ### How to Uninstall
-- **Via GUI:** Click **🗑️ Uninstall** in the top bar.
-- **Manual Removal:**
+- **Uninstall script (recommended):** from the extracted Linux package folder, run:
+```bash
+sudo ./uninstall.sh           # keeps per-user scan records in ~/.quarkshield
+sudo ./uninstall.sh --purge   # deletes them as well
+```
+- **Manual Removal** (binary downloaded by hand or installed by the 1-line installer):
 ```bash
 sudo rm -f /usr/local/bin/quarkshield-scanner
-sudo rm -f /etc/systemd/system/quarkshield-audit.*
+```
+- **If you created the audit timer from section 9**, remove it too:
+```bash
+sudo systemctl disable --now quarkshield-audit.timer
+sudo rm -f /etc/systemd/system/quarkshield-audit.service /etc/systemd/system/quarkshield-audit.timer
+sudo systemctl daemon-reload
 ```
 
 ### Troubleshooting Common Issues
 | Issue | Cause | Solution |
 | :--- | :--- | :--- |
 | **Permission denied on system stores** | Scanned directories (`/etc/ssh`, `/etc/ssl/certs`) require elevated permissions. | Run with `sudo ./quarkshield-scanner --quick`. QuarkShield reads public metadata in volatile memory only and never exfiltrates private key content. |
-| **Port 48291 in use** | Another service or instance is using port 48291. | QuarkShield will automatically try ports 48292-48295. |
+| **Port 48291 in use** | Another service or instance is using port 48291. | QuarkShield will automatically try ports 48292-48300, then any free port; the terminal shows the address in use. |
 | **Corporate proxy blocking sync** | Outbound traffic to port 443 intercepted. | Export `https_proxy="http://proxy:8080"` in your environment before running. |
 
 ---

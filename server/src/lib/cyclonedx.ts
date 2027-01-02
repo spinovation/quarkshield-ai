@@ -58,6 +58,7 @@ const lc = (s?: string) => (s || '').toLowerCase();
 /** CycloneDX cryptoProperties.assetType enum: algorithm|certificate|protocol|related-crypto-material */
 const assetTypeFor = (kind?: string, algo?: string): string => {
   const k = lc(kind);
+  if (k === 'certificate_request') return 'related-crypto-material'; // a public key awaiting a certificate
   if (k.includes('cert') || k === 'ca_root') return 'certificate';
   if (k.includes('key') || k === 'private_key' || k === 'public_key' || k === 'ssh_key' || k === 'related-crypto-material') return 'related-crypto-material';
   if (k === 'protocol' || lc(algo).includes('tls')) return 'protocol';
@@ -115,7 +116,7 @@ export const cbomComponent = (i: CbomAssetInput): any => {
 
   if (assetType === 'related-crypto-material') {
     cryptoProperties.relatedCryptoMaterialProperties = {
-      type: lc(i.assetKind).includes('private') ? 'private-key' : lc(i.assetKind).includes('public') || lc(i.assetKind).includes('ssh') ? 'public-key' : 'key',
+      type: lc(i.assetKind).includes('private') ? 'private-key' : lc(i.assetKind).includes('public') || lc(i.assetKind).includes('ssh') || lc(i.assetKind) === 'certificate_request' ? 'public-key' : 'key',
       size: i.keySize || undefined,
       state: 'active',
     };
