@@ -1,0 +1,7 @@
+# OpenSSL configuration used only when FIPS mode is switched off (QS_FIPS_MODE=off).
+# It loads nothing, so OpenSSL uses its built-in default provider. It exists because
+# /opt/ossl/bin/openssl needs a readable configuration file to create the origin
+# certificate.
+[req]
+distinguished_name = req_dn
+[req_dn]

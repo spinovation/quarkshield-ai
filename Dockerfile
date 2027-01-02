@@ -64,6 +64,7 @@ RUN apt-get update \
 # libcrypto and loads fips.so from here (see docker-entrypoint.sh).
 COPY --from=fips-provider /opt/ossl /opt/ossl
 COPY fips/openssl-fips.cnf /app/fips/openssl-fips.cnf
+COPY fips/openssl-default.cnf /app/fips/openssl-default.cnf
 # The origin TLS key is generated at CONTAINER START (into a volume-backed dir), not
 # baked into the image: a key in an image layer is shared by every container built
 # from it and by anyone who can pull the image.

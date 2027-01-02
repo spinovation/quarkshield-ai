@@ -25,6 +25,7 @@ if [ "${QS_FIPS_MODE:-on}" != "off" ]; then
   echo "FIPS 140-3 mode: on (OpenSSL FIPS provider, $("$OSSL" list -providers 2>/dev/null | awk '/version:/{print $2; exit}'))"
 else
   unset OPENSSL_MODULES
+  export OPENSSL_CONF=/app/fips/openssl-default.cnf
   echo "FIPS 140-3 mode: OFF (QS_FIPS_MODE=off)"
 fi
 
@@ -35,8 +36,13 @@ CERT="${SSL_CERT_PATH:-/app/certs/cert.pem}"
 KEY="${SSL_KEY_PATH:-/app/certs/key.pem}"
 if [ ! -s "$CERT" ] || [ ! -s "$KEY" ]; then
   mkdir -p "$(dirname "$CERT")"
-  "$OSSL" req -x509 -newkey rsa:2048 -nodes -keyout "$KEY" -out "$CERT" -days 825 \
-    -subj "/CN=${TLS_CN:-quarkshield.ai}" >/dev/null 2>&1
+  # Errors are shown: a container that cannot create its certificate must say why.
+  if ! ERR="$("$OSSL" req -x509 -newkey rsa:2048 -nodes -keyout "$KEY" -out "$CERT" -days 825 \
+      -subj "/CN=${TLS_CN:-quarkshield.ai}" 2>&1 >/dev/null)"; then
+    echo "Could not create the origin TLS certificate:" >&2
+    echo "$ERR" >&2
+    exit 1
+  fi
   chmod 600 "$KEY"
 fi
 exec "$@"
