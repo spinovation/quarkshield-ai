@@ -107,12 +107,11 @@ const SECTOR_BENCHMARKS = [
 // ---------------------------------------------------------
 // Marketing site routes and static content
 // ---------------------------------------------------------
-type SitePage = 'home' | 'pricing' | 'pilot' | 'download' | 'radar' | 'faq' | 'about' | 'careers';
+type SitePage = 'home' | 'pricing' | 'download' | 'radar' | 'faq' | 'about' | 'careers';
 
 const SITE_ROUTES: Record<string, SitePage> = {
   '/': 'home',
   '/pricing': 'pricing',
-  '/pilot': 'pilot',
   '/download': 'download',
   '/regulatory-radar': 'radar',
   '/faq': 'faq',
@@ -133,7 +132,6 @@ const LEGACY_ANCHORS: Record<string, string> = {
 const PAGE_META: Record<SitePage, { title: string; description: string; path: string }> = {
   home: { path: '/', title: 'QuarkShield · Post-quantum cryptography discovery and migration', description: 'QuarkShield finds the cryptography across your servers, endpoints, certificates and cloud keys, flags what a quantum computer could break, and turns it into a migration plan.' },
   pricing: { path: '/pricing', title: 'Pricing · QuarkShield', description: 'QuarkShield pricing: Entry, Scale and Enterprise tiers, sovereign instances for GovCloud, EU, APAC and India, and MSP partner licensing.' },
-  pilot: { path: '/pilot', title: 'Pathfinder Pilot: 25 endpoints free for six months · QuarkShield', description: 'Run Enterprise QuarkShield on up to 25 endpoints at no cost from January through June 30, 2027, worth $7,500. Open to the first 50 organizations that apply by December 31, 2026.' },
   download: { path: '/download', title: 'Download the scanner · QuarkShield', description: 'Download the code-signed QuarkShield scanner for Windows, macOS and Linux, or install the CLI.' },
   radar: { path: '/regulatory-radar', title: 'Regulatory radar · QuarkShield', description: 'The CNSA 2.0 timeline and the NIST, NSA, OMB and CISA guidance behind post-quantum cryptography migration.' },
   faq: { path: '/faq', title: 'Post-quantum FAQ · QuarkShield', description: 'Answers on cryptographic key discovery, zero-exfiltration scanning, harvest-now-decrypt-later, CBOMs and Mosca’s inequality.' },
@@ -152,37 +150,8 @@ const SAMPLE_INVENTORY: { asset: string; algorithm: string; use: string; status:
 ];
 const STATUS_LABEL = { high: 'High', medium: 'Medium', safe: 'Safe' } as const;
 
-// Pathfinder Pilot: 25 endpoints of Enterprise features at no cost for six months
-// (onboarding in the first two weeks of January 2027, ending PILOT_END). Value is
-// 25 endpoints × $50 a month × 6 months. First PILOT_SEATS organizations that apply by
-// PILOT_APPLY_BY. Seat cap and end date are not enforced in code: licences are issued by hand.
-// Feature wording is checked against the code: Copilot calls a hosted model, so no
-// offline / SCIF claim; Git scanning covers GitHub/GitLab/Bitbucket; the vault connectors
-// match the console's "Add Enterprise Vault Connector" provider list.
-const PILOT_END = 'June 30, 2027';
 // Bump when the Evaluation Agreement text changes: each request records the version accepted.
 const EVALUATION_AGREEMENT_VERSION = '2026-12-15';
-const PILOT_APPLY_BY = 'December 31, 2026';
-const PILOT_SEATS = 50;
-const PILOT_MONTHLY = '$1,250';
-const PILOT_VALUE = '$7,500';
-const PILOT_FEATURES = [
-  'Cloud fleet control plane and tenant orchestration',
-  'Automated cryptographic drift detection',
-  'Continuous CBOM and CSV export',
-  'Group enrollment through Intune and Jamf',
-  'Remote Git scanner (GitHub / GitLab / Bitbucket)',
-  'Enterprise vault connectors: AWS KMS, Azure Key Vault, HashiCorp Vault, Google Cloud KMS, Microsoft AD CS (agent)',
-  'Full QS Copilot AI',
-  'Dedicated tenant subdomain and isolated channel',
-  'Enterprise 2FA and role-based access policies',
-];
-const PILOT_STEPS = [
-  { title: `Apply by ${PILOT_APPLY_BY}`, body: `Places go to the first ${PILOT_SEATS} organizations. We confirm your place and send the evaluation agreement.` },
-  { title: 'January: onboarding', body: 'In the first two weeks of January, a 30-minute call to scope the 25 endpoints, then we issue your pilot licence and tenant.' },
-  { title: 'February to April: results and the plan', body: 'Your quantum risk grade, a CycloneDX CBOM of the endpoints in scope, a drift report and a phased PQC migration roadmap.' },
-  { title: 'June: executive readout', body: `What we found and what to do next, ahead of the pilot ending on ${PILOT_END}.` },
-];
 
 const GOV_STEPS = [
   { title: 'Sign in to Tradewinds', body: 'Government customers create a TSM account at tradewindai.com.' },
@@ -1167,16 +1136,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
     <div className="qs-site">
       <a className="qs-skip" href="#main">Skip to content</a>
 
-      {sitePage !== 'pilot' && (
-        <a className="qs-announce" href="/pilot">
-          <span className="qs-announce-text">
-            <b>Find every quantum-vulnerable key in your fleet, free through June 2027.</b>{' '}
-            <span className="qs-announce-sub">First {PILOT_SEATS} organizations, apply by {PILOT_APPLY_BY}.</span>
-          </span>
-          <span className="qs-announce-cta">Reserve a seat <span aria-hidden="true">→</span></span>
-        </a>
-      )}
-
       {/* ===================== HEADER ===================== */}
       <header className="qs-header">
         <div className="qs-wrap qs-header-inner">
@@ -1220,13 +1179,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                       {m.rail.map((r) => (
                         <a key={r.title} className="qs-mega-rail-link" {...linkProps(r)}>{r.title}</a>
                       ))}
-                      {sitePage !== 'pilot' && (
-                        <a className="qs-mega-callout" href="/pilot" onClick={() => setOpenMenu(null)}>
-                          <b>Pathfinder Pilot</b>
-                          <span>25 endpoints at no cost through {PILOT_END}.</span>
-                          <span className="qs-mega-callout-cta">Reserve a seat <span aria-hidden="true">→</span></span>
-                        </a>
-                      )}
                     </div>
                     <div className="qs-mega-main">
                       <div className="qs-mega-label">{m.label}</div>
@@ -1284,7 +1236,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                 </details>
               ))}
               <a href="/pricing" aria-current={sitePage === 'pricing' ? 'page' : undefined}>Pricing</a>
-              <a href="/pilot" aria-current={sitePage === 'pilot' ? 'page' : undefined}>Pathfinder Pilot</a>
               <a href="#signin" onClick={openSignIn}>Console sign in</a>
               <button
                 type="button"
@@ -1326,23 +1277,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                 </div>
               </div>
             </div>
-
-            <aside className="qs-offer" aria-labelledby="qs-offer-title">
-              <div className="qs-offer-value">
-                <span className="qs-offer-amount">{PILOT_VALUE}</span>
-                <span className="qs-offer-free">yours free</span>
-                <span className="qs-offer-math">25 endpoints · 6 months · {PILOT_MONTHLY}/mo</span>
-              </div>
-              <div className="qs-offer-body">
-                <p className="qs-offer-kicker">Pathfinder Pilot · first {PILOT_SEATS} organizations</p>
-                <h2 id="qs-offer-title">Find every quantum-vulnerable key in your fleet, free through June 2027.</h2>
-                <p>The Pathfinder Pilot: 25 endpoints, a full CBOM and an executive readout. First {PILOT_SEATS} organizations, apply by {PILOT_APPLY_BY}.</p>
-                <div className="qs-offer-actions">
-                  <button type="button" className="qs-btn qs-btn-signal" onClick={() => openAssessmentModal('Pathfinder Pilot (25 endpoints)')}>Reserve a seat <span aria-hidden="true">→</span></button>
-                  <a className="qs-link qs-link-light" href="/pilot">See what&apos;s included</a>
-                </div>
-              </div>
-            </aside>
 
             <div className="qs-console" aria-label="Sample QuarkShield console view">
               <div className="qs-console-bar">
@@ -1592,7 +1526,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                   <button type="button" className="qs-btn qs-btn-primary" onClick={() => openAssessmentModal('Enterprise Demo')}>Request a briefing</button>
                   <a className="qs-link" href="https://www.tradewindai.com" target="_blank" rel="noopener">Find us on Tradewinds →</a>
                 </div>
-                <p className="qs-footnote">Viewing solution videos on Tradewinds requires a government login. Want to try it first? <a href="/pilot">Run a no-cost pilot on 25 endpoints</a>.</p>
+                <p className="qs-footnote">Viewing solution videos on Tradewinds requires a government login.</p>
               </div>
               <ol className="qs-steps" aria-label="How government customers buy through Tradewinds">
                 {GOV_STEPS.map((s, i) => (
@@ -1605,72 +1539,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
             </div>
           </section>
         </>
-      )}
-
-      {sitePage === 'pilot' && (
-        <section className="qs-wrap qs-page" aria-labelledby="page-title">
-          <p className="qs-kicker">Pathfinder Pilot · first {PILOT_SEATS} organizations</p>
-          <h1 id="page-title">25 endpoints of QuarkShield, at no cost, through {PILOT_END}.</h1>
-          <p className="qs-lead">
-            Six months of Enterprise QuarkShield on up to 25 of your endpoints, January to June 2027. Get your cryptographic inventory and a migration roadmap, then decide on a paid plan with real results in hand. Open to the first {PILOT_SEATS} organizations that apply by {PILOT_APPLY_BY}. No credit card.
-          </p>
-          <div className="qs-actions qs-pilot-cta">
-            <button type="button" className="qs-btn qs-btn-primary" onClick={() => openAssessmentModal('Pathfinder Pilot (25 endpoints)')}>Apply for the pilot</button>
-            <a className="qs-link" href="/pricing">Compare paid plans →</a>
-          </div>
-
-          <dl className="qs-pilot-facts">
-            <div><dt>Endpoints</dt><dd>25</dd></div>
-            <div><dt>Apply by</dt><dd>{PILOT_APPLY_BY}</dd></div>
-            <div><dt>Runs</dt><dd>Jan – Jun 2027</dd><dd className="qs-pilot-sub">Six months, ends {PILOT_END}</dd></div>
-            <div><dt>Cost</dt><dd>$0</dd></div>
-            <div><dt>Value at Enterprise rates</dt><dd>{PILOT_VALUE}</dd><dd className="qs-pilot-sub">{PILOT_MONTHLY} a month × 6</dd></div>
-          </dl>
-
-          <div className="qs-split qs-pilot-block">
-            <div className="qs-split-text">
-              <h2>What&apos;s included</h2>
-              <p className="qs-lead">The same features as Enterprise Pro, capped at 25 endpoints.</p>
-            </div>
-            <ul className="qs-checklist">
-              {PILOT_FEATURES.map((f) => <li key={f}>{f}</li>)}
-            </ul>
-          </div>
-
-          <div className="qs-split qs-pilot-block">
-            <div className="qs-split-text">
-              <h2>How the pilot runs</h2>
-              <p className="qs-lead">Results at set points, so you have what you need before the pilot ends.</p>
-            </div>
-            <ol className="qs-steps">
-              {PILOT_STEPS.map((st, i) => (
-                <li key={st.title}>
-                  <span className="qs-step-n">{String(i + 1).padStart(2, '0')}</span>
-                  <div><h3>{st.title}</h3><p>{st.body}</p></div>
-                </li>
-              ))}
-            </ol>
-          </div>
-
-          <div className="qs-split qs-pilot-block">
-            <div className="qs-split-text">
-              <h2>Who it&apos;s for</h2>
-              <p className="qs-lead">Federal agencies, defense contractors, critical infrastructure operators and regulated enterprises starting their post-quantum inventory.</p>
-            </div>
-            <ul className="qs-terms">
-              <li><b>Places are limited.</b> The first {PILOT_SEATS} organizations that apply by {PILOT_APPLY_BY}, one pilot each. Apply with a work email. All onboarding happens in the first two weeks of January 2027.</li>
-              <li><b>What we ask in return.</b> A named executive sponsor, a 30-minute feedback call each month, and, if the results are useful to you, permission to talk about a case study.</li>
-              <li><b>Federal agencies.</b> We sign a no-cost evaluation agreement. When you&apos;re ready to buy, QuarkShield is <a href="/#government">Awardable on the Tradewinds Solutions Marketplace</a>.</li>
-              <li><b>When the pilot ends.</b> Pilot licences stop on {PILOT_END}. To keep using QuarkShield after that, you subscribe to a paid plan and keep your data and setup; organizations that sign before {PILOT_END} get 20% off the first year.</li>
-              <li><b>The agreement.</b> Every pilot runs under the <a href="#evaluation" onClick={(e) => { e.preventDefault(); setLegalDoc('evaluation'); }}>QuarkShield Evaluation Agreement</a>, which you accept when you apply.</li>
-            </ul>
-          </div>
-
-          <div className="qs-pilot-final">
-            <h2>Start with 25 endpoints.</h2>
-            <button type="button" className="qs-btn qs-btn-primary" onClick={() => openAssessmentModal('Pathfinder Pilot (25 endpoints)')}>Apply for the pilot</button>
-          </div>
-        </section>
       )}
 
       {sitePage === 'pricing' && (
@@ -1691,10 +1559,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
               Annual <span className="save-pill">save ~17%</span>
             </button>
           </div>
-
-          <a className="qs-pilot-note" href="/pilot">
-            <b>Pathfinder Pilot:</b> 25 endpoints of Enterprise QuarkShield free for six months, January to {PILOT_END}, worth {PILOT_VALUE}. First {PILOT_SEATS} organizations that apply by {PILOT_APPLY_BY}. <span>See the pilot →</span>
-          </a>
 
           <div className="price-grid">
             {/* Entry Tier */}
@@ -2368,7 +2232,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
       )}
 
       {/* ===================== FINAL CTA ===================== */}
-      {sitePage !== 'pilot' && (
       <section className="qs-final">
         <div className="qs-wrap qs-final-inner">
           <h2>Start with one inventory. See your quantum exposure.</h2>
@@ -2377,7 +2240,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
           </button>
         </div>
       </section>
-      )}
       </main>
 
       {/* ===================== FOOTER ===================== */}
@@ -2399,7 +2261,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
               <a href="/">Platform</a>
               <a href="/#probe">TLS probe</a>
               <a href="/pricing">Pricing</a>
-              <a href="/pilot">Pathfinder Pilot</a>
               <a href="/download">Downloads</a>
               <a href="/quantum-risk">Risk calculator</a>
             </div>
@@ -2484,7 +2345,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                       'HNDL Assessment',
                       'Migration Planning',
                       'Enterprise Demo',
-                      'Pathfinder Pilot (25 endpoints)',
                       'Other'
                     ].map((interest) => {
                       const on = selectedInterests.includes(interest);
@@ -2900,7 +2760,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchConsole }) => 
                   <p>&quot;QuarkShield&quot; means the QuarkShield scanners and agents, console, Cloud Fleet service, APIs, QS Copilot, documentation, reports, scoring and grading methods, and every part of them, including updates, together with their user interface, screens, layouts, workflows, sequence and organization (their &quot;look and feel&quot;). &quot;Your Personnel&quot; means your employees, officers, contractors, consultants, agents and affiliates, and anyone else who gets access to QuarkShield through you.</p>
 
                   <h4>2. Evaluation licence</h4>
-                  <p>Subject to this Agreement, we grant you a limited, personal, revocable, non-exclusive, non-transferable and non-sublicensable licence to install and use QuarkShield during the evaluation period, only for your internal evaluation of whether to buy a subscription, only on systems you own or are authorized to assess, and only up to the number of endpoints we issue to you (25 for the Pathfinder Pilot). For the Pathfinder Pilot, the evaluation period ends on {PILOT_END}; for any other evaluation it ends 30 days after we issue access unless we agree otherwise in writing. QuarkShield is licensed, not sold. We reserve every right not expressly granted to you.</p>
+                  <p>Subject to this Agreement, we grant you a limited, personal, revocable, non-exclusive, non-transferable and non-sublicensable licence to install and use QuarkShield during the evaluation period, only for your internal evaluation of whether to buy a subscription, only on systems you own or are authorized to assess, and only up to the number of endpoints we issue to you (25 for the Pathfinder Pilot). For the Pathfinder Pilot, the evaluation period ends on June 30, 2027; for any other evaluation it ends 30 days after we issue access unless we agree otherwise in writing. QuarkShield is licensed, not sold. We reserve every right not expressly granted to you.</p>
 
                   <h4>3. Ownership</h4>
                   <p>We and our licensors own all right, title and interest, including all patent, copyright, trade secret, trademark and other intellectual property rights, in QuarkShield and in anything derived from it. If you or Your Personnel give us feedback or suggestions, you assign to us all rights in that feedback, and we may use it without restriction or payment. Your own data, CBOM and scan results remain yours.</p>
