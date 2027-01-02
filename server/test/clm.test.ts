@@ -18,6 +18,7 @@ import {
   checkGrantTime, checkGrantDevice, checkGrantSuccession, parseJob, checkJob, nameCovers, ClmError, Grant, Signed, kexGroupList,
 } from '../src/lib/clmAuthority';
 import { verifyRevocation, checkRevocationTime, REVOCATION_TYPE } from '../src/lib/clmAuthority';
+import { verifyEmergency, checkEmergencyTime, EMERGENCY_TYPE } from '../src/lib/clmAuthority';
 import { normalSerial, readCertToRevoke, parseRevocationResult, revocationTransition, parseConfirmResult, confirmTransition, confirmDelayMs, CONFIRM_GIVE_UP_MS } from '../src/lib/clmRevocations';
 import crypto from 'crypto';
 import { verifyChain, eventHash, GENESIS_HASH, ClmAuditExport, activityDetails } from '../src/lib/clmEvents';
@@ -34,8 +35,8 @@ import {
 
 interface Vectors {
   approver_public_key: string; helper_key_sha256: string; runner_key_sha256: string; now: string;
-  cases: { name: string; expect: 'grant' | 'enrollment' | 'revocation' | 'approver_key'; signed: Signed; valid: boolean; error?: string; time_error?: string }[];
-  jobs: { name: string; job: string; valid: boolean; error?: string }[];
+  cases: { name: string; expect: 'grant' | 'enrollment' | 'revocation' | 'emergency' | 'approver_key'; signed: Signed; valid: boolean; error?: string; time_error?: string }[];
+  jobs: { name: string; job: string; emergency_order?: Signed; valid: boolean; error?: string }[];
   audit: { name: string; export: ClmAuditExport; valid: boolean; error?: string }[];
   helper_public_key: string;
   step_roles: Record<string, string>;
@@ -80,6 +81,9 @@ test('signed objects: the server and the Go side agree on every shared case', ()
       else if (c.expect === 'revocation') {
         const r = verifyRevocation(signed, approver);
         timeErr = outcome(() => checkRevocationTime(r, now));
+      } else if (c.expect === 'emergency') {
+        const e = verifyEmergency(signed, approver);
+        timeErr = outcome(() => checkEmergencyTime(e, now));
       }
       else verifyApproverKey(signed);
     });
@@ -93,9 +97,15 @@ test('signed objects: the server and the Go side agree on every shared case', ()
 test('jobs are checked against the grant, and carry nothing of their own', () => {
   assert.ok(goodGrant);
   for (const c of V.jobs) {
-    const err = outcome(() => checkJob(parseJob(c.job), goodGrant!, now));
+    const err = outcome(() => {
+      const job = parseJob(c.job);
+      // An emergency job comes with the approver's order, checked like any signed object.
+      const order = c.emergency_order ? verifyEmergency(parseSigned(JSON.stringify(c.emergency_order)), approver) : null;
+      checkJob(job, goodGrant!, now, order);
+    });
     expectOutcome(c.name, err, c.valid, c.error);
   }
+  assert.ok(V.jobs.filter(c => c.emergency_order).length >= 10, 'the emergency job cases are missing');
 });
 
 test('audit chain: edits, removals and reordering are detected', () => {
@@ -714,6 +724,178 @@ test('scheduler: starts a renewal when one is due, and the install step waits fo
   const types = (await exportClmEvents(T)).events;
   verifyChain(await exportClmEvents(T));
   assert.ok(types.some(e => e.event_type === 'JOB_SCHEDULED' && e.actor === 'system' && e.body.includes('"trigger":"expiry"')));
+  await wipe();
+});
+
+test('emergency rotation: an order starts one job for each binding, past the window and the weekly limit', { skip }, async () => {
+  const { default: pool, initDb } = await import('../src/config/db');
+  const { leaseNextJob, reportJobResult, startJob } = await import('../src/lib/clmJobStore');
+  const { storeEmergency, listEmergencyOrders, EmergencyRefused } = await import('../src/lib/clmEmergency');
+  const { exportClmEvents } = await import('../src/lib/clmEvents');
+  await initDb();
+  const T = 'clmemgtest';
+  const wipe = async () => {
+    for (const t of ['clm_emergency_orders', 'clm_jobs', 'clm_grants', 'clm_bindings', 'clm_devices', 'clm_approver_keys', 'clm_job_events']) await pool.query(`DELETE FROM ${t} WHERE tenant_name = $1`, [T]);
+  };
+  await wipe();
+
+  // A real approver key, so the server checks a real signature.
+  const pair = crypto.generateKeyPairSync('ed25519');
+  const rawPub = pair.publicKey.export({ format: 'der', type: 'spki' }).subarray(12);
+  const kid = crypto.createHash('sha256').update(rawPub).digest('hex');
+  const sign = (body: Record<string, unknown>, key = pair.privateKey, keyId = kid): Signed => {
+    const text = Buffer.from(canonical(body), 'utf8');
+    return { type: 'quarkshield.clm.signed', alg: 'Ed25519', key_id: keyId, body: text.toString('base64'),
+      signature: crypto.sign(null, Buffer.concat([Buffer.from('QuarkShield CLM signed object v1\n'), text]), key).toString('base64') };
+  };
+  await pool.query(`INSERT INTO clm_approver_keys (tenant_name, key_id, public_key, label, status, statement, registered_by) VALUES ($1, $2, $3, 'Approver', 'active', 'x', 'test')`, [T, kid, rawPub.toString('base64')]);
+  const H = { id: 'dev_em_h', tenant: T, role: 'helper' as const, keySha256: 'e'.repeat(64) };
+  const R = { id: 'dev_em_r', tenant: T, role: 'runner' as const, keySha256: V.runner_key_sha256 };
+  for (const d of [H, R]) {
+    await pool.query(`INSERT INTO clm_devices (id, tenant_name, role, host, public_key, key_sha256, key_protection, enrollment, approver_key_id) VALUES ($1, $2, $3, 'h', 'x', $4, 'software', 'x', $5)`,
+      [d.id, T, d.role, d.keySha256, kid]);
+  }
+  // The good grant of the shared cases: three renewals a week, windows on SAT and SUN 01:00 to 05:00 UTC, no backup CA.
+  const good = Buffer.from(V.cases.find(c => c.name === 'good grant')!.signed.body, 'base64').toString('latin1');
+  const withBackup = (() => { const g = JSON.parse(good); g.ca.backup_connector = 'backup-ca'; return canonical(g); })();
+  const [A, B, C, D, P, K] = ['bnd_em_a', 'bnd_em_b', 'bnd_em_c', 'bnd_em_d', 'bnd_em_paused', 'bnd_em_backup'];
+  for (const b of [A, B, C, D, P, K]) {
+    await pool.query(`INSERT INTO clm_bindings (id, tenant_name, device_id, label, created_by, paused) VALUES ($1, $2, $3, 'x', 'test', $4)`, [b, T, H.id, b === P]);
+    await pool.query(`INSERT INTO clm_grants (binding_id, version, grant_id, tenant_name, body, body_sha256, signature, approver_key_id, runner_keys, expires_at, created_by)
+                      VALUES ($1, 3, 'grt_01', $2, $3, 'x', 'x', $4, $5, '2027-12-16T00:00:00Z', 'test')`, [b, T, b === K ? withBackup : good, kid, [R.keySha256]]);
+  }
+  const t0 = new Date(Math.floor(Date.now() / 1000) * 1000);
+  const iso = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const orderBody = (id: string, bindings: string[], change: Record<string, unknown> = {}) => ({
+    type: EMERGENCY_TYPE, order_id: id, tenant: T, reason: 'key_compromise', use_backup_ca: false,
+    bindings: bindings.map(b => ({ binding_id: b, grant_id: 'grt_01', grant_version: 3 })),
+    issued_at: iso(t0), expires_at: iso(new Date(t0.getTime() + 2 * 86400000)), ...change,
+  });
+  const by = { email: 'admin@example.com', actor: 'user:admin@example.com' };
+  const refused = async (p: Promise<unknown>, status: number, text: RegExp) => {
+    await assert.rejects(p, (e: any) => e instanceof EmergencyRefused && e.status === status && text.test(e.message), `expected ${status} ${text}`);
+  };
+  const count = async (table: string) => (await pool.query(`SELECT COUNT(*)::int AS n FROM ${table} WHERE tenant_name = $1`, [T])).rows[0].n;
+
+  // Refusals at upload. None of them leaves an order or a job behind.
+  const other = crypto.generateKeyPairSync('ed25519');
+  await refused(storeEmergency(T, sign(orderBody('emg_no1', [A]), other.privateKey, 'f'.repeat(64)), by, t0), 400, /not signed by an active approver key/);
+  await refused(storeEmergency(T, sign(orderBody('emg_no2', [A]), other.privateKey), by, t0), 400, /signed by a different key|signature/);
+  await refused(storeEmergency(T, sign(orderBody('emg_no3', [A], { tenant: 'someoneelse' })), by, t0), 400, /for tenant "someoneelse"/);
+  await refused(storeEmergency(T, sign(orderBody('emg_no4', [A], { issued_at: iso(new Date(t0.getTime() - 3 * 86400000)), expires_at: iso(new Date(t0.getTime() - 86400000)) })), by, t0), 400, /has expired/);
+  await refused(storeEmergency(T, sign(orderBody('emg_no5', [A], { all_bindings: true })), by, t0), 400, /unknown field/);
+  await refused(storeEmergency(T, { ...sign(orderBody('emg_no6', [A])), signature: sign(orderBody('emg_no6', [B])).signature }, by, t0), 400, /signature|signed/);
+  await refused(storeEmergency(T, sign(orderBody('emg_no7', [A, 'bnd_of_another_tenant'])), by, t0), 400, /nothing was started.*bnd_of_another_tenant: This tenant has no binding/);
+  await refused(storeEmergency(T, sign({ ...orderBody('emg_no8', [A]), bindings: [{ binding_id: A, grant_id: 'grt_01', grant_version: 2 }] }), by, t0), 409, /signed against grant grt_01 version 2, but grt_01 version 3 is the newest/);
+  await refused(storeEmergency(T, sign(orderBody('emg_no9', [A], { use_backup_ca: true })), by, t0), 409, /backup certificate authority.*names none/);
+  await refused(storeEmergency(T, sign(orderBody('emg_no10', [A, P])), by, t0), 409, /bnd_em_paused: This binding is paused/);
+  assert.deepEqual([await count('clm_emergency_orders'), await count('clm_jobs')], [0, 0]);
+  assert.ok(!(await exportClmEvents(T)).events.some(e => e.event_type === 'EMERGENCY_ORDERED'), 'a refused order left an event');
+
+  // A helper that is switching certificates right now is not interrupted, and the order starts nothing.
+  const mid = await startJob(pool as any, T, D, { trigger: 'manual', createdBy: 'x', actor: 'user:x' }, t0);
+  assert.ok('job' in mid);
+  await pool.query(`UPDATE clm_jobs SET state = 'DEPLOYED' WHERE id = $1`, [(mid as any).job.id]);
+  try {
+    await storeEmergency(T, sign(orderBody('emg_no11', [A, D])), by, t0);
+    assert.fail('an order was taken while a helper was switching certificates');
+  } catch (e: any) {
+    assert.ok(e instanceof EmergencyRefused && e.status === 409 && /switching certificates/.test(e.message));
+    assert.deepEqual(e.problems, [{ bindingId: D, reason: e.problems[0].reason }]);
+  }
+  // A job that stopped for a person is not written over either.
+  await pool.query(`UPDATE clm_jobs SET state = 'NEEDS_ATTENTION' WHERE binding_id = $1`, [D]);
+  await refused(storeEmergency(T, sign(orderBody('emg_no12', [D])), by, t0), 409, /needs a person to look at the host/);
+  assert.deepEqual([await count('clm_emergency_orders'), await count('clm_jobs')], [0, 1]);
+
+  // A is in the middle of an ordinary renewal. B has used up the three renewals a week its grant allows.
+  const ordinary = await startJob(pool as any, T, A, { trigger: 'manual', createdBy: 'x', actor: 'user:x' }, t0) as { job: any };
+  await leaseNextJob(H, t0);
+  await reportJobResult(H, ordinary.job.id, { step: 'GENERATE_KEY_AND_CSR', outcome: 'done', csrPem: '-----BEGIN CERTIFICATE REQUEST-----\nMIIB\n-----END CERTIFICATE REQUEST-----\n' }, t0);
+  for (let i = 0; i < 3; i++) {
+    await pool.query(`INSERT INTO clm_jobs (id, tenant_name, binding_id, grant_id, grant_version, trigger, state, active, created_by, created_at, closed_at)
+                      VALUES ($1, $2, $3, 'grt_01', 3, 'manual', 'CLOSED', false, 'x', $4, $4)`, [`job_${String(i).repeat(20)}`, T, B, new Date(t0.getTime() - (i + 1) * 3600000)]);
+  }
+  const limit = await startJob(pool as any, T, B, { trigger: 'manual', createdBy: 'x', actor: 'user:x' }, t0);
+  assert.ok('refusal' in limit && limit.refusal[0] === 429, 'the weekly limit of the grant does not hold for an ordinary renewal');
+  // C has an ordinary renewal that started long before the order.
+  const older = await startJob(pool as any, T, C, { trigger: 'manual', createdBy: 'x', actor: 'user:x' }, new Date(t0.getTime() - 3600000)) as { job: any };
+
+  const signed = sign(orderBody('emg_ok1', [B, A]));
+  const out = await storeEmergency(T, signed, by, t0);
+  assert.equal(out.alreadyOnRecord, false);
+  assert.deepEqual([out.order.id, out.order.reason, out.order.useBackupCa, out.order.bindingCount, out.order.createdBy], ['emg_ok1', 'key_compromise', false, 2, 'admin@example.com']);
+  assert.deepEqual(out.order.jobs.map(j => [j.bindingId, j.state, j.inProgress]), [[A, 'SCHEDULED', true], [B, 'SCHEDULED', true]]);
+  const [JA, JB] = out.order.jobs.map(j => j.id);
+  const row = async (id: string) => (await pool.query(`SELECT * FROM clm_jobs WHERE id = $1`, [id])).rows[0];
+  // The ordinary renewal on A gave way.
+  const gone = await row(ordinary.job.id);
+  assert.deepEqual([gone.state, gone.active, gone.error_code], ['CANCELLED', false, 'superseded_by_emergency']);
+  assert.deepEqual([(await row(JA)).trigger, (await row(JA)).emergency_order_id, (await row(JA)).created_by], ['emergency', 'emg_ok1', 'admin@example.com']);
+
+  // The same file again changes nothing. Another order under the same ID is refused.
+  const again = await storeEmergency(T, signed, by, new Date(t0.getTime() + 60000));
+  assert.deepEqual([again.alreadyOnRecord, again.order.jobs.length], [true, 2]);
+  await refused(storeEmergency(T, sign(orderBody('emg_ok1', [C])), by, t0), 409, /different order already uses this order ID/);
+  // A second order for a binding that is being rotated is refused, and C is left alone.
+  await refused(storeEmergency(T, sign(orderBody('emg_no13', [A, C])), by, t0), 409, /already has an emergency rotation in progress/);
+  assert.equal((await row(older.job.id)).state, 'SCHEDULED');
+  assert.equal(await count('clm_emergency_orders'), 1);
+
+  // Emergency jobs are handed out before the older ordinary one, each with the signed order.
+  const first = await leaseNextJob(H, t0);
+  const second = await leaseNextJob(H, t0);
+  assert.deepEqual([first!.job.job_id, second!.job.job_id].sort(), [JA, JB].sort());
+  assert.deepEqual([first!.job.trigger, first!.job.step], ['emergency', 'GENERATE_KEY_AND_CSR']);
+  assert.deepEqual([first!.data.emergency_order, second!.data.emergency_order], [signed, signed], 'the device does not get the exact signed order');
+  const third = await leaseNextJob(H, t0);
+  assert.deepEqual([third!.job.job_id, third!.data.emergency_order], [older.job.id, undefined], 'an ordinary job came with an emergency order');
+  const csr = '-----BEGIN CERTIFICATE REQUEST-----\nMIIB\n-----END CERTIFICATE REQUEST-----\n';
+  await reportJobResult(H, JA, { step: 'GENERATE_KEY_AND_CSR', outcome: 'done', csrPem: csr }, t0);
+  const toRunner = await leaseNextJob(R, t0);
+  assert.deepEqual([toRunner!.job.job_id, toRunner!.job.step, toRunner!.data.csr_pem, toRunner!.data.emergency_order], [JA, 'ORDER', csr, signed]);
+
+  // The install step does not wait for the grant's weekend window. The ordinary one does.
+  const pem = testCert(90);
+  const fp = readInstalledCert(pem).fingerprintSha256;
+  const issue = (id: string) => pool.query(`UPDATE clm_jobs SET state = 'ISSUED', attempts = 0, lease_device_id = NULL, lease_expires_at = NULL, certificate_pem = $2, cert_fingerprint = $3 WHERE id = $1`, [id, pem, fp]);
+  await issue(JA);
+  await issue(older.job.id);
+  await pool.query(`UPDATE clm_jobs SET lease_device_id = NULL, lease_expires_at = NULL WHERE id = $1`, [JB]);
+  const wed = new Date('2027-01-06T12:00:00Z');
+  // Both emergency jobs are offered, in either order: one to install, one to start.
+  const offered = [await leaseNextJob(H, wed), await leaseNextJob(H, wed)];
+  assert.deepEqual(offered.map(l => `${l!.job.job_id}:${l!.job.step}`).sort(), [`${JA}:DEPLOY`, `${JB}:GENERATE_KEY_AND_CSR`].sort());
+  const deploy = offered.find(l => l!.job.job_id === JA)!;
+  assert.deepEqual([deploy.data.certificate_pem, deploy.data.emergency_order], [pem, signed]);
+  await reportJobResult(H, JA, { step: 'DEPLOY', outcome: 'done', fingerprintSha256: fp }, wed);
+  const verify = await leaseNextJob(H, wed);
+  assert.deepEqual([verify!.job.job_id, verify!.job.step, verify!.data.emergency_order], [JA, 'VERIFY', signed]);
+  assert.equal(await leaseNextJob(H, wed), null, 'an ordinary install was offered outside the window');
+  assert.equal(new Date((await row(older.job.id)).not_before).toISOString(), '2027-01-09T01:00:00.000Z', 'the ordinary install was not set aside until the window');
+
+  // The order's jobs do not count against the renewals that follow.
+  await pool.query(`UPDATE clm_jobs SET state = 'CLOSED', active = false, closed_at = $2 WHERE emergency_order_id = 'emg_ok1' AND tenant_name = $1`, [T, wed]);
+  await pool.query(`DELETE FROM clm_jobs WHERE tenant_name = $1 AND binding_id = $2 AND emergency_order_id IS NULL`, [T, B]);
+  assert.ok('job' in await startJob(pool as any, T, B, { trigger: 'manual', createdBy: 'x', actor: 'user:x' }, wed), 'an emergency job used up the weekly limit');
+
+  // The backup CA is taken only for a grant that names one.
+  const backup = await storeEmergency(T, sign(orderBody('emg_ok2', [K], { use_backup_ca: true, reason: 'ca_incident' })), by, t0);
+  assert.deepEqual([backup.order.useBackupCa, backup.order.reason, backup.order.jobs.length], [true, 'ca_incident', 1]);
+
+  const list = await listEmergencyOrders(T);
+  assert.deepEqual(list.map(o => [o.id, o.jobs.length]).sort(), [['emg_ok1', 2], ['emg_ok2', 1]]);
+  assert.deepEqual(list.find(o => o.id === 'emg_ok1')!.jobs.map(j => j.state), ['CLOSED', 'CLOSED']);
+  assert.deepEqual(await listEmergencyOrders('someoneelse'), []);
+
+  const chain = await exportClmEvents(T);
+  verifyChain(chain);
+  const ev = (type: string) => chain.events.filter(e => e.event_type === type).map(e => JSON.parse(e.body));
+  assert.deepEqual(ev('EMERGENCY_ORDERED').map(d => [d.order_id, d.reason, d.use_backup_ca, d.binding_ids, d.approver_key_id]),
+    [['emg_ok1', 'key_compromise', false, [A, B], kid], ['emg_ok2', 'ca_incident', true, [K], kid]]);
+  assert.equal(ev('JOB_SCHEDULED').filter(d => d.trigger === 'emergency' && d.emergency_order_id === 'emg_ok1' && d.reason === 'key_compromise').length, 2);
+  assert.deepEqual(ev('JOB_CANCELLED').filter(d => d.emergency_order_id).map(d => [d.binding_id, d.from_state, d.emergency_order_id]), [[A, 'KEY_READY', 'emg_ok1']]);
+  assert.ok(!JSON.stringify(chain).includes('BEGIN CERTIFICATE'), 'the audit log holds a certificate');
   await wipe();
 });
 

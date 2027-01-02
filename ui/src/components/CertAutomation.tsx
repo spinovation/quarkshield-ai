@@ -39,6 +39,7 @@ interface Binding {
 }
 interface Job {
   id: string; bindingId: string; grantVersion: number; trigger: string; kind?: string; state: string; inProgress: boolean; attempts: number;
+  emergencyOrderId?: string | null;
   retryAt: string | null; waitingForWindowUntil: string | null;
   certificate: { fingerprintSha256: string; serial: string | null; notAfter: string } | null;
   errorCode: string | null; errorMessage: string | null; createdBy: string; createdAt: string; updatedAt: string; closedAt: string | null;
@@ -53,9 +54,15 @@ interface Revocation {
     closedAt: string | null; revokedAt: string | null; source: string | null; message: string | null;
   } | null;
 }
-interface Data { license: License; bindings: Binding[]; jobs: Job[]; revocations: Revocation[]; devices: Device[]; keys: ApproverKey[]; maxKeys: number }
+/** The approver's signed order to replace the certificates of some bindings at once, with the renewals it started. */
+interface EmergencyOrder {
+  id: string; reason: string; useBackupCa: boolean; bindingCount: number; expiresAt: string; createdBy: string; createdAt: string;
+  jobs: { id: string; bindingId: string; state: string; inProgress: boolean; errorMessage: string | null;
+    certificate: { fingerprintSha256: string; notAfter: string } | null; closedAt: string | null }[];
+}
+interface Data { license: License; bindings: Binding[]; jobs: Job[]; revocations: Revocation[]; emergencies: EmergencyOrder[]; devices: Device[]; keys: ApproverKey[]; maxKeys: number }
 
-type Section = 'certs' | 'jobs' | 'revocations' | 'devices' | 'keys';
+type Section = 'certs' | 'jobs' | 'emergency' | 'revocations' | 'devices' | 'keys';
 
 const GREEN = '#15803d', AMBER = '#b45309', ORANGE = '#c2410c', RED = '#b91c1c', CYAN = '#0369a1', GREY = '#64748b';
 
@@ -88,6 +95,9 @@ const CONFIRMATION: Record<NonNullable<Revocation['confirmation']>['state'], { l
   PENDING: { label: 'Requested, not yet confirmed', color: CYAN }, CONFIRMED: { label: 'Revoked and confirmed', color: GREEN },
   NOT_PUBLISHED: { label: 'Requested, cannot be confirmed', color: GREY }, UNCONFIRMED: { label: 'Requested, not confirmed', color: AMBER },
   EXPIRED: { label: 'Requested, expired before confirmed', color: GREY },
+};
+const EMERGENCY_REASON: Record<string, string> = {
+  key_compromise: 'A private key may be known to someone else', ca_incident: 'The certificate authority is replacing certificates',
 };
 const REASON: Record<string, string> = {
   unspecified: 'No reason given', key_compromise: 'The private key may be known to someone else',
@@ -170,7 +180,11 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
   const [open, setOpen] = useState<string | null>(initialOpen || null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
-  const [form, setForm] = useState<null | 'binding' | 'grant' | 'code' | 'key' | 'revocation'>(null);
+  const [form, setForm] = useState<null | 'binding' | 'grant' | 'code' | 'key' | 'revocation' | 'emergency'>(null);
+  // What the administrator has ticked while preparing an emergency order for the approver.
+  const [urgentPick, setUrgentPick] = useState<string[]>([]);
+  const [urgentReason, setUrgentReason] = useState<'key_compromise' | 'ca_incident'>('key_compromise');
+  const [urgentBackup, setUrgentBackup] = useState(false);
   const [certText, setCertText] = useState('');
   const [jobBinding, setJobBinding] = useState('');
   // Results that are shown once and are needed by someone else.
@@ -205,10 +219,10 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
     try {
       const license: License = await call('GET', '/license');
       if (license.state === 'none') {
-        if (alive.current) { setData({ license, bindings: [], jobs: [], revocations: [], devices: [], keys: [], maxKeys: 0 }); setError(null); }
+        if (alive.current) { setData({ license, bindings: [], jobs: [], revocations: [], emergencies: [], devices: [], keys: [], maxKeys: 0 }); setError(null); }
       } else {
-        const [b, j, d, k, v] = await Promise.all([call('GET', '/bindings'), call('GET', '/jobs'), call('GET', '/devices'), call('GET', '/approver-keys'), call('GET', '/revocations')]);
-        if (alive.current) { setData({ license, bindings: b.bindings, jobs: j.jobs, revocations: v.revocations, devices: d.devices, keys: k.keys, maxKeys: k.maxActive }); setError(null); }
+        const [b, j, d, k, v, e] = await Promise.all([call('GET', '/bindings'), call('GET', '/jobs'), call('GET', '/devices'), call('GET', '/approver-keys'), call('GET', '/revocations'), call('GET', '/emergency-orders')]);
+        if (alive.current) { setData({ license, bindings: b.bindings, jobs: j.jobs, revocations: v.revocations, emergencies: e.orders, devices: d.devices, keys: k.keys, maxKeys: k.maxActive }); setError(null); }
       }
     } catch (err: any) {
       if (alive.current) setError(err.message || 'Could not load certificate automation.');
@@ -273,7 +287,15 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
   );
   if (!data) return null;
 
-  const { license, bindings, jobs, revocations, devices, keys } = data;
+  const { license, bindings, jobs, revocations, emergencies, devices, keys } = data;
+  // An emergency order replaces certificates. A listener with a key exchange grant, or a binding without a grant, cannot be in one.
+  const urgentChoices = bindings.filter(b => b.grant && b.grant.kind !== 'key_exchange');
+  const urgentPicked = urgentChoices.filter(b => urgentPick.includes(b.id));
+  const urgentCommand = [
+    `quarkshield-approver sign-emergency --key approver.key --reason ${urgentReason}${urgentBackup ? ' --backup-ca' : ''}`,
+    ...urgentPicked.map(b => `  --grant <signed grant file of "${b.label}", ${b.grant!.grantId} version ${b.grant!.version}>`),
+    '  --out emergency.signed.json',
+  ].join(' \\\n');
   const lic = LICENSE[license.state];
   const active = license.state === 'active';
   const mayAdd = canManage && active;
@@ -305,7 +327,7 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
   if (license.state === 'none') return null;
 
   const sections: [Section, string, number][] = [
-    ['certs', 'Managed certificates', bindings.length], ['jobs', 'Renewals', jobs.length], ['revocations', 'Revocations', revocations.length],
+    ['certs', 'Managed certificates', bindings.length], ['jobs', 'Renewals', jobs.length], ['emergency', 'Emergency rotation', emergencies.length], ['revocations', 'Revocations', revocations.length],
     ['devices', 'Devices', devices.filter(d => d.status === 'active').length], ['keys', 'Approver keys', activeKeys],
   ];
 
@@ -524,6 +546,7 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
             </div>
           ) : shownJobs.map(j => {
             const kx = j.kind === 'key_exchange';
+            const urgent = !!j.emergencyOrderId;
             const s = j.waitingForWindowUntil ? { label: 'Waiting for a window', color: AMBER } : (kx ? KEX_JOB : JOB)[j.state] || { label: j.state, color: GREY };
             const b = bindingById.get(j.bindingId);
             return (
@@ -531,7 +554,7 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
                 <span style={{ flex: '1 1 220px', minWidth: 0 }}>
                   <span style={{ fontWeight: 700, color: '#0f172a', overflowWrap: 'anywhere' }}>{b?.label || j.bindingId}</span>
                   <span style={{ display: 'block', fontSize: '0.74rem', ...muted }}>
-                    {kx && 'Key exchange change · '}{j.trigger === 'expiry' || j.trigger === 'ari' ? 'Started automatically' : `Started by ${j.createdBy}`} · {when(j.createdAt)}
+                    {kx && 'Key exchange change · '}{urgent && 'Emergency rotation · '}{j.trigger === 'expiry' || j.trigger === 'ari' ? 'Started automatically' : urgent ? `Order uploaded by ${j.createdBy}` : `Started by ${j.createdBy}`} · {when(j.createdAt)}
                   </span>
                 </span>
                 <span style={{ flex: '2 1 260px', minWidth: 0, fontSize: '0.78rem', overflowWrap: 'anywhere' }}>
@@ -541,6 +564,7 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
                     : kx && j.state === 'ROLLED_BACK' ? 'The change was not kept. The previous setting is in place.'
                     : j.waitingForWindowUntil ? `The certificate is issued. It is installed when the maintenance window opens, ${when(j.waitingForWindowUntil)}.`
                     : j.state === 'RETRY_WAIT' ? `Attempt ${j.attempts} did not finish. The next try is after ${when(j.retryAt)}.`
+                    : j.state === 'NEEDS_ATTENTION' && j.errorCode === 'old_key_compromised' ? 'The new certificate is not in service yet, and the helper did not put the old one back because its key may be known to someone else. Check the web server now, then cancel this renewal to close it.'
                     : j.state === 'NEEDS_ATTENTION' ? 'The helper could not finish or undo the switch. Check the web server, then cancel this renewal to close it.'
                     : j.state === 'CLOSED' && j.certificate ? `New certificate installed. It ends ${day(j.certificate.notAfter)}.`
                     : j.inProgress ? 'In progress.' : j.closedAt ? `Ended ${when(j.closedAt)}.` : ''}
@@ -554,6 +578,114 @@ export const CertAutomation: React.FC<{ tenant: string; canManage: boolean; init
                       onConfirm={() => act(kx ? 'The key exchange change was cancelled.' : 'The renewal was cancelled. The certificate is not renewed automatically for one day.', () => call('POST', `/jobs/${j.id}/cancel`))} />
                   )}
                 </span>
+              </div>
+            );
+          })}
+        </>
+      )}
+
+      {/* EMERGENCY ROTATION */}
+      {section === 'emergency' && (
+        <>
+          <div style={{ ...card(), ...muted, marginBottom: '0.8rem' }}>
+            An emergency rotation replaces certificates now, without waiting for a maintenance window and without counting against the weekly limit in the grant. Use it when a private key may be known to someone else, or when the certificate authority is about to revoke certificates. Only your approver can order it, with <span style={mono}>quarkshield-approver sign-emergency</span>. Each device checks the signed order before it acts. Everything else still follows the grant: the names, the key rules, the reload and the check afterwards.
+          </div>
+          {mayAdd && (
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.8rem' }}>
+              <button style={button} onClick={() => toggleForm('emergency')} aria-expanded={form === 'emergency'}><Upload size={13} /> Upload a signed emergency order</button>
+            </div>
+          )}
+          {form === 'emergency' && (
+            <form style={{ ...card(), marginBottom: '0.8rem' }} onSubmit={e => {
+              e.preventDefault();
+              const order = parseSigned();
+              if (order) act('The emergency order was accepted. A renewal was started for each certificate it names.',
+                () => call('POST', '/emergency-orders', { order }), () => { setForm(null); setSignedText(''); });
+            }}>
+              <div style={{ fontWeight: 700, color: '#0f172a' }}>Upload a signed emergency order</div>
+              <div style={{ ...muted, marginBottom: '0.5rem' }}>The console checks the signature, stores the order and starts one renewal for each certificate it names. A renewal already running for one of them is cancelled. If any of them cannot start, nothing starts.</div>
+              <input type="file" accept=".json,application/json" aria-label="Signed emergency order file" onChange={e => readJsonFile(e.target.files?.[0], setSignedText)} style={{ marginBottom: '0.5rem', color: GREY }} />
+              <textarea required rows={5} value={signedText} onChange={e => setSignedText(e.target.value)} aria-label="Signed emergency order" placeholder="Or paste the contents of emergency.signed.json" style={{ ...field, ...mono }} />
+              <button type="submit" style={{ ...primary, marginTop: '0.5rem' }} disabled={busy}><Upload size={13} /> Upload and start</button>
+            </form>
+          )}
+
+          {mayAdd && urgentChoices.length > 0 && (
+            <div style={{ ...card(), marginBottom: '0.8rem' }}>
+              <div style={{ fontWeight: 700, color: '#0f172a' }}>Prepare an order for your approver</div>
+              <div style={{ ...muted, marginBottom: '0.6rem' }}>Choose the certificates to replace. The console writes the command for the approver. It cannot sign the order.</div>
+              <fieldset style={{ border: 'none', padding: 0, margin: '0 0 0.6rem' }}>
+                <legend style={{ fontWeight: 600, color: '#0f172a', padding: 0, marginBottom: 4 }}>Certificates</legend>
+                {urgentChoices.map(b => (
+                  <label key={b.id} style={{ display: 'flex', gap: 8, alignItems: 'baseline', padding: '2px 0' }}>
+                    <input type="checkbox" checked={urgentPick.includes(b.id)} onChange={e => setUrgentPick(e.target.checked ? [...urgentPick, b.id] : urgentPick.filter(x => x !== b.id))} />
+                    <span><span style={{ fontWeight: 600, color: '#0f172a' }}>{b.label}</span> <span style={muted}>on {b.host} · {b.grant!.names.join(', ')}</span></span>
+                  </label>
+                ))}
+              </fieldset>
+              <label style={{ display: 'block', maxWidth: 420, marginBottom: '0.5rem' }}>Reason
+                <select value={urgentReason} onChange={e => setUrgentReason(e.target.value as typeof urgentReason)} style={field}>
+                  <option value="key_compromise">A private key may be known to someone else</option>
+                  <option value="ca_incident">The certificate authority is replacing certificates</option>
+                </select>
+              </label>
+              {urgentReason === 'key_compromise' && <div style={{ color: AMBER, fontSize: '0.78rem', marginBottom: '0.5rem' }}>With this reason the helper never puts the old certificate back. If the new one cannot be put in service, the renewal stops and a person must look at the web server.</div>}
+              <label style={{ display: 'flex', gap: 8, alignItems: 'baseline', marginBottom: '0.6rem' }}>
+                <input type="checkbox" checked={urgentBackup} onChange={e => setUrgentBackup(e.target.checked)} />
+                <span>Order from the backup certificate authority <span style={muted}>(only when every chosen grant names one)</span></span>
+              </label>
+              {urgentPicked.length === 0 ? <div style={muted}>Choose at least one certificate to see the command.</div> : (
+                <>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span style={{ fontWeight: 600, color: '#0f172a' }}>Send this to your approver</span>
+                    <Copyable text={urgentCommand} label="Copy the command" />
+                  </div>
+                  <pre style={{ ...mono, margin: '0.4rem 0 0', color: '#0f172a', whiteSpace: 'pre-wrap' }}>{urgentCommand}</pre>
+                  <div style={{ ...muted, fontSize: '0.76rem', marginTop: '0.4rem' }}>The approver replaces each part in angle brackets with the signed grant file they kept for that certificate, reads what the tool shows, and signs. Then upload <span style={mono}>emergency.signed.json</span> here. To revoke the old certificates afterwards, use Revocations.</div>
+                </>
+              )}
+            </div>
+          )}
+
+          {emergencies.length === 0 ? (
+            <div style={{ ...card(), ...muted }}>No emergency orders yet.</div>
+          ) : emergencies.map(o => {
+            const open = o.jobs.filter(j => j.inProgress && j.state !== 'NEEDS_ATTENTION').length;
+            const stuck = o.jobs.filter(j => ['NEEDS_ATTENTION', 'FAILED', 'ROLLED_BACK'].includes(j.state)).length;
+            const done = o.jobs.filter(j => j.state === 'CLOSED').length;
+            const s = stuck ? { label: 'Needs attention', color: RED } : open ? { label: 'In progress', color: CYAN }
+              : done === o.jobs.length && done > 0 ? { label: 'Done', color: GREEN } : { label: 'Ended', color: GREY };
+            return (
+              <div key={o.id} style={{ ...card(), marginBottom: '0.6rem', borderLeft: `3px solid ${s.color}` }}>
+                <div style={{ display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <span style={{ flex: '1 1 300px', minWidth: 0 }}>
+                    <span style={{ fontWeight: 700, color: '#0f172a' }}>{EMERGENCY_REASON[o.reason] || o.reason}</span>
+                    <span style={{ display: 'block', fontSize: '0.74rem', ...muted }}>
+                      Uploaded by {o.createdBy} · {when(o.createdAt)} · {plural(o.bindingCount, 'certificate')}{o.useBackupCa ? ' · from the backup certificate authority' : ''}
+                    </span>
+                    <span style={{ display: 'block', ...mono, ...muted }}>{o.id}</span>
+                  </span>
+                  <span style={{ fontSize: '0.78rem' }}>{done} of {o.jobs.length} replaced{stuck ? `, ${stuck} stopped` : ''}</span>
+                  <Chip {...s} />
+                </div>
+                <div style={{ marginTop: '0.5rem', borderTop: '1px solid #e2e8f0' }}>
+                  {o.jobs.map(j => {
+                    const js = JOB[j.state] || { label: j.state, color: GREY };
+                    return (
+                      <div key={j.id} style={{ display: 'flex', gap: '0.8rem', alignItems: 'baseline', flexWrap: 'wrap', padding: '0.35rem 0', borderBottom: '1px solid #f1f5f9', fontSize: '0.78rem' }}>
+                        <span style={{ flex: '1 1 200px', minWidth: 0, fontWeight: 600, color: '#0f172a', overflowWrap: 'anywhere' }}>{bindingById.get(j.bindingId)?.label || j.bindingId}</span>
+                        <span style={{ flex: '2 1 260px', minWidth: 0, overflowWrap: 'anywhere' }}>
+                          {j.state === 'CLOSED' && j.certificate ? `New certificate installed. It ends ${day(j.certificate.notAfter)}.`
+                            : j.state === 'CANCELLED' ? `Cancelled ${when(j.closedAt)}. The certificate was not replaced by this order.`
+                            : j.errorMessage ? <span style={{ color: j.state === 'RETRY_WAIT' ? AMBER : '#b91c1c' }}>{sentence(j.errorMessage)}</span>
+                            : j.inProgress ? 'In progress.' : ''}
+                        </span>
+                        <Chip {...js} />
+                      </div>
+                    );
+                  })}
+                </div>
+                {stuck > 0 && <div style={{ fontSize: '0.76rem', marginTop: '0.4rem', color: '#b91c1c' }}>Open Renewals to see each stopped renewal and to close it once the web server has been checked.</div>}
               </div>
             );
           })}

@@ -90,6 +90,9 @@ type LeasedJob struct {
 		// ReplacesPEM comes with an ORDER step: the certificate in use that the order
 		// renews, when the grant asks for renewal information.
 		ReplacesPEM string `json:"replaces_certificate_pem"`
+		// EmergencyOrder comes with every step of an emergency job: the approver's
+		// signed order. The device checks it against the approver key it pinned.
+		EmergencyOrder *Signed `json:"emergency_order"`
 	} `json:"data"`
 }
 

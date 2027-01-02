@@ -963,6 +963,200 @@
       "time_error": "dated in the future"
     },
     {
+      "name": "good emergency order",
+      "expect": "emergency",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSIsImdyYW50X3ZlcnNpb24iOjN9XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMTJUMDA6MDA6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLmVtZXJnZW5jeV9yb3RhdGlvbiIsInVzZV9iYWNrdXBfY2EiOmZhbHNlfQ==",
+        "signature": "k6CFy7BXsUtpTpX43iwsRA0ourdVEslJS7lzsEio4uXlmP020VYAkvuKM5ZZswJBCxzwFE6fWCIaLPGtVRAnCQ=="
+      },
+      "valid": true
+    },
+    {
+      "name": "emergency order signed by another key",
+      "expect": "emergency",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "f015842aadb28acf1fecc5644e697d8064b6796fe3d5119ae3e7b3566713964d",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSIsImdyYW50X3ZlcnNpb24iOjN9XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMTJUMDA6MDA6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLmVtZXJnZW5jeV9yb3RhdGlvbiIsInVzZV9iYWNrdXBfY2EiOmZhbHNlfQ==",
+        "signature": "TlVhAer39YltPMwyzK/H/nEYLpX/jIMFlsmPCGavH9HoDld/W1iMKL66/UnmRSULZxhxHBbQzUOIDbCCvzezBA=="
+      },
+      "valid": false,
+      "error": "signed by a different key"
+    },
+    {
+      "name": "emergency order with an unknown reason",
+      "expect": "emergency",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSIsImdyYW50X3ZlcnNpb24iOjN9XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMTJUMDA6MDA6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImF1ZGl0IiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLmVtZXJnZW5jeV9yb3RhdGlvbiIsInVzZV9iYWNrdXBfY2EiOmZhbHNlfQ==",
+        "signature": "+kIoEkk0kf5Q5iSsIj9380EwM2I+VGE5YxACLc+dRGM4W+yA3kK7D2O56i3skMTKQXQBJOnzyf1HdEQSlpKVCQ=="
+      },
+      "valid": false,
+      "error": "emergency.reason"
+    },
+    {
+      "name": "emergency order with an extra field",
+      "expect": "emergency",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJhbGxfYmluZGluZ3MiOnRydWUsImJpbmRpbmdzIjpbeyJiaW5kaW5nX2lkIjoiYm5kX3dlYjA0X3BvcnRhbCIsImdyYW50X2lkIjoiZ3J0XzAxIiwiZ3JhbnRfdmVyc2lvbiI6M31dLCJleHBpcmVzX2F0IjoiMjAyNy0wMS0xMlQwMDowMDowMFoiLCJpc3N1ZWRfYXQiOiIyMDI3LTAxLTA5VDAwOjAwOjAwWiIsIm9yZGVyX2lkIjoiZW1nXzAxIiwicmVhc29uIjoia2V5X2NvbXByb21pc2UiLCJ0ZW5hbnQiOiJleGFtcGxlY29ycCIsInR5cGUiOiJxdWFya3NoaWVsZC5jbG0uZW1lcmdlbmN5X3JvdGF0aW9uIiwidXNlX2JhY2t1cF9jYSI6ZmFsc2V9",
+        "signature": "W93zJfTQcbAS8wFK/JqRRVRL4sUJWnUsa/ROprch9Noam/65gbukTkh3oNzrTwqzOEmitnMezYY7QJPy5UwXBA=="
+      },
+      "valid": false,
+      "error": "unknown field"
+    },
+    {
+      "name": "emergency order that names no binding",
+      "expect": "emergency",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W10sImV4cGlyZXNfYXQiOiIyMDI3LTAxLTEyVDAwOjAwOjAwWiIsImlzc3VlZF9hdCI6IjIwMjctMDEtMDlUMDA6MDA6MDBaIiwib3JkZXJfaWQiOiJlbWdfMDEiLCJyZWFzb24iOiJrZXlfY29tcHJvbWlzZSIsInRlbmFudCI6ImV4YW1wbGVjb3JwIiwidHlwZSI6InF1YXJrc2hpZWxkLmNsbS5lbWVyZ2VuY3lfcm90YXRpb24iLCJ1c2VfYmFja3VwX2NhIjpmYWxzZX0=",
+        "signature": "y3cqZNe0ybP9rMqXW7RWLVWz/DnNjKr0JJD4ICswtrfOr7NTulS8Uj9GSrooPiYbPBgnj75XdZDDg+hex7sxCA=="
+      },
+      "valid": false,
+      "error": "emergency.bindings"
+    },
+    {
+      "name": "emergency order that names a binding twice",
+      "expect": "emergency",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSIsImdyYW50X3ZlcnNpb24iOjN9LHsiYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSIsImdyYW50X3ZlcnNpb24iOjN9XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMTJUMDA6MDA6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLmVtZXJnZW5jeV9yb3RhdGlvbiIsInVzZV9iYWNrdXBfY2EiOmZhbHNlfQ==",
+        "signature": "5rcBbwuUd9nLxjocb3wk1ICg2VG5Qs9yVYOkVTF/vrNHDbzv/jez7z3sWuOBm/ZDd5Qs4eKU5LXL+hhslhrqDg=="
+      },
+      "valid": false,
+      "error": "each binding once"
+    },
+    {
+      "name": "emergency order whose binding carries names",
+      "expect": "emergency",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSIsImdyYW50X3ZlcnNpb24iOjMsIm5hbWVzIjpbImF0dGFja2VyLmV4YW1wbGUubmV0Il19XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMTJUMDA6MDA6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLmVtZXJnZW5jeV9yb3RhdGlvbiIsInVzZV9iYWNrdXBfY2EiOmZhbHNlfQ==",
+        "signature": "DjqALhuB0L2ldCcKo44Ia5e0mL6ENY1qPzq78rRJ1iPbWix42u5Ar+ImuPBUUZ7J08Xp017/tNJXsKq+OrSHBw=="
+      },
+      "valid": false,
+      "error": "unknown field \"names\""
+    },
+    {
+      "name": "emergency order without a grant version",
+      "expect": "emergency",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSJ9XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMTJUMDA6MDA6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLmVtZXJnZW5jeV9yb3RhdGlvbiIsInVzZV9iYWNrdXBfY2EiOmZhbHNlfQ==",
+        "signature": "gVU+ec0bWvApQyxj3Bv2LbLQcnDT1zMJtIqap2aPKUN0tkby/CU8wJCO7Pt5iZ+/oMBauqqA6uGU3ChSDdueCQ=="
+      },
+      "valid": false,
+      "error": "grant_version"
+    },
+    {
+      "name": "emergency order without use_backup_ca",
+      "expect": "emergency",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSIsImdyYW50X3ZlcnNpb24iOjN9XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMTJUMDA6MDA6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLmVtZXJnZW5jeV9yb3RhdGlvbiJ9",
+        "signature": "W5hEjhChLVtltI0tTOcLGMHVxcWNv886L3XkNDjY1CrcoRnbhAQVHRvHaOIspXH7pw7zt+dl0DBiNM/tN0feCA=="
+      },
+      "valid": false,
+      "error": "use_backup_ca"
+    },
+    {
+      "name": "emergency order usable for longer than 7 days",
+      "expect": "emergency",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSIsImdyYW50X3ZlcnNpb24iOjN9XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMTZUMDA6MDA6MDFaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLmVtZXJnZW5jeV9yb3RhdGlvbiIsInVzZV9iYWNrdXBfY2EiOmZhbHNlfQ==",
+        "signature": "Q9QsT3/V6jWSiM+AvSAZ8BDgs9EIXiOvnRAJqeXFCNeoztsxkhfDnq05WdWbMPllSUbJNGZ7K+gFclJcKhCfDg=="
+      },
+      "valid": false,
+      "error": "at most 7 days"
+    },
+    {
+      "name": "emergency order that ends before it starts",
+      "expect": "emergency",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSIsImdyYW50X3ZlcnNpb24iOjN9XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMDhUMDA6MDA6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLmVtZXJnZW5jeV9yb3RhdGlvbiIsInVzZV9iYWNrdXBfY2EiOmZhbHNlfQ==",
+        "signature": "GStbYYylwfk50mS+bqPEU3CIVaOzvsouPtF+88XCh6DlQQJR3Uq7veve2PwuSQFhA6G0PvRQ08vE9gJ2oAFXBg=="
+      },
+      "valid": false,
+      "error": "after issued_at"
+    },
+    {
+      "name": "grant presented as an emergency order",
+      "expect": "emergency",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5nX2lkIjoiYm5kX3dlYjA0X3BvcnRhbCIsImNhIjp7ImJhY2t1cF9jb25uZWN0b3IiOm51bGwsImNvbm5lY3RvciI6ImxldHNlbmNyeXB0LXByb2QiLCJkaXJlY3RvcnlfdXJsIjoiaHR0cHM6Ly9hY21lLXYwMi5hcGkubGV0c2VuY3J5cHQub3JnL2RpcmVjdG9yeSJ9LCJjcnlwdG9fcHJvZmlsZSI6InB1YmxpYy1kZWZhdWx0IiwiZGV2aWNlX2tleV9zaGEyNTYiOiJmOGQzMDY3NTEwMTcwM2M5MWQyMmEzZWQxNTMwNmEwZGVkMzE2YWM4MjIyNWQwZDBkZDFmNjEzODU1ZDkxOWRhIiwiZXhwaXJlc19hdCI6IjIwMjctMTItMTZUMDA6MDA6MDBaIiwiZ3JhbnRfaWQiOiJncnRfMDEiLCJraW5kIjoiY2VydGlmaWNhdGUiLCJtYWludGVuYW5jZV93aW5kb3dzIjpbeyJkYXlzIjpbIlNBVCIsIlNVTiJdLCJlbmRfdXRjIjoiMDU6MDAiLCJzdGFydF91dGMiOiIwMTowMCJ9XSwibmFtZXMiOlsicG9ydGFsLmV4YW1wbGUuY29tIiwiKi5hcHBzLmV4YW1wbGUuY29tIl0sIm5ld19rZXlfZWFjaF9yZW5ld2FsIjp0cnVlLCJyZW5ld2FsIjp7ImZhbGxiYWNrX2xpZmV0aW1lX2ZyYWN0aW9uX3JlbWFpbmluZyI6MC4zMywibWF4X29yZGVyc19wZXJfN19kYXlzIjozLCJ1c2VfYXJpIjp0cnVlfSwicnVubmVyX2tleV9zaGEyNTYiOlsiOGQ0ZTZhYTM4YTE3MTE2NDFiM2YwZWFkOGRlZTNmNDM5NzEwOGRlYjk4ZWI0NzUyZmNhZmVjMWJlYzgyNjU0ZCJdLCJ0YXJnZXQiOnsiYWN0aW9uIjoibmdpbngucmVsb2FkIiwidmVyaWZ5Ijp7ImFkZHJlc3MiOiIxMjcuMC4wLjE6NDQzIiwic25pIjoicG9ydGFsLmV4YW1wbGUuY29tIn19LCJ0ZW5hbnQiOiJleGFtcGxlY29ycCIsInR5cGUiOiJxdWFya3NoaWVsZC5jbG0uZ3JhbnQiLCJ2ZXJzaW9uIjozfQ==",
+        "signature": "TTA5I7CwBo1ymTz10ghNRGegH0o/5+5Qxp2iD/+XycWaVb/MgXN59ISOl9wtPAsGE+YWM1A+JVafZjCZ76gsDw=="
+      },
+      "valid": false,
+      "error": "emergency"
+    },
+    {
+      "name": "revocation order presented as an emergency order",
+      "expect": "emergency",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5nX2lkIjoiYm5kX3dlYjA0X3BvcnRhbCIsImNhIjp7ImNvbm5lY3RvciI6ImxldHNlbmNyeXB0LXByb2QiLCJkaXJlY3RvcnlfdXJsIjoiaHR0cHM6Ly9hY21lLXYwMi5hcGkubGV0c2VuY3J5cHQub3JnL2RpcmVjdG9yeSJ9LCJleHBpcmVzX2F0IjoiMjAyNy0wMS0xNlQwMDowMDowMFoiLCJmaW5nZXJwcmludF9zaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6InJldl8wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwicmV2b2tlX2luX3VzZSI6ZmFsc2UsInNlcmlhbCI6IjRhN2YiLCJ0ZW5hbnQiOiJleGFtcGxlY29ycCIsInR5cGUiOiJxdWFya3NoaWVsZC5jbG0ucmV2b2NhdGlvbiJ9",
+        "signature": "ZKBUikLqSZ3bqCPjatA98X7azcytixPLNAE+0W6LCtxok44peYZ5wJcJ5x/NtBv88ddGIyHgc5NHDr7zV8CLAw=="
+      },
+      "valid": false,
+      "error": "emergency"
+    },
+    {
+      "name": "emergency order that has expired",
+      "expect": "emergency",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSIsImdyYW50X3ZlcnNpb24iOjN9XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMDlUMDA6MDA6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wM1QwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLmVtZXJnZW5jeV9yb3RhdGlvbiIsInVzZV9iYWNrdXBfY2EiOmZhbHNlfQ==",
+        "signature": "JUqiR1oGKO4unwuCDUtoAYXGoT9OG/2qzRrWxUlgs7eKfhPnvltzQsYDz5x4Idmw2UrnqSW2bm2uVIG6rRevDw=="
+      },
+      "valid": true,
+      "time_error": "has expired"
+    },
+    {
+      "name": "emergency order dated in the future",
+      "expect": "emergency",
+      "signed": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSIsImdyYW50X3ZlcnNpb24iOjN9XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMTRUMDA6MDA6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0xMVQwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLmVtZXJnZW5jeV9yb3RhdGlvbiIsInVzZV9iYWNrdXBfY2EiOmZhbHNlfQ==",
+        "signature": "lc3WxbqwUcxTuix8vQdf+TOeUxMq/pOThvSD7NpWS0hhtlQGZ//HMLJW8AMqGEnz6QWpnFPxgChi+8LYDbU2AQ=="
+      },
+      "valid": true,
+      "time_error": "dated in the future"
+    },
+    {
       "name": "good approver key statement",
       "expect": "approver_key",
       "signed": {
@@ -1036,6 +1230,146 @@
       "job": "{\"binding_id\":\"bnd_web04_portal\",\"grant_id\":\"grt_01\",\"grant_version\":3,\"job_id\":\"job_01\",\"kind\":\"certificate\",\"lease_expires_at\":\"2027-01-10T00:15:00Z\",\"step\":\"GENERATE_KEY_AND_CSR\",\"trigger\":\"emergency\"}",
       "valid": false,
       "error": "signed by the approver"
+    },
+    {
+      "name": "emergency job with its order",
+      "job": "{\"binding_id\":\"bnd_web04_portal\",\"grant_id\":\"grt_01\",\"grant_version\":3,\"job_id\":\"job_01\",\"kind\":\"certificate\",\"lease_expires_at\":\"2027-01-10T00:15:00Z\",\"step\":\"GENERATE_KEY_AND_CSR\",\"trigger\":\"emergency\"}",
+      "emergency_order": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSIsImdyYW50X3ZlcnNpb24iOjN9XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMTJUMDA6MDA6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLmVtZXJnZW5jeV9yb3RhdGlvbiIsInVzZV9iYWNrdXBfY2EiOmZhbHNlfQ==",
+        "signature": "k6CFy7BXsUtpTpX43iwsRA0ourdVEslJS7lzsEio4uXlmP020VYAkvuKM5ZZswJBCxzwFE6fWCIaLPGtVRAnCQ=="
+      },
+      "valid": true
+    },
+    {
+      "name": "emergency install with its order",
+      "job": "{\"binding_id\":\"bnd_web04_portal\",\"grant_id\":\"grt_01\",\"grant_version\":3,\"job_id\":\"job_01\",\"kind\":\"certificate\",\"lease_expires_at\":\"2027-01-10T00:15:00Z\",\"step\":\"DEPLOY\",\"trigger\":\"emergency\"}",
+      "emergency_order": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSIsImdyYW50X3ZlcnNpb24iOjN9XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMTJUMDA6MDA6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLmVtZXJnZW5jeV9yb3RhdGlvbiIsInVzZV9iYWNrdXBfY2EiOmZhbHNlfQ==",
+        "signature": "k6CFy7BXsUtpTpX43iwsRA0ourdVEslJS7lzsEio4uXlmP020VYAkvuKM5ZZswJBCxzwFE6fWCIaLPGtVRAnCQ=="
+      },
+      "valid": true
+    },
+    {
+      "name": "emergency job whose order names another binding",
+      "job": "{\"binding_id\":\"bnd_web04_portal\",\"grant_id\":\"grt_01\",\"grant_version\":3,\"job_id\":\"job_01\",\"kind\":\"certificate\",\"lease_expires_at\":\"2027-01-10T00:15:00Z\",\"step\":\"DEPLOY\",\"trigger\":\"emergency\"}",
+      "emergency_order": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF9vdGhlciIsImdyYW50X2lkIjoiZ3J0XzAxIiwiZ3JhbnRfdmVyc2lvbiI6M31dLCJleHBpcmVzX2F0IjoiMjAyNy0wMS0xMlQwMDowMDowMFoiLCJpc3N1ZWRfYXQiOiIyMDI3LTAxLTA5VDAwOjAwOjAwWiIsIm9yZGVyX2lkIjoiZW1nXzAxIiwicmVhc29uIjoia2V5X2NvbXByb21pc2UiLCJ0ZW5hbnQiOiJleGFtcGxlY29ycCIsInR5cGUiOiJxdWFya3NoaWVsZC5jbG0uZW1lcmdlbmN5X3JvdGF0aW9uIiwidXNlX2JhY2t1cF9jYSI6ZmFsc2V9",
+        "signature": "1F8Nexekjso+Pn9zI/nz07yuP0SlkRl591Mjr16eVJzexs4nXmD7asEu1U++tHxcHePsE5PCh6ChCHrWhY5VCw=="
+      },
+      "valid": false,
+      "error": "does not name this binding"
+    },
+    {
+      "name": "emergency job whose order was signed against an older grant",
+      "job": "{\"binding_id\":\"bnd_web04_portal\",\"grant_id\":\"grt_01\",\"grant_version\":3,\"job_id\":\"job_01\",\"kind\":\"certificate\",\"lease_expires_at\":\"2027-01-10T00:15:00Z\",\"step\":\"DEPLOY\",\"trigger\":\"emergency\"}",
+      "emergency_order": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSIsImdyYW50X3ZlcnNpb24iOjJ9XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMTJUMDA6MDA6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLmVtZXJnZW5jeV9yb3RhdGlvbiIsInVzZV9iYWNrdXBfY2EiOmZhbHNlfQ==",
+        "signature": "vK9xR8WTfuUL61tM/Zl7rqoFo2kq0kJbmpFOzAax1lb8ZSNkTY/p+ui2Q2HTVWcGmT/5Xfr3qtNz8qWf/woxCQ=="
+      },
+      "valid": false,
+      "error": "signed against grant grt_01 version 2"
+    },
+    {
+      "name": "emergency job whose order was signed against another grant",
+      "job": "{\"binding_id\":\"bnd_web04_portal\",\"grant_id\":\"grt_01\",\"grant_version\":3,\"job_id\":\"job_01\",\"kind\":\"certificate\",\"lease_expires_at\":\"2027-01-10T00:15:00Z\",\"step\":\"DEPLOY\",\"trigger\":\"emergency\"}",
+      "emergency_order": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF85OSIsImdyYW50X3ZlcnNpb24iOjN9XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMTJUMDA6MDA6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLmVtZXJnZW5jeV9yb3RhdGlvbiIsInVzZV9iYWNrdXBfY2EiOmZhbHNlfQ==",
+        "signature": "JPKv92NSMT3BzGYNVlxwDgCNs58J3ie8AfR0YLUTO1kFBY9GD8vMA8769eqEVDcCCyIIFlKxVYlDccHQPIp4Cg=="
+      },
+      "valid": false,
+      "error": "signed against grant grt_99"
+    },
+    {
+      "name": "emergency job whose order is for another tenant",
+      "job": "{\"binding_id\":\"bnd_web04_portal\",\"grant_id\":\"grt_01\",\"grant_version\":3,\"job_id\":\"job_01\",\"kind\":\"certificate\",\"lease_expires_at\":\"2027-01-10T00:15:00Z\",\"step\":\"DEPLOY\",\"trigger\":\"emergency\"}",
+      "emergency_order": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSIsImdyYW50X3ZlcnNpb24iOjN9XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMTJUMDA6MDA6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwidGVuYW50Ijoib3RoZXJjb3JwIiwidHlwZSI6InF1YXJrc2hpZWxkLmNsbS5lbWVyZ2VuY3lfcm90YXRpb24iLCJ1c2VfYmFja3VwX2NhIjpmYWxzZX0=",
+        "signature": "0uTbV16KYlNI8/xt6sfckcXrK+Cm5NO7Iw55CJn7INHLU6cVJSRoer5F/J+Qz3L+NUJIuKRiJETe1ebMezG/CA=="
+      },
+      "valid": false,
+      "error": "for tenant"
+    },
+    {
+      "name": "emergency job that asks for a backup CA the grant does not name",
+      "job": "{\"binding_id\":\"bnd_web04_portal\",\"grant_id\":\"grt_01\",\"grant_version\":3,\"job_id\":\"job_01\",\"kind\":\"certificate\",\"lease_expires_at\":\"2027-01-10T00:15:00Z\",\"step\":\"ORDER\",\"trigger\":\"emergency\"}",
+      "emergency_order": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSIsImdyYW50X3ZlcnNpb24iOjN9XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMTJUMDA6MDA6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLmVtZXJnZW5jeV9yb3RhdGlvbiIsInVzZV9iYWNrdXBfY2EiOnRydWV9",
+        "signature": "EyxGXGEBCnwlXQGjt8+v/ecJPTQgECIJ75yffjualisaG0U4BSgfaBM0pbCl2BBtM8L3ERUxC97UYLk8K8C2Ag=="
+      },
+      "valid": false,
+      "error": "the grant names none"
+    },
+    {
+      "name": "emergency install after its order ran out",
+      "job": "{\"binding_id\":\"bnd_web04_portal\",\"grant_id\":\"grt_01\",\"grant_version\":3,\"job_id\":\"job_01\",\"kind\":\"certificate\",\"lease_expires_at\":\"2027-01-10T00:15:00Z\",\"step\":\"DEPLOY\",\"trigger\":\"emergency\"}",
+      "emergency_order": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSIsImdyYW50X3ZlcnNpb24iOjN9XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMDlUMDA6MDA6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wM1QwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLmVtZXJnZW5jeV9yb3RhdGlvbiIsInVzZV9iYWNrdXBfY2EiOmZhbHNlfQ==",
+        "signature": "JUqiR1oGKO4unwuCDUtoAYXGoT9OG/2qzRrWxUlgs7eKfhPnvltzQsYDz5x4Idmw2UrnqSW2bm2uVIG6rRevDw=="
+      },
+      "valid": false,
+      "error": "has expired"
+    },
+    {
+      "name": "emergency check after its order ran out",
+      "job": "{\"binding_id\":\"bnd_web04_portal\",\"grant_id\":\"grt_01\",\"grant_version\":3,\"job_id\":\"job_01\",\"kind\":\"certificate\",\"lease_expires_at\":\"2027-01-10T00:15:00Z\",\"step\":\"VERIFY\",\"trigger\":\"emergency\"}",
+      "emergency_order": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSIsImdyYW50X3ZlcnNpb24iOjN9XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMDlUMDA6MDA6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wM1QwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLmVtZXJnZW5jeV9yb3RhdGlvbiIsInVzZV9iYWNrdXBfY2EiOmZhbHNlfQ==",
+        "signature": "JUqiR1oGKO4unwuCDUtoAYXGoT9OG/2qzRrWxUlgs7eKfhPnvltzQsYDz5x4Idmw2UrnqSW2bm2uVIG6rRevDw=="
+      },
+      "valid": true
+    },
+    {
+      "name": "emergency job whose order is dated in the future",
+      "job": "{\"binding_id\":\"bnd_web04_portal\",\"grant_id\":\"grt_01\",\"grant_version\":3,\"job_id\":\"job_01\",\"kind\":\"certificate\",\"lease_expires_at\":\"2027-01-10T00:15:00Z\",\"step\":\"DEPLOY\",\"trigger\":\"emergency\"}",
+      "emergency_order": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSIsImdyYW50X3ZlcnNpb24iOjN9XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMTRUMDA6MDA6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0xMVQwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLmVtZXJnZW5jeV9yb3RhdGlvbiIsInVzZV9iYWNrdXBfY2EiOmZhbHNlfQ==",
+        "signature": "lc3WxbqwUcxTuix8vQdf+TOeUxMq/pOThvSD7NpWS0hhtlQGZ//HMLJW8AMqGEnz6QWpnFPxgChi+8LYDbU2AQ=="
+      },
+      "valid": false,
+      "error": "dated in the future"
+    },
+    {
+      "name": "ordinary job that came with an emergency order",
+      "job": "{\"binding_id\":\"bnd_web04_portal\",\"grant_id\":\"grt_01\",\"grant_version\":3,\"job_id\":\"job_01\",\"kind\":\"certificate\",\"lease_expires_at\":\"2027-01-10T00:15:00Z\",\"step\":\"DEPLOY\",\"trigger\":\"ari\"}",
+      "emergency_order": {
+        "type": "quarkshield.clm.signed",
+        "alg": "Ed25519",
+        "key_id": "8d44182a5391d958a47a853e20e511d8472cc5ddd272603bc5c7ba91da96bebb",
+        "body": "eyJiaW5kaW5ncyI6W3siYmluZGluZ19pZCI6ImJuZF93ZWIwNF9wb3J0YWwiLCJncmFudF9pZCI6ImdydF8wMSIsImdyYW50X3ZlcnNpb24iOjN9XSwiZXhwaXJlc19hdCI6IjIwMjctMDEtMTJUMDA6MDA6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNy0wMS0wOVQwMDowMDowMFoiLCJvcmRlcl9pZCI6ImVtZ18wMSIsInJlYXNvbiI6ImtleV9jb21wcm9taXNlIiwidGVuYW50IjoiZXhhbXBsZWNvcnAiLCJ0eXBlIjoicXVhcmtzaGllbGQuY2xtLmVtZXJnZW5jeV9yb3RhdGlvbiIsInVzZV9iYWNrdXBfY2EiOmZhbHNlfQ==",
+        "signature": "k6CFy7BXsUtpTpX43iwsRA0ourdVEslJS7lzsEio4uXlmP020VYAkvuKM5ZZswJBCxzwFE6fWCIaLPGtVRAnCQ=="
+      },
+      "valid": false,
+      "error": "not an emergency job"
     },
     {
       "name": "job with an expired lease",

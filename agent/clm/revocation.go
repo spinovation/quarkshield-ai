@@ -266,18 +266,29 @@ func Revoke(ctx context.Context, dir string, r *Revocation, certPEM string) (*Re
 
 // ---- The helper's list of revoked certificates -----------------------------------------
 
-func revokedPath(dir, bindingID string) string {
-	return filepath.Join(dir, "revoked", bindingID+".json")
+// The helper keeps two lists of certificates per binding that must never be put back
+// in service: "revoked" (the approver ordered them revoked) and "compromised" (an
+// emergency order said their key may be known to someone else).
+func markedPath(dir, list, bindingID string) string {
+	return filepath.Join(dir, list, bindingID+".json")
 }
 
 // SaveRevoked records the certificates of one binding that the approver has ordered
 // revoked. The list only grows: an order that the server stops sending is not forgotten.
 func SaveRevoked(dir, bindingID string, fingerprints []string) error {
+	return saveMarked(dir, "revoked", bindingID, fingerprints)
+}
+
+// LoadRevoked returns the recorded fingerprints of a binding. A missing or damaged file
+// gives an empty list.
+func LoadRevoked(dir, bindingID string) []string { return loadMarked(dir, "revoked", bindingID) }
+
+func saveMarked(dir, list, bindingID string, fingerprints []string) error {
 	if !idRe.MatchString(bindingID) {
 		return errors.New("not a binding id")
 	}
 	seen := map[string]bool{}
-	for _, f := range LoadRevoked(dir, bindingID) {
+	for _, f := range loadMarked(dir, list, bindingID) {
 		seen[f] = true
 	}
 	before := len(seen)
@@ -298,20 +309,18 @@ func SaveRevoked(dir, bindingID string, fingerprints []string) error {
 	if err != nil {
 		return err
 	}
-	path := revokedPath(dir, bindingID)
+	path := markedPath(dir, list, bindingID)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
 	return replaceFile(path, data, 0o600)
 }
 
-// LoadRevoked returns the recorded fingerprints of a binding. A missing or damaged file
-// gives an empty list.
-func LoadRevoked(dir, bindingID string) []string {
+func loadMarked(dir, list, bindingID string) []string {
 	if !idRe.MatchString(bindingID) {
 		return nil
 	}
-	data, err := os.ReadFile(revokedPath(dir, bindingID))
+	data, err := os.ReadFile(markedPath(dir, list, bindingID))
 	if err != nil {
 		return nil
 	}
@@ -324,7 +333,17 @@ func LoadRevoked(dir, bindingID string) []string {
 
 // isRevoked reports whether the approver ordered this certificate of the binding revoked.
 func isRevoked(dir, bindingID, fingerprint string) bool {
-	for _, f := range LoadRevoked(dir, bindingID) {
+	return isMarked(dir, "revoked", bindingID, fingerprint)
+}
+
+// isCompromised reports whether an emergency order said the key of this certificate may
+// be known to someone else.
+func isCompromised(dir, bindingID, fingerprint string) bool {
+	return isMarked(dir, "compromised", bindingID, fingerprint)
+}
+
+func isMarked(dir, list, bindingID, fingerprint string) bool {
+	for _, f := range loadMarked(dir, list, bindingID) {
 		if f == fingerprint {
 			return true
 		}

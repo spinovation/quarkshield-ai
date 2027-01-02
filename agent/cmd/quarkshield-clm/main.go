@@ -177,12 +177,22 @@ func runOne(dir string, s *state, key ed25519.PrivateKey, approver ed25519.Publi
 		return true, fmt.Errorf("the server sent a job that was refused, and it could not be reported: %v", err)
 	}
 	var g *clm.Grant
+	// An emergency job comes with the approver's signed order. It is checked against
+	// the approver key this device pinned, like a grant.
+	var order *clm.Emergency
 	reason := ""
-	if stored, ok := s.Grants[job.BindingID]; !ok {
+	if leased.Data.EmergencyOrder != nil {
+		if order, err = clm.VerifyEmergency(*leased.Data.EmergencyOrder, approver); err != nil {
+			reason = "the emergency order that came with the job does not verify: " + err.Error()
+		}
+	}
+	if reason != "" {
+		// refused below
+	} else if stored, ok := s.Grants[job.BindingID]; !ok {
 		reason = "this device has no grant for the binding"
 	} else if g, err = clm.VerifyGrant(stored.Signed, approver); err != nil {
 		reason = "the stored grant no longer verifies: " + err.Error()
-	} else if err := clm.CheckJobForDevice(job, g, s.Tenant, s.Role, clm.KeyID(key.Public().(ed25519.PublicKey)), time.Now()); err != nil {
+	} else if err := clm.CheckJobForDevice(job, g, order, s.Tenant, s.Role, clm.KeyID(key.Public().(ed25519.PublicKey)), time.Now()); err != nil {
 		reason = err.Error()
 	}
 	if reason != "" {
@@ -212,7 +222,8 @@ func runOne(dir string, s *state, key ed25519.PrivateKey, approver ed25519.Publi
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Minute)
 		defer cancel()
-		issued, err := clm.Order(ctx, dir, job, g, leased.Data.CSRPEM, clm.OrderOptions{Progress: progress, ReplacesPEM: leased.Data.ReplacesPEM})
+		issued, err := clm.Order(ctx, dir, job, g, leased.Data.CSRPEM, clm.OrderOptions{Progress: progress, ReplacesPEM: leased.Data.ReplacesPEM,
+			UseBackupCA: order != nil && order.UseBackupCA})
 		if err != nil {
 			return true, reportFailure(client, job, err)
 		}
@@ -223,7 +234,9 @@ func runOne(dir string, s *state, key ed25519.PrivateKey, approver ed25519.Publi
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 	defer cancel()
 	var out clm.Outcome
-	if job.Step == "DEPLOY" {
+	if job.Step == "DEPLOY" && order != nil {
+		fmt.Printf("emergency job %s: order %s (%s) skips the maintenance windows of the grant\n", job.JobID, order.OrderID, order.Reason)
+	} else if job.Step == "DEPLOY" {
 		// The approver set when certificates may be switched on this host.
 		if open, wait := clm.WindowOpen(g.Windows, time.Now()); !open {
 			fmt.Printf("waiting  job %s: outside the maintenance windows of the grant; the next one opens in %s\n", job.JobID, wait.Round(time.Minute))
@@ -250,7 +263,8 @@ func runOne(dir string, s *state, key ed25519.PrivateKey, approver ed25519.Publi
 	}
 	switch job.Step {
 	case "DEPLOY":
-		out = clm.Deploy(ctx, dir, job, g, leased.Data.CertificatePEM, clm.InstallOptions{})
+		out = clm.Deploy(ctx, dir, job, g, leased.Data.CertificatePEM,
+			clm.InstallOptions{OldKeyCompromised: order != nil && order.Reason == clm.EmergencyKeyCompromise})
 	case "VERIFY":
 		out = clm.Verify(ctx, dir, job, g, clm.InstallOptions{})
 	case "CLEANUP":
@@ -693,12 +707,20 @@ func main() {
 			die("the server sent a job that was refused, and it could not be reported: %v", err)
 		}
 		reason := ""
+		var order *clm.Emergency
+		if leased.Data.EmergencyOrder != nil {
+			if order, err = clm.VerifyEmergency(*leased.Data.EmergencyOrder, approver); err != nil {
+				reason = "the emergency order that came with the job does not verify: " + err.Error()
+			}
+		}
 		stored, ok := s.Grants[job.BindingID]
-		if !ok {
+		if reason != "" {
+			// refused below
+		} else if !ok {
 			reason = "this device has no grant for the binding"
 		} else if g, err := clm.VerifyGrant(stored.Signed, approver); err != nil {
 			reason = "the stored grant no longer verifies: " + err.Error()
-		} else if err := clm.CheckJobForDevice(job, g, s.Tenant, s.Role, clm.KeyID(key.Public().(ed25519.PublicKey)), time.Now()); err != nil {
+		} else if err := clm.CheckJobForDevice(job, g, order, s.Tenant, s.Role, clm.KeyID(key.Public().(ed25519.PublicKey)), time.Now()); err != nil {
 			reason = err.Error()
 		}
 		if reason != "" {

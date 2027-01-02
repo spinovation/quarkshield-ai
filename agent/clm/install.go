@@ -502,6 +502,9 @@ type InstallOptions struct {
 	Wait     time.Duration // how long to wait for the listener to present a certificate; default 10 seconds
 	Interval time.Duration
 	Now      func() time.Time
+	// OldKeyCompromised is set for an emergency job whose order gives the reason
+	// key_compromise. The certificate being replaced is then never put back.
+	OldKeyCompromised bool
 }
 
 func (o InstallOptions) withDefaults() InstallOptions {
@@ -614,7 +617,19 @@ func Deploy(ctx context.Context, dir string, j *Job, g *Grant, chainPEM string, 
 			return attention("files_not_as_expected", "the new certificate is in place, but the record of what it replaced is missing")
 		}
 		from = rec.From
-	} else {
+	}
+	if opt.OldKeyCompromised && from != "" {
+		// Written down before anything is switched, so that no later step and no later
+		// job puts this certificate back.
+		old, err := versionLeaf(bdir, from)
+		if err == nil {
+			err = saveMarked(dir, "compromised", j.BindingID, []string{fingerprintOf(old)})
+		}
+		if err != nil {
+			return Outcome{Result: "retry", Code: "certificate_storage", Message: "the certificate in use could not be recorded as compromised, and nothing was changed: " + err.Error()}
+		}
+	}
+	if current != version {
 		rec, _ := json.Marshal(switchRecord{JobID: j.JobID, From: current, To: version, SwitchedAt: opt.Now().UTC()})
 		if err := replaceFile(filepath.Join(bdir, "switch.json"), rec, 0o600); err != nil {
 			return Outcome{Result: "retry", Code: "certificate_storage", Message: "the switch could not be recorded, and nothing was changed: " + err.Error()}
@@ -627,6 +642,16 @@ func Deploy(ctx context.Context, dir string, j *Job, g *Grant, chainPEM string, 
 	stage, err := testAndReload(ctx, cmds)
 	if err == nil {
 		return Outcome{Result: "done", Fingerprint: issued.FingerprintSHA256}
+	}
+	if from != "" {
+		if old, lerr := versionLeaf(bdir, from); lerr == nil && isCompromised(dir, j.BindingID, fingerprintOf(old)) {
+			// The key of the old certificate may be known to someone else. It is not put
+			// back: the new files stay in place for a person to put in service.
+			if stage == "test" {
+				return attention("old_key_compromised", "the service's configuration test failed with the new certificate (%v). The service was not reloaded and still runs with the old certificate. The old one was not put back in the files, because its key may be known to someone else", err)
+			}
+			return attention("old_key_compromised", "the service did not reload with the new certificate (%v). The new certificate's files are in place. The old one was not put back, because its key may be known to someone else", err)
+		}
 	}
 	// Put the link back. After a failed test nothing was reloaded, so the service still
 	// runs with what it had. After a failed reload the service is asked to reload again.
@@ -694,8 +719,8 @@ func confirmOld(ctx context.Context, bdir, from string, g *Grant, opt InstallOpt
 }
 
 // Verify checks that the service presents the certificate this job installed. If it
-// does not, the previous certificate is put back, provided it has not expired and the
-// approver has not ordered it revoked.
+// does not, the previous certificate is put back, provided it has not expired, the
+// approver has not ordered it revoked, and no emergency order said its key is compromised.
 func Verify(ctx context.Context, dir string, j *Job, g *Grant, opt InstallOptions) Outcome {
 	opt = opt.withDefaults()
 	bdir := BindingDir(dir, j.BindingID)
@@ -734,6 +759,9 @@ func Verify(ctx context.Context, dir string, j *Job, g *Grant, opt InstallOption
 	}
 	if isRevoked(dir, j.BindingID, fingerprintOf(old)) {
 		return attention("old_certificate_revoked", "the service does not present the new certificate (%v). The approver ordered the earlier one revoked, so it was not put back", served)
+	}
+	if isCompromised(dir, j.BindingID, fingerprintOf(old)) {
+		return attention("old_key_compromised", "the service does not present the new certificate (%v). The key of the earlier one may be known to someone else, so it was not put back", served)
 	}
 	cmds, err := commandsFor(dir, g.Target.Action)
 	if err != nil {
@@ -785,7 +813,11 @@ func PruneVersions(dir, bindingID string, now time.Time) error {
 	}
 	keep := map[string]bool{current: true}
 	if rec, _ := readSwitch(bdir); rec != nil && rec.To == current && rec.From != "" && now.Sub(rec.SwitchedAt) < KeepPrevious {
-		keep[rec.From] = true
+		// A version whose key may be known to someone else is never used again, so its
+		// key is not kept either.
+		if old, err := versionLeaf(bdir, rec.From); err != nil || !isCompromised(dir, bindingID, fingerprintOf(old)) {
+			keep[rec.From] = true
+		}
 	}
 	versions, err := listVersions(bdir)
 	if err != nil {
